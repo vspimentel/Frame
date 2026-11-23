@@ -1,50 +1,141 @@
 import { Button } from "#components/ui/button";
-import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#components/ui/dialog";
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "#components/ui/input-group";
+import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "#components/ui/input-group";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "#components/ui/table";
 import { useLetterboxdImport } from "#hooks/services/config/useLetterboxdImport";
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
-import { showToast } from "#utils/common";
-import { AudioLines, Check, Cookie, Folder, Link2, LogIn, Plus, RefreshCw, Settings2, Subtitles, Video, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { getLanguageName, showToast } from "#utils/common";
+import { Field, FieldLabel } from "#components/ui/field";
+import { Folder, KeyRound, Link2, LogIn, Plus, RefreshCw, Star, Video, X } from "lucide-react";
+import { ChangeEvent, useRef, useState } from "react";
+import { COMMON_LANGUAGES } from "#utils/constants";
+import { useGetConfig } from "#hooks/services/general/useGetConfig";
+import { AppConfig } from "#types/common";
+import { useSetConfig } from "#hooks/services/general/useSetConfig";
 
-const SettingField = ({ label, icon, value, type = "text", action }: { label: string; icon: ReactNode; value: string; type?: string; action?: string }) => (
-    <label className="block min-w-0 space-y-2">
-        <span className="text-xs font-medium text-white/60">{label}</span>
-        <InputGroup className="h-10 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
-            <InputGroupAddon align="inline-start" className="pl-3 text-white/35">
-                <InputGroupText>{icon}</InputGroupText>
-            </InputGroupAddon>
-            <InputGroupInput type={type} placeholder={value} aria-label={label} className="min-w-0 text-xs text-white/75 placeholder:text-white/35" />
-            {action && <InputGroupAddon align="inline-end" className="pr-1.5">
-                <Button type="button" variant="ghost" size="xs" className="h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white">{action}</Button>
-            </InputGroupAddon>}
-        </InputGroup>
-    </label>
-);
+const LanguagePreference = ({ title, languages, onChange }: { title: string; languages: string[]; onChange: (languages: string[]) => void }) => {
+    const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
 
-const LanguagePreference = ({ title, icon, values }: { title: string; icon: ReactNode; values: string[] }) => (
-    <div className="rounded-xl border border-white/8 bg-white/2.5 p-3.5">
-        <div className="mb-3 flex items-center gap-2 text-xs font-medium text-white/65">
-            <span className="text-cyan-100/55">{icon}</span>{title}
-            <span className="ml-auto rounded-md border border-white/8 bg-white/4 px-1.5 py-0.5 text-[10px] tabular-nums text-white/35">{values.length}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-            {values.map((value) => (
-                <span key={value} className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/8 bg-white/4 pl-2 text-[10px] font-medium uppercase tracking-wide text-white/60">
-                    {value}
-                    <Button type="button" variant="ghost" size="icon-xs" aria-label={`Remove ${value} language`} className="size-6 rounded-md text-white/30 hover:bg-white/10 hover:text-white">
-                        <X size={11} />
-                    </Button>
-                </span>
-            ))}
-            <Button type="button" variant="ghost" className="h-7 gap-1 rounded-lg border border-dashed border-white/10 px-2 text-[10px] text-white/40 hover:border-white/20 hover:bg-white/10 hover:text-white">
-                <Plus size={12} /> Add language
-            </Button>
-        </div>
-    </div>
-);
+    const languageItems: SelectItem[] = [
+        {
+            value: "original",
+            label: "Original"
+        },
+        ...COMMON_LANGUAGES.map((lang) => ({
+            value: lang,
+            label: getLanguageName(lang)
+        })).sort((a, b) => a.label.localeCompare(b.label))
+    ]
 
-const MovieSettingsModal = () => {
+    const handleAddLanguage = () => {
+        if (selectedLanguage && COMMON_LANGUAGES.includes(selectedLanguage)) {
+            onChange([...languages, selectedLanguage]);
+            setSelectedLanguage(null);
+        }
+    }
+
+    const handleRemoveLanguage = (language: string) => {
+        onChange(languages.filter((lang) => lang !== language));
+    }
+
+    return (
+        <Field className="flex flex-col gap-1.5">
+            <FieldLabel className="text-xs">
+                {title}
+            </FieldLabel>
+            <section className="min-w-0 overflow-hidden rounded-xl border border-white/8 bg-white/2.5">
+                <div className="px-3.5 pt-3.5">
+                    <div className="mb-3 flex items-center gap-1.5">
+                        <Select value={selectedLanguage} onValueChange={setSelectedLanguage} items={languageItems}>
+                            <SelectTrigger className="min-w-0 flex-1 rounded-lg border-white/10 bg-white/4 px-2.5 text-[11px] text-white/65">
+                                <SelectValue placeholder="Choose language" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {languageItems.map((language) => (
+                                    <SelectItem key={language.value} value={language.value}>{language.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Button
+                            type="button" variant="ghost" size="icon-xs"
+                            disabled={!selectedLanguage || languages.includes(selectedLanguage)}
+                            onClick={() => handleAddLanguage()}
+                            className="size-8 h-full aspect-square rounded-lg border border-dashed border-white/10 text-white/45 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                        >
+                            <Plus size={12} />
+                        </Button>
+                    </div>
+                </div>
+                <Table containerClassName={`max-h-35 min-h-35 w-full ${languages.length > 3 ? "soft-scrollbar overflow-y-auto" : "overflow-y-auto"}`}>
+                    <TableHeader className="sticky top-0 bg-zinc-950/95">
+                        <TableRow className="border-white/8 hover:bg-transparent">
+                            <TableHead className="h-8 w-1/10 px-3 text-[10px] uppercase tracking-wider text-white/40">Order</TableHead>
+                            <TableHead className="h-8 w-8/10 px-2 text-[10px] uppercase tracking-wider text-white/40">Language</TableHead>
+                            <TableHead className="h-8 w-1/10 px-2 text-right text-[10px] uppercase tracking-wider text-white/40"></TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {languages.map((language, index) => (
+                            <TableRow key={language} className="w-full border-white/6 hover:bg-transparent">
+                                <TableCell className="w-1/10 px-3 py-1.5 text-[10px] tabular-nums text-white/30">{String(index + 1).padStart(2, "0")}</TableCell>
+                                <TableCell className="w-8/10 px-2 py-1.5 text-[11px] font-medium text-white/65">{getLanguageName(language)}</TableCell>
+                                <TableCell className="w-1/10 px-2 py-1 text-right">
+                                    <Button
+                                        type="button" variant="ghost" size="icon-xs"
+                                        onClick={() => handleRemoveLanguage(language)}
+                                        className="size-6 rounded-md text-white/30 hover:bg-white/10 hover:text-white"
+                                    >
+                                        <X size={11} />
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
+                        ))}
+                        {languages.length < 3 && (
+                            Array.from({ length: 3 - languages.length }).map((_, index) => (
+                                <TableRow key={`empty-${index}`} className="w-full border-white/6 hover:bg-transparent">
+                                    <TableCell className="py-1">
+                                        <Button type="button" variant="ghost" size="icon-xs" className="size-6 invisible"><X size={11} /></Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        )}
+                    </TableBody>
+                </Table>
+            </section>
+        </Field>
+    );
+}
+
+const MovieSettingsModal = ({ onClose }: { onClose: () => void }) => {
+
+    const { data: currentConfig } = useGetConfig() as { data: AppConfig };
+
+    const [config, setConfig] = useState<AppConfig>({
+        tmdbApiKey: currentConfig?.tmdbApiKey ?? "",
+        openSubtitlesApiKey: currentConfig?.openSubtitlesApiKey ?? "",
+        moviesFolder: currentConfig?.moviesFolder ?? "",
+        VLCPath: currentConfig?.VLCPath ?? "",
+        preferences: {
+            reviewWith: currentConfig?.preferences.reviewWith ?? "letterboxd",
+            ratingSystem: currentConfig?.preferences.ratingSystem ?? "over5",
+            audioLanguage: currentConfig?.preferences.audioLanguage ?? [],
+            subtitleLanguage: currentConfig?.preferences.subtitleLanguage ?? [],
+        }
+    });
+
+    const browseVLCPathRef = useRef<HTMLInputElement>(null);
+
+    const reviewWithItems: SelectItem[] = [
+        { value: "letterboxd", label: "Letterboxd" },
+        { value: "local", label: "Local" }
+    ];
+
+    const ratingSystemItems: SelectItem[] = [
+        { value: "over5", label: "Over 5 (5/5)" },
+        { value: "over10", label: "Over 10 (10/10)" },
+        { value: "over100", label: "Over 100 (100/100)" },
+    ];
 
     const { username, isLoading, login, logout } = useLetterboxdSession();
 
@@ -56,16 +147,16 @@ const MovieSettingsModal = () => {
         }
     }
 
-    const importRatings = useLetterboxdImport();
+    const { mutateAsync: importRatings, isPending: isImportingData } = useLetterboxdImport();
 
     const handleImportRatings = async () => {
         try {
             if (!username || isLoading) return;
-            const imported = await importRatings.mutateAsync();
-            if (imported && imported > 0) {
+            const imported = await importRatings();
+            if (imported && (imported.importedActivities > 0 || imported.importedRatings > 0)) {
                 showToast({
                     title: "Letterboxd import completed",
-                    message: `Imported ${imported} ratings from Letterboxd.`,
+                    message: `Imported ${imported.importedRatings} ratings and ${imported.importedActivities} activities from Letterboxd.`,
                     type: "success"
                 });
             } else {
@@ -84,34 +175,235 @@ const MovieSettingsModal = () => {
         }
     }
 
+    const saveConfig = useSetConfig();
+
+    const handleSaveConfig = async () => {
+        try {
+            const result = await saveConfig.mutateAsync({ config });
+            if (result.success) {
+                showToast({
+                    title: "Settings saved",
+                    message: "Your settings have been saved successfully.",
+                    type: "success"
+                });
+                onClose();
+            } else {
+                showToast({
+                    title: "Failed to save settings",
+                    message: result.message || "An unknown error occurred while saving your settings.",
+                    type: "error"
+                });
+            }
+        } catch (error) {
+            showToast({
+                title: "Failed to save settings",
+                message: "An unknown error occurred while saving your settings.",
+                type: "error"
+            });
+        }
+    }
+
     return (
-        <DialogContent className="max-h-[88vh] w-[min(94vw,680px)] max-w-none gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/98 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
+        <DialogContent className="max-h-[95vh] w-[min(94vw,680px)] max-w-none gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/98 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
             <DialogHeader className="border-b border-white/8 px-6 py-5 pr-14">
-                <DialogTitle className="text-lg font-medium tracking-tight">Basic options</DialogTitle>
+                <DialogTitle className="text-lg font-medium tracking-tight">Settings and preferences</DialogTitle>
                 <DialogDescription className="text-xs leading-relaxed text-white/40">Manage your library sources, playback preferences, and connected services.</DialogDescription>
             </DialogHeader>
 
-            <div className="soft-scrollbar max-h-[calc(88vh-148px)] space-y-6 overflow-y-auto px-6 py-5">
-                <section aria-labelledby="settings-library-heading" className="space-y-3">
+            <div className="soft-scrollbar max-h-[calc(93vh-148px)] space-y-6 overflow-y-auto px-6 py-5">
+                <section className="space-y-3">
                     <div>
-                        <h3 id="settings-library-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Library & playback</h3>
-                        <p className="mt-1 text-[11px] text-white/30">Paths and metadata services used by your collection.</p>
+                        <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                            Storage & API keys
+                        </h3>
+                        <p className="mt-1 text-[11px] text-white/40">
+                            Library locations and service credentials.
+                        </p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                        <SettingField label="Movies folder" icon={<Folder size={14} />} value={"D:\\Movies"} action="Browse" />
-                        <SettingField label="VLC application" icon={<Video size={14} />} value={"C:\\Program Files\\VideoLAN\\VLC\\vlc.exe"} action="Browse" />
-                        <div className="sm:col-span-2"><SettingField label="TMDB API key" icon={<Link2 size={14} />} value="Configured API key" type="password" /></div>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                        <LanguagePreference title="Preferred audio" icon={<AudioLines size={14} />} values={["Original", "EN"]} />
-                        <LanguagePreference title="Preferred subtitles" icon={<Subtitles size={14} />} values={["ES", "LA", "EN"]} />
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                Movies folder
+                            </FieldLabel>
+                            <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                    <Folder size={14} />
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    placeholder="Movies folder"
+                                    className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                    value={config.moviesFolder}
+                                    onChange={(e) => setConfig({ ...config, moviesFolder: e.target.value })}
+                                />
+                                <InputGroupAddon align="inline-end">
+                                    <InputGroupButton
+                                        variant="ghost" size="xs"
+                                        onClick={async () => {
+                                            const folder = await window.electron.selectDirectory();
+                                            setConfig({ ...config, moviesFolder: folder });
+                                        }}
+                                        className="h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                    >
+                                        Browse
+                                    </InputGroupButton>
+                                </InputGroupAddon>
+                            </InputGroup>
+                        </Field>
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                VLC executable path
+                            </FieldLabel>
+                            <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                    <Video size={14} />
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    placeholder="VLC executable path"
+                                    className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                    value={config.VLCPath}
+                                    onChange={(e) => setConfig({ ...config, VLCPath: e.target.value })}
+                                />
+                                <InputGroupAddon align="inline-end">
+                                    <input
+                                        type="file"
+                                        accept=".exe,.app,.sh,.bin"
+                                        ref={browseVLCPathRef}
+                                        className="hidden"
+                                        onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                            const file = event.target.files?.[0];
+                                            if (file) {
+                                                setConfig({ ...config, VLCPath: await window.electron.getFilePath(file) });
+                                            }
+                                        }}
+                                    />
+                                    <InputGroupButton
+                                        variant="ghost" size="xs"
+                                        onClick={() => browseVLCPathRef.current?.click()}
+                                        className="h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                    >
+                                        Browse
+                                    </InputGroupButton>
+                                </InputGroupAddon>
+                            </InputGroup>
+                        </Field>
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                TMDB API key
+                            </FieldLabel>
+                            <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                    <KeyRound size={14} />
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    type="password"
+                                    placeholder="TMDB API key"
+                                    className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                    value={config.tmdbApiKey}
+                                    onChange={(e) => setConfig({ ...config, tmdbApiKey: e.target.value })}
+                                />
+                            </InputGroup>
+                        </Field>
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                OpenSubtitles API key
+                            </FieldLabel>
+                            <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                    <KeyRound size={14} />
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    type="password"
+                                    placeholder="OpenSubtitles API key"
+                                    className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                    value={config.openSubtitlesApiKey}
+                                    onChange={(e) => setConfig({ ...config, openSubtitlesApiKey: e.target.value })}
+                                />
+                            </InputGroup>
+                        </Field>
                     </div>
                 </section>
 
-                <section aria-labelledby="settings-integrations-heading" className="space-y-3">
+                <div className="h-px bg-white/8" />
+
+                <section className="space-y-3">
                     <div>
-                        <h3 id="settings-integrations-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/35">Integrations</h3>
-                        <p className="mt-1 text-[11px] text-white/30">Connect services and keep your libraries in sync.</p>
+                        <h3 id="settings-preferences-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                            Preferences
+                        </h3>
+                        <p className="mt-1 text-[11px] text-white/40">
+                            Choose review, audio, and subtitle behavior.
+                        </p>
+                    </div>
+                    <div className="grid gap-3 grid-cols-2 items-end">
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                Review with
+                            </FieldLabel>
+                            <Select
+                                value={config.preferences.reviewWith}
+                                onValueChange={(value) => setConfig({ ...config, preferences: { ...config.preferences, reviewWith: value! } })}
+                                items={reviewWithItems}
+                            >
+                                <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                    <SelectValue>
+                                        <Star size={14} className="mr-2 text-white/35" />
+                                        {reviewWithItems.find((item) => item.value === config.preferences.reviewWith)?.label ?? config.preferences.reviewWith}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {reviewWithItems.map((item) => (
+                                        <SelectItem key={item.value} value={item.value} className="text-xs text-white/75">
+                                            <Star size={14} className="mr-2 text-white/35 invisible" />
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <Field className="flex flex-col gap-1.5">
+                            <FieldLabel className="text-xs">
+                                Rating system
+                            </FieldLabel>
+                            <Select
+                                value={config.preferences.ratingSystem}
+                                onValueChange={(value) => setConfig({ ...config, preferences: { ...config.preferences, ratingSystem: value! } })}
+                                items={ratingSystemItems}
+                            >
+                                <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                    <SelectValue>
+                                        <Star size={14} className="mr-2 text-white/35" />
+                                        {ratingSystemItems.find((item) => item.value === config.preferences.ratingSystem)?.label ?? config.preferences.ratingSystem}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {ratingSystemItems.map((item) => (
+                                        <SelectItem key={item.value} value={item.value} className="text-xs text-white/75">
+                                            <Star size={14} className="mr-2 text-white/35 invisible" />
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <LanguagePreference
+                            title="Preferred audio"
+                            languages={config.preferences.audioLanguage}
+                            onChange={(newLanguages) => setConfig({ ...config, preferences: { ...config.preferences, audioLanguage: newLanguages } })}
+                        />
+                        <LanguagePreference
+                            title="Preferred subtitles"
+                            languages={config.preferences.subtitleLanguage}
+                            onChange={(newLanguages) => setConfig({ ...config, preferences: { ...config.preferences, subtitleLanguage: newLanguages } })}
+                        />
+                    </div>
+                </section>
+
+                <div className="h-px bg-white/8" />
+
+                <section className="space-y-3">
+                    <div>
+                        <h3 id="settings-integrations-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">Integrations</h3>
+                        <p className="mt-1 text-[11px] text-white/40">Connect services and keep your libraries in sync.</p>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="flex min-h-32 flex-col rounded-xl border border-white/8 bg-white/2.5 p-4">
@@ -121,7 +413,7 @@ const MovieSettingsModal = () => {
                                 </div>
                                 <div className="min-w-0">
                                     <h4 className="text-sm font-medium text-white/80">Letterboxd</h4>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-white/35">
+                                    <p className="mt-1 text-[11px] leading-relaxed text-white/40">
                                         {username
                                             ? <>
                                                 You're already signed in to Letterboxd as: <span className="font-medium text-white/80">{username}</span>
@@ -144,21 +436,35 @@ const MovieSettingsModal = () => {
                                 <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60"><RefreshCw size={16} /></div>
                                 <div className="min-w-0">
                                     <h4 className="text-sm font-medium text-white/80">Library sync</h4>
-                                    <p className="mt-1 text-[11px] leading-relaxed text-white/35">Fetch the ratings from your Letterboxd account.</p>
+                                    <p className="mt-1 text-[11px] leading-relaxed text-white/40">Fetch the ratings and activity from your Letterboxd account.</p>
                                 </div>
                             </div>
                             <Button
                                 onClick={handleImportRatings}
                                 type="button" variant="ghost"
-                                disabled={!username}
+                                disabled={!username || isImportingData}
                                 className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                             >
-                                <RefreshCw className="size-3" /> {username ? "Sync now" : "You need to sign in first"}
+                                {isImportingData
+                                    ? (<><RefreshCw className="size-3 animate-spin" /> Syncing data...</>)
+                                    : (<><RefreshCw className="size-3" /> {username ? "Sync now" : "You need to sign in first"}</>)
+                                }
+
                             </Button>
                         </div>
                     </div>
                 </section>
-            </div >
+            </div>
+            <DialogFooter className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[11px] text-white/40">
+                <span>Options for the movie library</span>
+                <Button
+                    type="button" size="xs" variant="ghost"
+                    onClick={handleSaveConfig}
+                    className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                >
+                    Save
+                </Button>
+            </DialogFooter>
         </DialogContent >
     );
 }

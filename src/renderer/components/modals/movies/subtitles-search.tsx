@@ -1,18 +1,18 @@
 import { Button } from "#components/ui/button";
-import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#components/ui/dialog";
+import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { BadgeCheck, Download, Languages, Loader2, Play, Subtitles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Movie } from "#types/movies";
-import { usePageContext } from "#hooks/common/usePageContext";
 import { useSearchSubtitles } from "#hooks/services/movies/useSearchSubtitles";
 import { getLanguageName, showToast, } from "#utils/common";
 import { LANGUAGE_OS_CODES, OS_CODES_NAMES } from "#utils/constants";
 import { usSaveSubtitleFile } from "#hooks/actions/subtitles/useSaveSubtitleFile";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 const SubtitlesSearchModal = ({ movie, onClose }: { movie: Movie; onClose: () => void }) => {
 
-    const { config } = usePageContext();
+    const { config } = useAppContext();
 
     const preferences = config?.preferences.subtitleLanguage || ["en"];
 
@@ -98,7 +98,6 @@ const SubtitlesSearchModal = ({ movie, onClose }: { movie: Movie; onClose: () =>
                 <DialogTitle className="text-xl font-light tracking-tight">Choose a subtitle</DialogTitle>
                 <DialogDescription className="text-sm text-white/45">Available subtitle files for <span className="text-white/75">{movie.title}</span></DialogDescription>
             </DialogHeader>
-
             <div className="flex items-center justify-between gap-4 border-b border-white/8 px-6 py-3">
                 <label className="flex min-w-0 items-center gap-3 text-xs text-white/45" htmlFor="subtitle-language">
                     <Languages size={15} className="shrink-0 text-cyan-100/55" />
@@ -111,7 +110,7 @@ const SubtitlesSearchModal = ({ movie, onClose }: { movie: Movie; onClose: () =>
                         <SelectTrigger className="h-9 min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
                             <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="min-w-41">
+                        <SelectContent>
                             {languageItems.map((item) => (
                                 <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
                             ))}
@@ -120,7 +119,6 @@ const SubtitlesSearchModal = ({ movie, onClose }: { movie: Movie; onClose: () =>
                 </label>
                 <span className="shrink-0 rounded-md border border-white/8 bg-white/4 px-2 py-1 text-[10px] tabular-nums text-white/40">{isLoading ? "Loading…" : `${subtitles.length} results`}</span>
             </div>
-
             <div className={`min-h-0 space-y-2 p-4 ${subtitles.length > 0 ? "soft-scrollbar overflow-y-auto" : ""}`}>
                 {isLoading ? (
                     <div className="space-y-2">
@@ -192,10 +190,11 @@ const SubtitlesSearchModal = ({ movie, onClose }: { movie: Movie; onClose: () =>
                     </div>
                 }
             </div>
-
-            <footer className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
-                <div className="flex items-center gap-2 text-[11px] text-white/35"><span className="size-1.5 rounded-full bg-cyan-200/70" />Showing subtitle matches by language</div>
-            </footer>
+            <DialogFooter className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
+                <div className="flex items-center gap-2 text-[11px] text-white/35">
+                    <span className="size-1.5 rounded-full bg-cyan-200/70" />Showing subtitle matches by language
+                </div>
+            </DialogFooter>
         </DialogContent>
     );
 };

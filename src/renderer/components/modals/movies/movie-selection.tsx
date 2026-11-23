@@ -1,5 +1,5 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
-import { DialogContent } from "#components/ui/dialog"
+import { DialogContent, DialogHeader } from "#components/ui/dialog"
 import { Button } from "#components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#components/ui/input-group"
 import { CalendarDays, Clapperboard, Globe, Search } from "lucide-react"
@@ -60,7 +60,7 @@ const MovieSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: () => 
 
     return (
         <DialogContent className="w-[min(92vw,640px)] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl">
-            <div className="border-b border-white/10 px-6 pb-5 pt-6">
+            <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                 <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45">
                     <Clapperboard size={15} /> Movie match
                 </div>
@@ -79,7 +79,7 @@ const MovieSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: () => 
                         <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] tracking-wide text-white/30">TMDB</span>
                     </InputGroupAddon>
                 </InputGroup>
-            </div>
+            </DialogHeader>
 
             <div className="soft-scrollbar max-h-[min(58vh,440px)] space-y-2 overflow-y-auto p-4">
                 {movies && movies.map((movie) => (

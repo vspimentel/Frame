@@ -4,18 +4,17 @@ import { Button } from "#components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "#components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Film, Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
+import { Film, Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
+import HistoryModal from "#components/modals/history-modal";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
 import { getCountryName, getLanguageName, showToast } from "#utils/common";
 import { Movie, MovieFilters } from "#types/movies";
-import { usePageContext } from "#hooks/common/usePageContext";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "#components/ui/popover";
-import { Input } from "#components/ui/input";
-import { Slider } from "#components/ui/slider";
 import { MovieResolution } from "../../main/types/movies";
 import SliderInput from "#components/ui/slider-input";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 const MovieListPage = () => {
     const MOVIE_LIST_PREFERENCES_KEY = "movie-library-preferences";
@@ -31,7 +30,7 @@ const MovieListPage = () => {
         { value: "folder", label: "Folder name" },
         { value: "title", label: "Title" },
         { value: "releaseDate", label: "Release date" },
-        { value: "voteAverage", label: "Rating" }
+        { value: "rating", label: "Rating" }
     ]
 
     const readMovieListPreferences = useCallback(() => {
@@ -52,6 +51,7 @@ const MovieListPage = () => {
     const [layout, setLayout] = useState<string>(preferences.layout);
     const [sortBy, setSortBy] = useState<string>(preferences.sortBy);
     const [sortDirection, setSortDirection] = useState<string>(preferences.sortDirection);
+    const [historyOpen, setHistoryOpen] = useState(false);
 
     const handleLayoutChange = (value: string) => {
         setLayout(value);
@@ -80,6 +80,36 @@ const MovieListPage = () => {
     const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
 
     const scrollRef = useRef<HTMLDivElement>(null);
+    const scrollAnimationRef = useRef<number | null>(null);
+
+    const handleScrollToTop = () => {
+        const list = scrollRef.current;
+        if (!list) return;
+
+        if (scrollAnimationRef.current !== null) {
+            cancelAnimationFrame(scrollAnimationRef.current);
+        }
+
+        const startPosition = list.scrollTop;
+        const duration = Math.min(1800, Math.max(900, startPosition * 0.8));
+        const startTime = performance.now();
+
+        const animateScroll = (currentTime: number) => {
+            const progress = Math.min((currentTime - startTime) / duration, 1);
+            const easedProgress = 1 - Math.pow(1 - progress, 3);
+            list.scrollTop = startPosition * (1 - easedProgress);
+
+            if (progress < 1) {
+                scrollAnimationRef.current = requestAnimationFrame(animateScroll);
+            } else {
+                scrollAnimationRef.current = null;
+                list.scrollTop = 0;
+                localStorage.setItem(MOVIE_LIST_SCROLL_KEY, "0");
+            }
+        };
+
+        scrollAnimationRef.current = requestAnimationFrame(animateScroll);
+    };
 
     useEffect(() => {
         if (!isLoading && scrollRef.current) {
@@ -207,7 +237,7 @@ const MovieListPage = () => {
     const [movieForChange, setMovieForChange] = useState<Movie | null>(null);
     const [movieForPosterChange, setMovieForPosterChange] = useState<Movie | null>(null);
 
-    const { setShowMovieSettingsModal } = usePageContext();
+    const { setShowMovieSettingsModal } = useAppContext();
 
     const handleOpenSettings = () => {
         setShowMovieSettingsModal(true);
@@ -228,7 +258,7 @@ const MovieListPage = () => {
                 <div className="mb-2 px-2 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">Your library</div>
                 <div className="flex justify-between flex-col h-full">
                     <nav className="space-y-1">
-                        <Button type="button" aria-current="page" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl border border-white/10 bg-white/8 px-3 py-2.5 text-left text-sm text-white/90 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl border border-white/10 bg-white/8 px-3 py-2.5 text-left text-sm text-white/90 hover:bg-white/10 hover:text-white">
                             <Clapperboard size={16} className="text-cyan-100/80" /> Movies <span className="ml-auto text-xs text-white/40">{movies?.length ?? "—"}</span>
                         </Button>
                         <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
@@ -245,7 +275,7 @@ const MovieListPage = () => {
                         </Button>
                     </nav>
                     <nav className="space-y-1">
-                        <Button type="button" variant="ghost" className="mt-3 h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" onClick={() => setHistoryOpen(true)} className="mt-3 h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <History size={16} className="text-white/45" />History
                         </Button>
                         <Button type="button" variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
@@ -356,7 +386,14 @@ const MovieListPage = () => {
                         </Popover>
                         <Button
                             type="button" variant="ghost" size="icon"
-                            aria-label="Update movie library"
+                            title="Back to top"
+                            className="h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
+                            onClick={handleScrollToTop}
+                        >
+                            <ArrowUp size={15} />
+                        </Button>
+                        <Button
+                            type="button" variant="ghost" size="icon"
                             className="h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             onClick={handleUpdateList}
                             disabled={isRefetching}
@@ -470,6 +507,12 @@ const MovieListPage = () => {
                         movie={movieForPosterChange}
                         onClose={() => setMovieForPosterChange(null)}
                     />
+                </Dialog>
+            )}
+
+            {historyOpen && (
+                <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+                    <HistoryModal />
                 </Dialog>
             )}
 

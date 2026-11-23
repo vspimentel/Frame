@@ -1,5 +1,5 @@
 import { Button } from "#components/ui/button";
-import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from "#components/ui/dialog";
+import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Input } from "#components/ui/input";
 import { ArrowDownToLine, ExternalLink, FilePlus2, FileText, FolderOpen, Link2, Plus, Trash2 } from "lucide-react";
 import { ChangeEvent, useRef, useState } from "react";
@@ -116,7 +116,6 @@ const SourcesListModal = ({ movie }: { movie: Movie }) => {
                     Manage download links and torrent files for <span className="text-white/75">{movie.title}</span>
                 </DialogDescription>
             </DialogHeader>
-
             <div className="flex items-center justify-between gap-3 border-b border-white/8 px-6 py-3">
                 <span className="text-xs text-white/45">{sources.length} sources</span>
                 <div className="flex gap-2">
@@ -146,7 +145,6 @@ const SourcesListModal = ({ movie }: { movie: Movie }) => {
                     </Button>
                 </div>
             </div>
-
             <div className={`min-h-65 space-y-2 p-4 ${sources.length === 0 ? "" : "soft-scrollbar overflow-y-auto"}`}>
                 {showLinkInput && (
                     <div className="flex gap-2 rounded-xl border border-cyan-100/15 bg-cyan-100/[0.035] p-3">
@@ -210,10 +208,10 @@ const SourcesListModal = ({ movie }: { movie: Movie }) => {
                     );
                 })}
             </div>
-            <footer className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[10px] text-white/35">
+            <DialogFooter className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[10px] text-white/35">
                 <span>Links and files are preview data</span>
                 <span className="truncate">{movie.folder}</span>
-            </footer>
+            </DialogFooter>
         </DialogContent>
     );
 };

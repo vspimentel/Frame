@@ -8,7 +8,7 @@ import { Dialog } from "#components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
 import { useGetMovie } from "#hooks/services/movies/useGetMovie";
-import { formatDate, getCountryName, getLanguageName, showToast } from "#utils/common";
+import { calculateRating, formatDate, getCountryName, getLanguageName, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
@@ -19,10 +19,14 @@ import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSessio
 import { useCalculateHash } from "#hooks/actions/movies/useCalculateHash";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
 import SourcesListModal from "#components/modals/movies/sources-list";
+import LocalReviewModal from "#components/modals/movies/local-review";
 import { DownloadSource, SubtitleFile } from "../../main/types/common";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 
 const MovieDetailsPage = () => {
+    const { config } = useAppContext();
+
     const { movieId } = useParams();
     const { data, isLoading, error } = useGetMovie(Number(movieId));
     const movie = data as Movie | undefined;
@@ -107,6 +111,13 @@ const MovieDetailsPage = () => {
                 type: "error",
             });
         }
+    };
+
+    const [openLocalReview, setOpenLocalReview] = useState(false);
+
+    const handleOpenLocalReview = () => {
+        if (!movie) return;
+        setOpenLocalReview(true);
     };
 
     const [openPosterMenu, setOpenPosterMenu] = useState(false);
@@ -344,26 +355,36 @@ const MovieDetailsPage = () => {
                                         {movie?.rating ? (
                                             <div className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
                                                 <Star size={14} fill="currentColor" className="text-amber-100/80" />
-                                                <span className="text-sm font-medium tabular-nums text-white/80">{movie.rating}</span>
+                                                <span className="text-sm font-medium tabular-nums text-white/80">{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}</span>
                                                 <span className="text-[9px] uppercase tracking-[0.12em] text-white/35">Your rating</span>
                                             </div>
                                         ) : (
-                                            <div aria-label="Your rating: not rated" className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
+                                            <div className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
                                                 <Star size={14} className="text-white/35" />
                                                 <span className="text-xs font-medium text-white/45">Not rated</span>
                                             </div>
                                         )}
-                                        <Button
-                                            onClick={handleMakeReviewOnLetterboxd}
-                                            type="button" variant="ghost"
-                                            className="h-full gap-2 w-44 flex justify-center rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
-                                        >
-                                            {isMakingReviewOnLetterboxd
-                                                ? <>Making review... <LoaderCircle size={13} className="animate-spin" /></>
-                                                : <>Review on Letterboxd <ExternalLink size={13} /></>
-                                            }
-
-                                        </Button>
+                                        {config?.preferences.reviewWith === "local" ? (
+                                            <Button
+                                                onClick={handleOpenLocalReview}
+                                                type="button" variant="ghost"
+                                                className="h-full justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
+                                            >
+                                                Add local review <FilePlus2 size={13} />
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                onClick={handleMakeReviewOnLetterboxd}
+                                                disabled={!username || isMakingReviewOnLetterboxd}
+                                                type="button" variant="ghost"
+                                                className="h-full justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
+                                            >
+                                                {isMakingReviewOnLetterboxd
+                                                    ? <>Making review... <LoaderCircle size={13} className="animate-spin" /></>
+                                                    : <>Review on Letterboxd <ExternalLink size={13} /></>
+                                                }
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -466,7 +487,7 @@ const MovieDetailsPage = () => {
                                 <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
                                     <SelectValue placeholder="Unknown" />
                                 </SelectTrigger>
-                                <SelectContent className="min-w-41">
+                                <SelectContent>
                                     {audioLanguagesItems.map((item) =>
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}
@@ -495,7 +516,7 @@ const MovieDetailsPage = () => {
                                 <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
                                     <SelectValue />
                                 </SelectTrigger>
-                                <SelectContent className="min-w-41">
+                                <SelectContent>
                                     {subtitleLanguagesItems.map((item) =>
                                         <SelectItem key={item.value} value={item.value}>
                                             {item.label}
@@ -707,6 +728,14 @@ const MovieDetailsPage = () => {
             {openSourcesList && (
                 <Dialog open={openSourcesList} onOpenChange={setOpenSourcesList}>
                     <SourcesListModal movie={movie} />
+                </Dialog>
+            )}
+            {openLocalReview && (
+                <Dialog open={openLocalReview} onOpenChange={setOpenLocalReview}>
+                    <LocalReviewModal
+                        movie={movie}
+                        onClose={() => setOpenLocalReview(false)}
+                    />
                 </Dialog>
             )}
         </div>

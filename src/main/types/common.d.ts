@@ -4,6 +4,8 @@ export type AppConfig = {
   moviesFolder: string;
   VLCPath: string;
   preferences: {
+    reviewWith: string;
+    ratingSystem: string;
     audioLanguage: string[];
     subtitleLanguage: string[];
   }

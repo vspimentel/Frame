@@ -1,4 +1,4 @@
-import { DialogContent } from "#components/ui/dialog";
+import { DialogContent, DialogFooter, DialogHeader } from "#components/ui/dialog";
 import { Button } from "#components/ui/button";
 import { Check, Image, PanelsTopLeft } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -48,7 +48,7 @@ const MovieBackgroundSelectionModal = ({ movie, onClose }: { movie: Movie; onClo
 
     return (
         <DialogContent data-movie-id={movie.id} className="grid h-[min(94vh,760px)] max-h-[94vh] w-[min(96vw,1100px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
-            <header className="border-b border-white/10 px-6 pb-5 pt-6">
+            <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                 <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45"><PanelsTopLeft size={15} /> Background artwork</div>
                 <div className="flex items-end justify-between gap-3 pr-8">
                     <div>
@@ -58,31 +58,33 @@ const MovieBackgroundSelectionModal = ({ movie, onClose }: { movie: Movie; onClo
                         </p>
                     </div>
                 </div>
-            </header>
+            </DialogHeader>
 
             <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,1fr)_300px] md:grid-rows-1">
                 <div className="soft-scrollbar min-h-0 overflow-y-auto p-5 md:p-6">
-                    {isLoading ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-video animate-pulse rounded-xl border border-white/6 bg-white/5" />)}
-                    </div> : error ?
-                        <div className="rounded-xl border border-rose-300/10 bg-rose-300/5 p-5 text-sm text-rose-100/60">
-                            Background images could not be loaded.
-                        </div> : backgrounds.length === 0 ?
-                            <div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 text-center">
-                                <Image size={22} className="mb-3 text-white/30" />
-                                <p className="text-sm text-white/55">
-                                    No backgrounds available
-                                </p>
-                                <p className="mt-1 text-xs text-white/30">
-                                    TMDB has no backdrop images for this movie.
-                                </p>
-                            </div> :
-                            (
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {isLoading
+                        ? (<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {Array.from({ length: 6 }, (_, i) => <div key={i} className="aspect-video animate-pulse rounded-xl border border-white/6 bg-white/5" />)}
+                        </div>)
+                        : error
+                            ? (<div className="rounded-xl border border-rose-300/10 bg-rose-300/5 p-5 text-sm text-rose-100/60">
+                                Background images could not be loaded.
+                            </div>)
+                            : backgrounds.length === 0
+                                ? (<div className="flex min-h-48 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 text-center">
+                                    <Image size={22} className="mb-3 text-white/30" />
+                                    <p className="text-sm text-white/55">
+                                        No backgrounds available
+                                    </p>
+                                    <p className="mt-1 text-xs text-white/30">
+                                        TMDB has no backdrop images for this movie.
+                                    </p>
+                                </div>)
+                                : (<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                     {backgrounds.map((background, index) => {
                                         const selected = selectedBackground?.file === background.file;
                                         return (
-                                            <button key={background.file} type="button" aria-label={`Background image ${index + 1}${selected ? ", selected" : ""}`} aria-pressed={selected} onClick={() => setSelectedBackground(background)} className={`group relative overflow-hidden rounded-xl border p-1 text-left transition hover:brightness-110 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/10"}`}>
+                                            <button key={background.file} type="button" aria-pressed={selected} onClick={() => setSelectedBackground(background)} className={`group relative overflow-hidden rounded-xl border p-1 text-left transition hover:brightness-110 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/10"}`}>
                                                 <div className="relative aspect-video overflow-hidden rounded-lg bg-black/30">
                                                     <img src={`https://image.tmdb.org/t/p/original${background.file}`}
                                                         className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]" />
@@ -91,17 +93,17 @@ const MovieBackgroundSelectionModal = ({ movie, onClose }: { movie: Movie; onClo
                                                         Backdrop {String(index + 1).padStart(2, "0")}
                                                     </span>
                                                 </div>
-                                                {selected && <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full border border-cyan-100/30 bg-cyan-200 text-zinc-950">
-                                                    <Check size={12} strokeWidth={2.5} />
-                                                </span>}
+                                                {selected &&
+                                                    <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full border border-cyan-100/30 bg-cyan-200 text-zinc-950">
+                                                        <Check size={12} strokeWidth={2.5} />
+                                                    </span>
+                                                }
                                             </button>
                                         );
                                     })}
-                                </div>
-                            )
+                                </div>)
                     }
                 </div>
-
                 <aside className="flex h-full flex-col items-stretch justify-between border-l border-t-0 border-white/10 bg-white/2 p-5">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 text-xs font-medium text-white/65"><Image size={14} className="text-cyan-100/65" />Background selected</div>
@@ -124,7 +126,7 @@ const MovieBackgroundSelectionModal = ({ movie, onClose }: { movie: Movie; onClo
                     </div>
                 </aside>
             </div>
-            <footer className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
+            <DialogFooter className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
                 <div className="flex items-center gap-2 text-[11px] text-white/35">
                     <span className="size-1.5 rounded-full bg-cyan-200/70" />
                     Wide images for the movie hero
@@ -136,7 +138,7 @@ const MovieBackgroundSelectionModal = ({ movie, onClose }: { movie: Movie; onClo
                 >
                     Select background
                 </Button>
-            </footer>
+            </DialogFooter>
         </DialogContent>
     );
 };

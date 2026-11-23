@@ -45,6 +45,15 @@ export function formatDateShort(dateString: string | null): string {
   return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
+export function formatTime(dateString: string) {
+  if (!dateString) return "Unknown";
+
+  const date = new Date(dateString);
+  if (isNaN(date.getTime())) return "Unknown";
+
+  return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 export function getYearFromDate(dateString: string | null): string {
   if (!dateString) return "Unknown";
 
@@ -70,4 +79,17 @@ export function getLanguageName(code: string) {
   if (LANGUAGE_NAMES[code]) return LANGUAGE_NAMES[code];
   const parser = langs.where("1", code);
   return parser ? parser.name : "Unknown";
+}
+
+
+export function calculateRating(rating: number, ratingSystem: string): string {
+  if (ratingSystem === "over5") {
+    return (rating / 20).toFixed(1);
+  } else if (ratingSystem === "over10") {
+    return (rating / 10).toFixed(1);
+  } else if (ratingSystem === "over100") {
+    return rating.toString();
+  } else {
+    return "Unknown";
+  }
 }

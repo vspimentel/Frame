@@ -9,9 +9,12 @@ contextBridge.exposeInMainWorld("electron", {
 
   // General services
   getConfig: () => ipcInvoke("getConfig"),
-  openLocalFile: (library: string, folder: string, file: string) => ipcInvoke("openLocalFile", { library, folder, file }),
+  setConfig: (newConfig: string) => ipcInvoke("setConfig", { config: newConfig }),
+  openLocalFile: (library: string, folder: string, filename: string) => ipcInvoke("openLocalFile", { library, folder, filename }),
   openExternalLink: (url: string) => ipcInvoke("openExternalLink", { url }),
   openFolder: (library: string, folder: string) => ipcInvoke("openFolder", { library, folder }),
+  getFilePath: (file: File) => ipcInvoke("getFilePath", { sourcePath: webUtils.getPathForFile(file) }),
+  selectDirectory: () => ipcInvoke("selectDirectory"),
 
   // Movie services
   getMovies: (update: boolean, sortBy: string, sortDirection: string) => ipcInvoke("getMovies", { update, sortBy, sortDirection }),
@@ -23,8 +26,11 @@ contextBridge.exposeInMainWorld("electron", {
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
   loginToLetterboxd: () => ipcInvoke("loginToLetterboxd"),
   logoutFromLetterboxd: () => ipcInvoke("logoutFromLetterboxd"),
-  importRatingsFromLetterboxd: () => ipcInvoke("importRatingsFromLetterboxd"),
+  importDataFromLetterboxd: () => ipcInvoke("importDataFromLetterboxd"),
   makeReviewOnLetterboxd: (movieId: number) => ipcInvoke("makeReviewOnLetterboxd", { movieId }),
+
+  // Activity services
+  getActivities: (page: number, pageSize: number) => ipcInvoke("getActivities", { page, pageSize }),
 
   // Movie actions
   playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string) => ipcInvoke("playMovie", { movieId, subtitleLanguage, audioLanguage }),

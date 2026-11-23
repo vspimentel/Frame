@@ -16,13 +16,17 @@ const TMDB_API_KEY = config.tmdbApiKey;
  * @returns {Promise<TMBDResult[]>} An array of TMBDResult objects containing the search results.
  * @throws {Error} Throws an error if the TMDB request fails.
  */
-export async function searchMovies(query: string): Promise<TMBDResult[]> {
+export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMBDResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/movie");
 
     url.searchParams.append("query", query);
     url.searchParams.append("language", "en-US");
     url.searchParams.append("include_adult", "false");
     url.searchParams.append("page", "1");
+
+    if (year) {
+        url.searchParams.append("year", year.toString());
+    }
 
     const response = await fetch(url, {
         headers: {

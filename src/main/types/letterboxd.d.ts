@@ -7,7 +7,31 @@ export type RatingRow = {
     Rating: string
 };
 
+export type ActivityRow = {
+    Date: string;
+    Name: string;
+    Year: string;
+    'Letterboxd URI': string;
+    Rating: string;
+    Rewatch: string;
+    Tags: string;
+    'Watched Date': string;
+}
+
+export type ReviewRow = {
+    Date: string;
+    Name: string;
+    Year: string;
+    'Letterboxd URI': string;
+    Rating: string;
+    Rewatch: string;
+    Review: string;
+    Tags: string;
+    'Watched Date': string;
+}
+
 export type LetterboxdReview = {
+    id?: string;
     rating: number;
     review: string;
     liked: boolean;
@@ -16,4 +40,14 @@ export type LetterboxdReview = {
     addToDiary: boolean;
     watchedDate: string;
     tags: string;
+};
+
+export type LetterboxdImportResult = {
+    importedRatings: number;
+    importedActivities: number;
+}
+export type LetterboxdSaveResponse = {
+    logEntry: {
+        id: string;
+    };
 };

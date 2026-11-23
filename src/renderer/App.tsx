@@ -5,12 +5,12 @@ import MovieListPage from "./pages/movie-list";
 import MovieDetailsPage from "./pages/movie-details";
 import WindowTitlebar from "#components/layout/window-titlebar";
 import { Dialog } from "#components/ui/dialog";
-import { usePageContext } from "#hooks/common/usePageContext";
 import MovieSettingsModal from "#components/modals/movies/movie-settings";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 const App = () => {
 
-    const { showMovieSettingsModal, setShowMovieSettingsModal } = usePageContext();
+    const { showMovieSettingsModal, setShowMovieSettingsModal } = useAppContext();
 
     return (
         <>
@@ -27,7 +27,7 @@ const App = () => {
                 <Toaster />
                 {showMovieSettingsModal && (
                     <Dialog open={showMovieSettingsModal} onOpenChange={setShowMovieSettingsModal}>
-                        <MovieSettingsModal />
+                        <MovieSettingsModal onClose={() => setShowMovieSettingsModal(false)} />
                     </Dialog>
                 )}
             </DarkGradientBg>

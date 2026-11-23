@@ -8,12 +8,13 @@ import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
 import { getMovieImages, searchMovies } from './services/tmbd-service';
 import { calculateMovieHash, changeMovie, changeMovieImage, playMovie, updateMovieFiles } from './actions/movie';
-import { importRatingsFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
+import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
 import { searchSubtitles } from './services/open-subtitles-service';
-import { getConfig } from './services/config-service';
+import { getConfig, setConfig } from './services/config-service';
 import { addSubtitleFile, saveSubtitleFile, testSubtitle } from './actions/subtitles';
 import { addDownloadLink, addTorrentFile, deleteSource } from './actions/sources';
-import { openExternalLink, openFolder, openLocalFile } from './actions/general';
+import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
+import { getActivities } from './services/history-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -62,8 +63,12 @@ async function createWindow() {
     return getConfig();
   });
 
+  ipcMainHandle("setConfig", async (args) => {
+    return setConfig(args.config);
+  });
+
   ipcMainHandle("openLocalFile", async (args) => {
-    return await openLocalFile(args.library, args.folder, args.file);
+    return await openLocalFile(args.library, args.folder, args.filename);
   });
 
   ipcMainHandle("openExternalLink", async (args) => {
@@ -72,6 +77,14 @@ async function createWindow() {
 
   ipcMainHandle("openFolder", async (args) => {
     return await openFolder(args.library, args.folder);
+  });
+
+  ipcMainHandle("getFilePath", async (args) => {
+    return path.resolve(args.sourcePath);
+  });
+
+  ipcMainHandle("selectDirectory", async () => {
+    return await selectDirectory(win);
   });
 
   // Movie services
@@ -104,13 +117,18 @@ async function createWindow() {
     return await logoutFromLetterboxd();
   });
 
-  ipcMainHandle("importRatingsFromLetterboxd", async () => {
-    return await importRatingsFromLetterboxd(win);
+  ipcMainHandle("importDataFromLetterboxd", async () => {
+    return await importDataFromLetterboxd(win);
   });
 
   ipcMainHandle("makeReviewOnLetterboxd", async (args) => {
     return await makeReviewOnLetterboxd(win, args.movieId);
   });
+
+  // Activity services
+  ipcMainHandle("getActivities", async (args) => {
+    return await getActivities(args.page, args.pageSize);
+  })
 
   // Movie actions
   ipcMainHandle("playMovie", async (args) => {

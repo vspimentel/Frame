@@ -33,6 +33,13 @@ export type Movie = {
   countries: string | null;
 };
 
+export type MovieUnlisted = {
+  id: number;
+  title: string | null;
+  tmbdId: number | null;
+  poster: string | null;
+}
+
 export type Genre = {
   id: number;
   name: string;

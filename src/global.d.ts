@@ -1,10 +1,11 @@
 import type { ResultResponse } from "./main/types/common";
-import type { LetterboxdReview } from "./main/types/letterboxd";
+import type { LetterboxdReview, LetterboxdImportResult } from "./main/types/letterboxd";
 import type { MovieImage } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
 import type { TMBDResult } from "./main/types/tmdb";
 import type { AppConfig } from "./renderer/types/common";
 import type { Movie } from "./renderer/types/movies";
+import type { AppConfig } from "./main/types/common";
 
 declare module "*.css";
 
@@ -22,9 +23,12 @@ declare global {
 
     // General services
     getConfig: void;
-    openLocalFile: { library: string; folder: string; file: string };
+    setConfig: { config: string };
+    openLocalFile: { library: string; folder: string; filename: string };
     openExternalLink: { url: string };
     openFolder: { library: string; folder: string };
+    getFilePath: { sourcePath: string };
+    selectDirectory: void;
 
     // Movie services
     getMovies: { update: boolean, sortBy: string, sortDirection: string };
@@ -36,9 +40,12 @@ declare global {
     isLoggedInToLetterboxd: void;
     loginToLetterboxd: void;
     logoutFromLetterboxd: void;
-    importRatingsFromLetterboxd: void;
+    importDataFromLetterboxd: void;
     makeReviewOnLetterboxd: { movieId: number };
     letterboxdReviewSubmitted: void;
+
+    // Activity services
+    getActivities: { page: number; pageSize: number };
 
     // Movie actions
     playMovie: { movieId: number; subtitleLanguage: string, audioLanguage: string };
@@ -68,9 +75,12 @@ declare global {
 
     // General services
     getConfig: AppConfig;
+    setConfig: ResultResponse
     openLocalFile: ResultResponse;
     openExternalLink: ResultResponse;
     openFolder: ResultResponse;
+    getFilePath: string;
+    selectDirectory: string;
 
     // Movie services
     getMovies: Movie[];
@@ -82,9 +92,12 @@ declare global {
     isLoggedInToLetterboxd: string | null;
     loginToLetterboxd: string | null;
     logoutFromLetterboxd: void;
-    importRatingsFromLetterboxd: number | null;
+    importDataFromLetterboxd: LetterboxdImportResult;
     makeReviewOnLetterboxd: ResultResponse;
     letterboxdReviewSubmitted: LetterboxdReview;
+
+    // Activity services
+    getActivities: Activity[];
 
     // Movie actions
     playMovie: ResultResponse;
@@ -114,9 +127,12 @@ declare global {
 
     // General services
     getConfig: () => Promise<AppConfig>;
-    openLocalFile: (library: string, folder: string, file: string) => Promise<ResultResponse>;
+    setConfig: (config: string) => Promise<ResultResponse>;
+    openLocalFile: (library: string, folder: string, filename: string) => Promise<ResultResponse>;
     openExternalLink: (url: string) => Promise<ResultResponse>;
     openFolder: (library: string, folder: string) => Promise<ResultResponse>;
+    getFilePath: (file: File) => Promise<string>;
+    selectDirectory: () => Promise<string>;
 
 
     // Movie services
@@ -129,8 +145,11 @@ declare global {
     isLoggedInToLetterboxd: () => Promise<string | null>;
     loginToLetterboxd: () => Promise<string | null>;
     logoutFromLetterboxd: () => Promise<void>;
-    importRatingsFromLetterboxd: () => Promise<number | null>;
+    importDataFromLetterboxd: () => Promise<LetterboxdImportResult>;
     makeReviewOnLetterboxd: (movieId: number) => Promise<ResultResponse>;
+
+    // Activity services
+    getActivities: (page: number, pageSize: number) => Promise<Activity[]>;
 
     // Movie actions
     playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string) => Promise<ResultResponse>;

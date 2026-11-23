@@ -1,4 +1,4 @@
-import { DialogContent } from "#components/ui/dialog"
+import { DialogContent, DialogFooter, DialogHeader } from "#components/ui/dialog"
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Check, Clapperboard, Image, Languages } from "lucide-react"
 import { useEffect, useMemo, useState } from "react";
@@ -90,25 +90,25 @@ const MoviePosterSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: 
 
     return (
         <DialogContent
-            data-movie-id={movie.id}
             className="h-[min(98vh,760px)] max-h-[98vh] w-[min(96vw,1100px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none"
         >
-            <div className="border-b border-white/10 px-6 pb-5 pt-6">
+            <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                 <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45">
                     <Clapperboard size={15} /> Poster artwork
                 </div>
                 <div className="flex flex-wrap items-end justify-between gap-3 pr-8">
                     <div>
                         <h2 className="text-xl font-light tracking-tight">Choose a poster</h2>
-                        <p className="mt-1.5 text-sm text-white/50">Browse artwork for <span className="text-white/80">{movie.title}</span></p>
+                        <p className="mt-1.5 text-sm text-white/50">
+                            Browse artwork for <span className="text-white/80">{movie.title}</span>
+                        </p>
                     </div>
                 </div>
-            </div>
-
+            </DialogHeader>
             <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,1fr)_240px] md:grid-rows-1">
                 <div className="soft-scrollbar min-h-0 space-y-6 overflow-y-auto p-5 md:p-6">
                     {posterGroups.map((group, groupIndex) => (
-                        <section key={group.code} aria-labelledby={`poster-language-${group.code}`}>
+                        <section key={group.code}>
                             <div className="mb-3 flex items-center justify-between">
                                 <div className="flex items-center gap-2.5">
                                     <div className="flex size-8 items-center justify-center rounded-lg border border-white/8 bg-white/5 text-white/50">
@@ -142,13 +142,11 @@ const MoviePosterSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: 
                         </section>
                     ))}
                 </div>
-
                 <aside className="flex h-full flex-col items-stretch justify-between border-l border-t-0 border-white/10 bg-white/2 p-5">
                     <div className="flex items-center justify-between ">
                         <div className="flex items-center gap-2 text-xs font-medium text-white/65"><Image size={14} className="text-cyan-100/65" />Poster selected</div>
                         <span className="rounded-md border border-white/8 bg-white/4 px-1.5 py-0.5 text-[10px] text-white/35">2:3</span>
                     </div>
-
                     <div className="w-full aspect-2/3 rounded-2xl border border-cyan-200/20 bg-cyan-200/4 p-1.5 shadow-xl shadow-black/30 flex justify-center items-center">
                         <div className="relative h-full w-full overflow-hidden rounded-xl">
                             <PosterFallback iconSize={28} />
@@ -170,12 +168,11 @@ const MoviePosterSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: 
                     </div>
                 </aside>
             </div>
-            <div className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
+            <DialogFooter className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
                 <div className="flex items-center gap-2 text-[11px] text-white/35">
                     <span className="size-1.5 rounded-full bg-cyan-200/70" />
                     Posters are grouped by language
                 </div>
-
                 <Button
                     type="button"
                     variant="ghost"
@@ -185,7 +182,7 @@ const MoviePosterSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: 
                 >
                     Select Poster
                 </Button>
-            </div>
+            </DialogFooter>
         </DialogContent>
     )
 }

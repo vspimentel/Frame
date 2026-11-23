@@ -1,7 +1,7 @@
 import path from "node:path";
 import { getConfig } from "../services/config-service";
 import { ResultResponse } from "../types/common";
-import { shell } from "electron";
+import { BrowserWindow, dialog, shell, webUtils } from "electron";
 
 const config = getConfig();
 
@@ -71,4 +71,16 @@ export async function openFolder(library: string, folder: string): Promise<Resul
     if (error) return { success: false, message: `Failed to open folder: ${error}` };
 
     return { success: true };
+}
+
+export async function getFilePath(file: File): Promise<string> {
+    const path = webUtils.getPathForFile(file);
+    return path;
+}
+
+export async function selectDirectory(parent: BrowserWindow): Promise<string> {
+    const result = await dialog.showOpenDialog(parent, {
+        properties: ["openDirectory"]
+    });
+    return result.canceled ? "" : result.filePaths[0];
 }

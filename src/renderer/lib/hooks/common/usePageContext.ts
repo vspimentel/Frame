@@ -1,7 +1,7 @@
 import { AppContext, AppContextType } from '#contexts/app-context';
 import { useContext } from 'react';
 
-export const usePageContext = (): AppContextType => {
+export const useAppContext = (): AppContextType => {
     const context = useContext(AppContext);
 
     if (!context) {

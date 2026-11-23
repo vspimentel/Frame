@@ -15,8 +15,12 @@ function db() {
 export function getMovieByField(field: string, value: string): Movie | undefined {
   const column = (Movie as unknown as Record<string, AnyColumn>)[field];
   if (!column) return undefined;
-  const movie = db().select().from(Movie).where(eq(column, value)).get();
-  return movie;
+  return db()
+    .select()
+    .from(Movie)
+    .where(eq(column, value))
+    .get();
+
 }
 
 /**
@@ -29,8 +33,16 @@ export function getAllMovies(sortBy: string = "folder", sortDirection: string = 
   const column = (Movie as unknown as Record<string, AnyColumn>)[sortBy];
   if (!column) throw new Error(`Invalid sorting field: ${sortBy}`);
   const movies = sortDirection && sortDirection === "asc"
-    ? db().select().from(Movie).orderBy(asc(column)).all()
-    : db().select().from(Movie).orderBy(desc(column)).all();
+    ? db()
+      .select()
+      .from(Movie)
+      .orderBy(asc(column))
+      .all()
+    : db()
+      .select()
+      .from(Movie)
+      .orderBy(desc(column))
+      .all();
   return movies;
 }
 
@@ -40,7 +52,11 @@ export function getAllMovies(sortBy: string = "folder", sortDirection: string = 
  * @returns {Movie} The saved movie.
  */
 export function saveMovie(input: NewMovie): Movie {
-  const result = db().insert(Movie).values(input).returning().get();
+  const result = db()
+    .insert(Movie)
+    .values(input)
+    .returning()
+    .get();
   return result;
 }
 
@@ -51,7 +67,12 @@ export function saveMovie(input: NewMovie): Movie {
  * @returns {Movie | undefined} The updated movie, or undefined if not found.
  */
 export function updateMovie(id: number, input: Partial<NewMovie>): Movie | undefined {
-  const result = db().update(Movie).set(input).where(eq(Movie.id, id)).returning().get();
+  const result = db()
+    .update(Movie)
+    .set(input)
+    .where(eq(Movie.id, id))
+    .returning()
+    .get();
   return result;
 }
 /**
@@ -59,6 +80,9 @@ export function updateMovie(id: number, input: Partial<NewMovie>): Movie | undef
  * @param {number} id - The ID of the movie to delete.
  */
 export function deleteMovie(id: number): void {
-  const result = db().delete(Movie).where(eq(Movie.id, id)).run();
+  const result = db()
+    .delete(Movie)
+    .where(eq(Movie.id, id))
+    .run();
   if (result.changes === 0) console.warn(`No movie found with ID ${id} to delete.`);
 }

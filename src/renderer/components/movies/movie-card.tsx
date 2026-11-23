@@ -9,10 +9,14 @@ import { AudioLines, CalendarDays, Clock3, Languages, Monitor, Play, Star, Subti
 import { useEffect, useMemo, useState } from "react";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link } from "react-router";
-import { formatDate, formatDateShort, getLanguageName, getYearFromDate, showToast } from "#utils/common";
+import { calculateRating, formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
+import { useAppContext } from "#hooks/common/usePageContext";
+import { MAX_RATING_VALUES } from "#utils/constants";
 
 const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Movie; onChangeMovie: (movie: Movie) => void; onChangePoster: (movie: Movie) => void; layout: string }) => {
+    const { config } = useAppContext();
+
     const [openMenu, setOpenMenu] = useState(false);
 
     useEffect(() => {
@@ -47,6 +51,8 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         return { audioTracksAvailable, resolution, subtitlesAvailable, genres };
     }, [movie])
 
+    const ratingMax = MAX_RATING_VALUES[config?.preferences.ratingSystem || "over5"];
+
     return (
         <>
             <ContextMenu open={openMenu} onOpenChange={setOpenMenu}>
@@ -62,11 +68,11 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
                                     {movie.rating && (
-                                        <span aria-label={`Your rating: ${movie.rating} out of 5`} className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
-                                            <Star size={11} fill="currentColor" />{movie.rating}<span className="text-white/30">/5</span>
+                                        <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
+                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
-                                    <button type="button" aria-label={`Play ${movie.title}`} className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`} onClick={handlePlayMovie}>
+                                    <button type="button" className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`} onClick={handlePlayMovie}>
                                         <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
                                     </button>
                                 </Link>
@@ -97,8 +103,8 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                                         <div className="min-w-0 max-w-full truncate text-base font-medium tracking-tight text-white/90 transition hover:text-cyan-100 sm:text-lg">{movie.title}</div>
                                         {movie.rating && (
-                                            <span aria-label={`Your rating: ${movie.rating} out of 5`} className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                <Star size={11} fill="currentColor" />{movie.rating}<span className="text-white/30">/5</span>
+                                            <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                                <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                             </span>
                                         )}
                                     </div>
@@ -117,7 +123,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                         {movie.overview || "Synopsis not found for this movie."}
                                     </p>
                                 </div>
-                                <button type="button" aria-label={`Play ${movie.title}`} className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
+                                <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
                                     <Play size={16} fill="currentColor" />
                                 </button>
                             </Link>
@@ -142,12 +148,12 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                     </div>
                                                     {movie.rating && (
                                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                            <Star size={11} fill="currentColor" />{movie.rating}<span className="text-white/30">/5</span>
+                                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                                         </span>
                                                     )}
                                                 </div>
                                             </div>
-                                            <button type="button" aria-label={`Play ${movie.title}`} className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
+                                            <button type="button" className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
                                                 <Play size={16} fill="currentColor" />
                                             </button>
                                         </div>
