@@ -162,7 +162,7 @@ const MovieSettingsModal = ({ onClose }: { onClose: () => void }) => {
             } else {
                 showToast({
                     title: "Letterboxd import completed",
-                    message: "No new ratings were imported from Letterboxd.",
+                    message: "No new ratings or activities were imported from Letterboxd.",
                     type: "info"
                 });
             }

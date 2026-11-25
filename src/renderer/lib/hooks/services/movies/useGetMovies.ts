@@ -4,12 +4,12 @@ import { useRef } from "react";
 /**
  * Fetches a list of movies using React Query.
  */
-export function useGetMovies(sortBy: string, sortDirection: string) {
+export function useGetMovies() {
   const updateRef = useRef(false);
 
   const query = useQuery({
-    queryKey: ["movies", sortBy, sortDirection],
-    queryFn: () => window.electron.getMovies(updateRef.current, sortBy, sortDirection),
+    queryKey: ["movies"],
+    queryFn: () => window.electron.getMovies(updateRef.current),
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,

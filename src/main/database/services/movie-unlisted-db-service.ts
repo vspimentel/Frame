@@ -1,26 +1,14 @@
-import { AnyColumn, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDatabase } from "..";
 import { MovieUnlisted, NewMovieUnlisted } from "../schema/movies-unlisted";
+import { SQL } from "drizzle-orm";
 
 function db() {
     return getDatabase();
 }
 
-/**
- * Retrieves an unlisted  movie from the database based on the provided field and value.
- * @param {string} field - The field name to search by.
- * @param {string} value - The value to search for in the specified field.
- * @returns {MovieUnlisted | undefined} The movie if found, otherwise undefined.
- */
-export function getMovieUnlistedByField(field: string, value: string): MovieUnlisted | undefined {
-    const column = (MovieUnlisted as unknown as Record<string, AnyColumn>)[field];
-    if (!column) return undefined;
-    return db()
-        .select()
-        .from(MovieUnlisted)
-        .where(eq(column, value))
-        .get();
-
+export function getMovieUnlisted(where?: SQL): MovieUnlisted | undefined {
+    return db().select().from(MovieUnlisted).where(where).get();
 }
 
 /**
@@ -36,4 +24,12 @@ export function saveMovieUnlisted(input: NewMovieUnlisted): MovieUnlisted {
         .get();
 
     return result;
+}
+
+export function deleteMovieUnlisted(id: number): void {
+    const result = db()
+        .delete(MovieUnlisted)
+        .where(eq(MovieUnlisted.id, id))
+        .run();
+    if (result.changes === 0) console.warn(`No unlisted movie found with ID ${id} to delete.`);
 }

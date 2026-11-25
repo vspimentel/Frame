@@ -9,18 +9,22 @@ import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover"
 import { Textarea } from "#components/ui/textarea";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
-import { formatDate } from "#utils/common";
+import { calculateRating, convertRating, formatDate, showToast } from "#utils/common";
 import { Field, FieldLabel } from "#components/ui/field";
 import { useHoldAction } from "#hooks/common/useHoldAction";
+import { useSaveLocalReview } from "#hooks/actions/history/useSaveLocalReview";
+import { Review } from "#types/common";
+import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalReview";
+import { Activity } from "#types/history";
 
 
-export default function LocalReviewModal({ movie, onClose }: { movie: Movie; onClose: () => void }) {
+export default function LocalReviewModal({ movie, review, activity, onClose }: { movie: Movie; review?: Review; activity?: Activity; onClose: () => void }) {
     const { config } = useAppContext();
 
     const [reviewForm, setReviewForm] = useState({
-        rating: 0,
-        date: new Date(),
-        review: "",
+        rating: review ? Number(calculateRating((review.rating || 0), config.preferences.ratingSystem)) : 0,
+        date: review ? new Date(review.date) || new Date() : new Date(),
+        review: review ? review.review || "" : "",
     });
 
     const ratingSystem = config.preferences.ratingSystem || "over5";
@@ -42,10 +46,43 @@ export default function LocalReviewModal({ movie, onClose }: { movie: Movie; onC
     const [month, setMonth] = useState(new Date());
     const [openCalendar, setOpenCalendar] = useState(false);
 
-    const handleSaveReview = () => {
-        console.log("Saving review:", reviewForm);
-        onClose();
-    }
+    const saveLocalReview = useSaveLocalReview();
+    const updateLocalReview = useUpdateLocalReview();
+
+    const handleSaveReview = async () => {
+        const reviewData = {
+            id: review?.id || undefined,
+            mediaId: movie.id,
+            apiId: movie.tmbdId || movie.id,
+            type: "movie",
+            rating: convertRating(reviewForm.rating, ratingSystem),
+            review: reviewForm.review,
+            date: reviewForm.date.toISOString(),
+        } as Review;
+
+        try {
+            let result;
+            if (review?.id) {
+                result = await updateLocalReview.mutateAsync({ review: reviewData });
+            } else {
+                result = await saveLocalReview.mutateAsync({ review: reviewData, activityId: activity?.id });
+            }
+
+            showToast({
+                title: "Action successful",
+                message: result.message,
+                type: "success",
+            });
+
+            onClose();
+        } catch (error) {
+            showToast({
+                title: "Action failed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
 
     return (
         <DialogContent className="grid max-h-[90vh] w-[min(94vw,560px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 p-0 text-white shadow-2xl sm:max-w-none">
@@ -55,7 +92,7 @@ export default function LocalReviewModal({ movie, onClose }: { movie: Movie; onC
                 <DialogDescription className="text-sm text-white/45">Record your rating and thoughts about this movie.</DialogDescription>
             </DialogHeader>
 
-            <div className="soft-scrollbar space-y-5 overflow-y-auto px-6 py-5">
+            <div className="space-y-5 overflow-y-auto px-6 py-5">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Field className="flex flex-col gap-1.5">
                         <FieldLabel>
@@ -131,6 +168,7 @@ export default function LocalReviewModal({ movie, onClose }: { movie: Movie; onC
                         placeholder="Write your thoughts about the movie…"
                         className="soft-scrollbar h-36 min-h-36 max-h-36 field-sizing-fixed resize-none overflow-y-auto rounded-xl border-white/10 bg-white/5 text-sm text-white placeholder:text-white/25 dark:bg-white/5"
                         onChange={(e) => setReviewForm({ ...reviewForm, review: e.target.value })}
+                        value={reviewForm.review}
                     />
                 </label>
             </div>
@@ -141,7 +179,7 @@ export default function LocalReviewModal({ movie, onClose }: { movie: Movie; onC
                     className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                     onClick={handleSaveReview}
                 >
-                    Save review
+                    {review ? "Update review" : "Save review"}
                 </Button>
             </DialogFooter>
         </DialogContent>

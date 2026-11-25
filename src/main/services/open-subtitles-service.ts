@@ -1,7 +1,9 @@
-import { getMovieByField } from "../database/services/movie-db-service";
+import { eq } from "drizzle-orm";
+import { getMovie } from "../database/services/movie-db-service";
 import { OpenSubtitlesDownloadResponse, OpenSubtitlesSearchResult, SubtitleDownloadResult } from "../types/open-subtitles";
 import { getCachedFile, writeFileCache } from "./cache-service";
 import { getConfig } from "./config-service";
+import { Movie } from "../database/schema/movie";
 
 const config = getConfig();
 
@@ -18,7 +20,7 @@ const OPEN_SUBTITLES_API_KEY = config.openSubtitlesApiKey;
 export async function searchSubtitles(movieId: number, language: string): Promise<OpenSubtitlesSearchResult> {
     const url = new URL("https://api.opensubtitles.com/api/v1/subtitles");
 
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie || !movie.tmbdId || !movie.ohash) return { total_pages: 0, total_count: 0, page: 1, data: [] };
 

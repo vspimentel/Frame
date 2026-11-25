@@ -1,6 +1,6 @@
 import type { ResultResponse } from "./main/types/common";
 import type { LetterboxdReview, LetterboxdImportResult } from "./main/types/letterboxd";
-import type { MovieImage } from "./main/types/movies";
+import type { MovieDetails, MovieImage, PlaybackResult } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
 import type { TMBDResult } from "./main/types/tmdb";
 import type { AppConfig } from "./renderer/types/common";
@@ -31,7 +31,8 @@ declare global {
     selectDirectory: void;
 
     // Movie services
-    getMovies: { update: boolean, sortBy: string, sortDirection: string };
+    getMovies: { update: boolean };
+    getMovieDetails: { id: number };
     getMovie: { id: number };
     searchMovies: { title: string };
     getMovieImages: { tmbdId: number; type: string };
@@ -45,10 +46,10 @@ declare global {
     letterboxdReviewSubmitted: void;
 
     // Activity services
-    getActivities: { page: number; pageSize: number };
+    getActivities: { page: number; pageSize: number, filters: string };
 
     // Movie actions
-    playMovie: { movieId: number; subtitleLanguage: string, audioLanguage: string };
+    playMovie: { movieId: number; subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean };
     changeMovie: { movieId: number; tmbdId: number };
     changeMovieImage: { movieId: number; imagePath: string; type: string };
     updateMovieFiles: { movieId: number; folder: string };
@@ -64,6 +65,15 @@ declare global {
     addTorrentFile: { movieId: number; folder: string; sourcePath: string };
     addDownloadLink: { movieId: number; link: string };
     deleteSource: { movieId: number; sourceType: string; sourceValue: string };
+
+    // Activity actions
+    makeLocalReview: { reviewInput: string, activityId?: number };
+    updateLocalReview: { reviewInput: string };
+    deleteLocalReview: { activityId: number };
+    deleteActivity: { activityId: number };
+
+    // Movie events
+    movieClosed: {};
   };
 
   type EventPayloadMapping = {
@@ -84,6 +94,7 @@ declare global {
 
     // Movie services
     getMovies: Movie[];
+    getMovieDetails: MovieDetails | undefined;
     getMovie: Movie | undefined;
     searchMovies: TMBDResult[];
     getMovieImages: MovieImage[];
@@ -116,6 +127,15 @@ declare global {
     addTorrentFile: ResultResponse;
     addDownloadLink: ResultResponse;
     deleteSource: ResultResponse;
+
+    // Activity actions
+    makeLocalReview: ResultResponse;
+    updateLocalReview: ResultResponse;
+    deleteLocalReview: ResultResponse;
+    deleteActivity: ResultResponse;
+
+    // Movie events
+    movieClosed: PlaybackResult;
   };
 
   interface ElectronApi {
@@ -137,7 +157,8 @@ declare global {
 
     // Movie services
     getMovie: (id: number) => Promise<Movie | undefined>;
-    getMovies: (update: boolean, sortBy: string, sortDirection: string) => Promise<Movie[]>;
+    getMovieDetails: (id: number) => Promise<MovieDetails | undefined>;
+    getMovies: (update: boolean) => Promise<Movie[]>;
     getMovieImages: (tmbdId: number, type: string) => Promise<MovieImage[]>;
     searchMovies: (title: string) => Promise<TMBDResult[]>;
 
@@ -149,10 +170,10 @@ declare global {
     makeReviewOnLetterboxd: (movieId: number) => Promise<ResultResponse>;
 
     // Activity services
-    getActivities: (page: number, pageSize: number) => Promise<Activity[]>;
+    getActivities: (page: number, pageSize: number, filters: string) => Promise<Activity[]>;
 
     // Movie actions
-    playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string) => Promise<ResultResponse>;
+    playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => Promise<ResultResponse>;
     changeMovie: (movieId: number, tmbdId: number) => Promise<ResultResponse>;
     changeMovieImage: (movieId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     updateMovieFiles: (movieId: number, folder: string) => Promise<ResultResponse>;
@@ -168,6 +189,15 @@ declare global {
     addTorrentFile: (movieId: number, folder: string, file: File) => Promise<ResultResponse>;
     addDownloadLink: (movieId: number, link: string) => Promise<ResultResponse>;
     deleteSource: (movieId: number, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
+
+    // Activity actions
+    makeLocalReview: (reviewInput: string, activityId?: number) => Promise<ResultResponse>;
+    updateLocalReview: (reviewInput: string) => Promise<ResultResponse>;
+    deleteLocalReview: (activityId: number) => Promise<ResultResponse>;
+    deleteActivity: (activityId: number) => Promise<ResultResponse>;
+
+    // Movie events
+    movieClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
   }
 
   interface Window {

@@ -1,14 +1,20 @@
 import path from "node:path";
-import { getMovieByField, updateMovie } from "../database/services/movie-db-service";
+import { getMovie, updateMovie } from "../database/services/movie-db-service";
 import { getMovieMetadata, getSubtitleLanguage, ohash } from "../services/metadata-service";
 import { formatMovieFolder } from "../services/movies-service";
 import { DownloadSource, ResultResponse, SubtitleFile } from "../types/common";
-import { MovieMetadata } from "../types/movies";
-import { shell } from "electron";
+import { MovieMetadata, PlaybackResult } from "../types/movies";
+import crypto from "node:crypto";
+
 import { getConfig } from "../services/config-service";
-import { getMovieInfo, getTMDBImage } from "../services/tmbd-service";
-import { spawn } from "node:child_process";
+import { getMovieInfo, getTMDBImage } from "../services/tmdb-service";
+import { ChildProcess, spawn } from "node:child_process";
 import langs from "langs";
+import { eq } from "drizzle-orm";
+import { Movie } from "../database/schema/movie";
+import { getFreePort } from "../utils/common";
+import { BrowserView, BrowserWindow } from "electron";
+import { ipcWebContentsSend } from "../utils/electron";
 
 const config = getConfig();
 
@@ -18,7 +24,7 @@ const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
 const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
 
 export async function updateMovieFiles(movieId: number, folder: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) return { success: false, message: "Movie not found" };
 
@@ -103,6 +109,39 @@ export async function updateMovieFiles(movieId: number, folder: string): Promise
     return { success: true, message: "Movie data updated successfully" };
 }
 
+function trackVLC(child: ChildProcess, port: number, password: string, start: number, onProgress: (time: number, length: number) => void): Promise<PlaybackResult> {
+    let lastTime = start;
+    let length: number
+    const auth = "Basic " + Buffer.from(`:${password}`).toString("base64");
+
+    const poll = setInterval(async () => {
+        try {
+            const response = await fetch(`http://localhost:${port}/requests/status.json`, {
+                headers: { Authorization: auth },
+                signal: AbortSignal.timeout(1500)
+            });
+            if (!response.ok) throw new Error(response.status.toString());
+            const status = await response.json();
+            if (status.length) length = status.length;
+            if (status.time !== undefined) {
+                lastTime = status.time;
+                onProgress(lastTime, length);
+            }
+        } catch (error) {
+            console.error("Failed to fetch VLC status:", error);
+        }
+    }, 1000);
+
+    return new Promise((resolve) => {
+        const done = () => {
+            clearInterval(poll);
+            const finished = (length - lastTime) <= Math.max(300, length * 0.06);
+            resolve({ lastTime, length, finished });
+        }
+        child.once("exit", done);
+        child.once("error", done);
+    })
+}
 
 /**
  * Plays a movie file using the default system player.
@@ -110,10 +149,11 @@ export async function updateMovieFiles(movieId: number, folder: string): Promise
  * @param movieId {number} The ID of the movie to play.
  * @param subtitle {string} The language code of the subtitle to use, or the name of the subtitle file.
  * @param audio {string} The language code of the audio track to use.
+ * @param continuePlaying {boolean} Whether to continue playing the movie from where it left off.
  * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
  */
-export async function playMovie(movieId: number, subtitle: string, audio: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+export async function playMovie(parent: BrowserWindow, movieId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) {
         return { success: false, message: "Movie not found." };
@@ -122,9 +162,24 @@ export async function playMovie(movieId: number, subtitle: string, audio: string
     const filePath = path.resolve(MOVIES_FOLDER, movie.folder, movie.videoFile);
     const root = path.resolve(MOVIES_FOLDER);
 
-    if (!filePath.startsWith(root + path.sep)) return { success: false, message: "Invalid file path" };
+    if (!filePath.startsWith(root + path.sep)) {
+        return { success: false, message: "Invalid file path" };
+    }
 
-    const args: string[] = [filePath];
+    const startTime = continuePlaying ? movie.lastPlaytime || 0 : 0;
+    const port = await getFreePort();
+    const password = crypto.randomUUID();
+
+    const args: string[] = [
+        filePath,
+        "--no-one-instance",
+        "--play-and-exit",
+        "--extraintf=http",
+        `--http-host=localhost`,
+        `--http-port=${port}`,
+        `--http-password=${password}`,
+        `--start-time=${startTime}`
+    ];
 
     if (audio !== "und" && audio !== "") {
         const audioCode = langs.where("1", audio)?.["2B"] || audio;
@@ -145,16 +200,24 @@ export async function playMovie(movieId: number, subtitle: string, audio: string
     }
 
     try {
-        const vlc = spawn(VLC_PATH, args, {
-            detached: true,
-            stdio: "ignore",
-        });
+        const vlc = spawn(VLC_PATH, args, { stdio: "ignore" });
 
         vlc.on("error", (err) => {
             console.error("Failed to start VLC:", err);
         });
 
-        vlc.unref();
+
+        let lastSave = 0;
+        trackVLC(vlc, port, password, startTime, (time, length) => {
+            if (Date.now() - lastSave > 5000 && length > 0) {
+                lastSave = Date.now();
+                updateMovie(movieId, { lastPlaytime: time });
+            }
+        }).then((result) => {
+            updateMovie(movieId, { lastPlaytime: result.finished ? 0 : result.lastTime });
+            ipcWebContentsSend("movieClosed", parent.webContents, result);
+        })
+
         return { success: true };
     } catch (error) {
         return {
@@ -239,7 +302,7 @@ export async function changeMovieImage(movieId: number, imagePath: string, type:
 }
 
 export async function calculateMovieHash(movieId: number): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) return { success: false, message: `Movie with ID ${movieId} not found` };
 

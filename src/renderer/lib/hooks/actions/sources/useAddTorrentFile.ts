@@ -13,7 +13,7 @@ export function useAddTorrentFile() {
         },
         onSuccess: async (_result, { movieId }) => {
             await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["movie", movieId] }),
+                queryClient.invalidateQueries({ queryKey: ["movieDetails", movieId] }),
             ]);
         }
     });

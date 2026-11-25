@@ -1,16 +1,18 @@
 import path from "node:path";
-import { getMovieByField, updateMovie } from "../database/services/movie-db-service";
+import { getMovie, updateMovie } from "../database/services/movie-db-service";
 import { getConfig } from "../services/config-service";
 import { copyFile } from "node:fs/promises";
 import { updateMovieFiles } from "./movie";
 import { DownloadSource, ResultResponse } from "../types/common";
+import { eq } from "drizzle-orm";
+import { Movie } from "../database/schema/movie";
 
 const config = getConfig();
 
 const MOVIES_FOLDER = config.moviesFolder;
 
 export async function addTorrentFile(movieId: number, folder: string, sourcePath: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
     if (!movie) return { success: false, message: "Movie not found" };
 
     const movieFolderPath = path.resolve(MOVIES_FOLDER, folder);
@@ -35,7 +37,7 @@ export async function addTorrentFile(movieId: number, folder: string, sourcePath
 }
 
 export async function addDownloadLink(movieId: number, link: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
     if (!movie) return { success: false, message: "Movie not found" };
 
     const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];
@@ -57,7 +59,7 @@ export async function addDownloadLink(movieId: number, link: string): Promise<Re
 
 
 export async function deleteSource(movieId: number, sourceType: string, sourceValue: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
     if (!movie) return { success: false, message: "Movie not found" };
 
     const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];

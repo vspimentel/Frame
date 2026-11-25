@@ -1,26 +1,26 @@
-import { AnyColumn, eq } from "drizzle-orm";
+import { and, AnyColumn, desc, eq } from "drizzle-orm";
 import { getDatabase } from "..";
 import { NewReview, Review } from "../schema/review";
+import { SQL } from "drizzle-orm";
 
 function db() {
     return getDatabase();
 }
 
-/**
- * Retrieves an unlisted  movie from the database based on the provided field and value.
- * @param {string} field - The field name to search by.
- * @param {string} value - The value to search for in the specified field.
- * @returns {Review | undefined} The review if found, otherwise undefined.
- */
-export function getReviewByField(field: string, value: string): Review | undefined {
-    const column = (Review as unknown as Record<string, AnyColumn>)[field];
-    if (!column) return undefined;
+export function getReview(where?: SQL): Review | undefined {
+    return db().select().from(Review).where(where).get();
+}
+
+export function getReviewsForMedia(mediaId: number, apiId: number): Review[] {
     return db()
         .select()
         .from(Review)
-        .where(eq(column, value))
-        .get();
-
+        .where(and(
+            eq(Review.mediaId, mediaId),
+            eq(Review.apiId, apiId)
+        ))
+        .orderBy(desc(Review.date))
+        .all();
 }
 
 /**
@@ -46,4 +46,12 @@ export function updateReview(id: number, input: Partial<NewReview>): Review | un
         .returning()
         .get();
     return result;
+}
+
+export function deleteReview(id: number): void {
+    const result = db()
+        .delete(Review)
+        .where(eq(Review.id, id))
+        .run();
+    if (result.changes === 0) console.warn(`No review found with ID ${id} to delete.`);
 }

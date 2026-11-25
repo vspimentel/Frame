@@ -13,7 +13,7 @@ export function useUpdateMovieFiles() {
         },
         onSuccess: (_result, { movieId }) => {
             client.invalidateQueries({ queryKey: ["movies"] })
-            client.invalidateQueries({ queryKey: ["movie", movieId] })
+            client.invalidateQueries({ queryKey: ["movieDetails", movieId] })
         }
     });
 }

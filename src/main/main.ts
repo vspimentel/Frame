@@ -2,11 +2,11 @@ import './setup'
 import path from "path";
 import { app, protocol, net, BrowserWindow } from "electron";
 import { ipcMainHandle } from "./utils/electron";
-import { getMovie, getMovies } from "./services/movies-service";
+import { getMovie, getMovieDetails, getMovies } from "./services/movies-service";
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
-import { getMovieImages, searchMovies } from './services/tmbd-service';
+import { getMovieImages, searchMovies } from './services/tmdb-service';
 import { calculateMovieHash, changeMovie, changeMovieImage, playMovie, updateMovieFiles } from './actions/movie';
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
 import { searchSubtitles } from './services/open-subtitles-service';
@@ -15,6 +15,7 @@ import { addSubtitleFile, saveSubtitleFile, testSubtitle } from './actions/subti
 import { addDownloadLink, addTorrentFile, deleteSource } from './actions/sources';
 import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
 import { getActivities } from './services/history-service';
+import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -89,7 +90,11 @@ async function createWindow() {
 
   // Movie services
   ipcMainHandle("getMovies", async (args) => {
-    return await getMovies(args.update, args.sortBy, args.sortDirection);
+    return await getMovies(args.update);
+  });
+
+  ipcMainHandle("getMovieDetails", async (args) => {
+    return await getMovieDetails(args.id);
   });
 
   ipcMainHandle("getMovie", async (args) => {
@@ -127,12 +132,12 @@ async function createWindow() {
 
   // Activity services
   ipcMainHandle("getActivities", async (args) => {
-    return await getActivities(args.page, args.pageSize);
+    return await getActivities(args.page, args.pageSize, args.filters);
   })
 
   // Movie actions
   ipcMainHandle("playMovie", async (args) => {
-    return await playMovie(args.movieId, args.subtitleLanguage, args.audioLanguage);
+    return await playMovie(win, args.movieId, args.subtitleLanguage, args.audioLanguage, args.continuePlaying);
   });
 
   ipcMainHandle("changeMovie", async (args) => {
@@ -179,6 +184,23 @@ async function createWindow() {
 
   ipcMainHandle("deleteSource", async (args) => {
     return await deleteSource(args.movieId, args.sourceType, args.sourceValue);
+  });
+
+  // Activity actions
+  ipcMainHandle("makeLocalReview", async (args) => {
+    return await makeLocalReview(args.reviewInput, args.activityId);
+  });
+
+  ipcMainHandle("updateLocalReview", async (args) => {
+    return await updateLocalReview(args.reviewInput);
+  });
+
+  ipcMainHandle("deleteLocalReview", async (args) => {
+    return await deleteLocalReview(args.activityId);
+  });
+
+  ipcMainHandle("deleteActivity", async (args) => {
+    return await deleteActivity(args.activityId);
   });
 }
 

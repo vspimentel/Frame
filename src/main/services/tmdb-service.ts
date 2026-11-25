@@ -1,7 +1,8 @@
+import console, { info } from "console";
 import { MovieImage } from "../types/movies";
-import { TMBDDetails, TMBDImage, TMBDMovieImages, TMBDResult, TMBDSearch } from "../types/tmdb";
+import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies } from "../types/tmdb";
 import { pathToCacheURL } from "../utils/common";
-import { getCachedImage, readJsonCache, writeImageCache, writeJsonCache } from "./cache-service";
+import { getCachedImage, getJsonCache, writeImageCache, writeJsonCache } from "./cache-service";
 import { getConfig } from "./config-service";
 
 const config = getConfig();
@@ -13,10 +14,11 @@ const TMDB_API_KEY = config.tmdbApiKey;
  * If an error occurs during the search, it logs the error and returns an empty array.
  * @async
  * @param {string} query - The search query for the movie title.
- * @returns {Promise<TMBDResult[]>} An array of TMBDResult objects containing the search results.
+ * @param {number | undefined} year - The release year of the movie (optional).
+ * @returns {Promise<TMDBResult[]>} An array of TMDBResult objects containing the search results.
  * @throws {Error} Throws an error if the TMDB request fails.
  */
-export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMBDResult[]> {
+export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMDBResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/movie");
 
     url.searchParams.append("query", query);
@@ -39,7 +41,7 @@ export async function searchMovies(query: string, year: number | undefined = und
         throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
     }
 
-    const results: TMBDSearch = await response.json();
+    const results: TMDBSearch = await response.json();
 
     return results.results;
 }
@@ -54,7 +56,7 @@ export async function searchMovies(query: string, year: number | undefined = und
  */
 export async function getMovieImages(tmdbId: number, type: string): Promise<MovieImage[]> {
 
-    let images = await readJsonCache<TMBDMovieImages>("movies-images", tmdbId.toString());
+    let images = await getJsonCache<TMDBMovieImages>("movies-images", tmdbId.toString());
 
     if (!images) {
         const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/images`);
@@ -72,30 +74,36 @@ export async function getMovieImages(tmdbId: number, type: string): Promise<Movi
             throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
         }
 
-        images = await response.json() as TMBDMovieImages;
+        images = await response.json() as TMDBMovieImages;
 
         try {
-            await writeJsonCache<TMBDMovieImages>("movies-images", tmdbId.toString(), images);
+            await writeJsonCache<TMDBMovieImages>("movies-images", tmdbId.toString(), images);
         } catch (error) {
             console.warn(`Failed to cache movie images for ${tmdbId}:`, error);
         }
     }
 
-    const posters: MovieImage[] = images.posters.map((poster: TMBDImage) => ({
-        file: poster.file_path,
-        language: poster.iso_639_1,
-        width: poster.width,
-        height: poster.height,
-        type: "poster",
-    }));
+    let posters: MovieImage[] = [];
+    if (images.posters) {
+        posters = images.posters.map((poster: TMDBImage) => ({
+            file: poster.file_path,
+            language: poster.iso_639_1,
+            width: poster.width,
+            height: poster.height,
+            type: "poster",
+        }));
+    }
 
-    const backdrops: MovieImage[] = images.backdrops.map((backdrop: TMBDImage) => ({
-        file: backdrop.file_path,
-        language: backdrop.iso_639_1,
-        width: backdrop.width,
-        height: backdrop.height,
-        type: "backdrop",
-    }));
+    let backdrops: MovieImage[] = [];
+    if (images.backdrops) {
+        backdrops = images.backdrops.map((backdrop: TMDBImage) => ({
+            file: backdrop.file_path,
+            language: backdrop.iso_639_1,
+            width: backdrop.width,
+            height: backdrop.height,
+            type: "backdrop",
+        }));
+    }
 
     if (type === "poster") return posters;
     else if (type === "backdrop") return backdrops;
@@ -110,8 +118,7 @@ export async function getMovieImages(tmdbId: number, type: string): Promise<Movi
  * @returns {Promise<TMBDDetails>} A promise that resolves to the detailed movie information or undefined if an error occurs.
  * @throws {Error} Throws an error if the TMDB request fails.
  */
-export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TMBDDetails> {
-
+export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TMDBDetails> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}`;
 
     const response = await fetch(url, {
@@ -127,10 +134,10 @@ export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TM
         );
     }
 
-    const info = await response.json() as TMBDDetails;
+    const info = await response.json() as TMDBDetails;
 
     try {
-        await writeJsonCache<TMBDDetails>("movies", cacheKey, info);
+        await writeJsonCache<TMDBDetails>("movies", cacheKey, info);
     } catch (error) {
         console.warn(`Failed to cache movie ${tmdbId}:`, error);
     }
@@ -169,3 +176,77 @@ export async function getTMDBImage(imagePath: string): Promise<{ path: string, f
     return image ? { path: pathToCacheURL(image), filename: imagePath } : { path: imageUrl, filename: imagePath };
 }
 
+export async function getMovieReviews(tmdbId: number, cacheKey: string): Promise<TMDBReview[]> {
+    const url = `https://api.themoviedb.org/3/movie/${tmdbId}/reviews`;
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const results = await response.json() as TMDBReviews;
+
+    try {
+        await writeJsonCache<TMDBReviews>("movie-reviews", cacheKey, results);
+    } catch (error) {
+        console.warn(`Failed to cache movie reviews for ${tmdbId}:`, error);
+    }
+
+    return results.results;
+}
+
+export async function getMovieCredits(tmdbId: number, cacheKey: string): Promise<TMDBCredits> {
+    const url = `https://api.themoviedb.org/3/movie/${tmdbId}/credits`;
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const credits = await response.json() as TMDBCredits;
+
+    try {
+        await writeJsonCache<TMDBCredits>("movie-credits", cacheKey, credits);
+    } catch (error) {
+        console.warn(`Failed to cache movie credits for ${tmdbId}:`, error);
+    }
+
+    return credits
+}
+
+export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promise<TMDBResult[]> {
+    const url = `https://api.themoviedb.org/3/movie/${tmdbId}/recommendations`;
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const similar = await response.json() as TMDBSimilarMovies;
+
+    try {
+        await writeJsonCache<TMDBSimilarMovies>("movie-similar", cacheKey, similar);
+    } catch (error) {
+        console.warn(`Failed to cache similar movies for ${tmdbId}:`, error);
+    }
+
+    return similar.results;
+}

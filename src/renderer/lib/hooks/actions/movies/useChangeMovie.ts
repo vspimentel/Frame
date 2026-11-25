@@ -17,7 +17,7 @@ export function useChangeMovie() {
     onSuccess: async (_result, { movieId }) => {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["movies"] }),
-        client.invalidateQueries({ queryKey: ["movie", movieId] }),
+        client.invalidateQueries({ queryKey: ["movieDetails", movieId] }),
       ]);
     }
   });

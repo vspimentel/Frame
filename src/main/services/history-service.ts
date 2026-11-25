@@ -1,12 +1,15 @@
 
-import { Activity } from "../../renderer/types/history";
+import { Activity, ActivityFilters } from "../../renderer/types/history";
 import { Movie } from "../database/schema/movie";
 import { MovieUnlisted } from "../database/schema/movies-unlisted";
 import { Review } from "../database/schema/review";
 import { getPagedActivities } from "../database/services/activity-db-service";
-import { getMovieByField } from "../database/services/movie-db-service";
-import { getMovieUnlistedByField } from "../database/services/movie-unlisted-db-service";
-import { getReviewByField } from "../database/services/review-db-service";
+import { getMovie } from "../database/services/movie-db-service";
+import { getMovieUnlisted } from "../database/services/movie-unlisted-db-service";
+import { getReview } from "../database/services/review-db-service";
+import { and, eq } from "drizzle-orm";
+import { mediaHandlers } from "../utils/handlers";
+
 
 /**
  * Retrieves a list of activities with pagination.
@@ -14,21 +17,26 @@ import { getReviewByField } from "../database/services/review-db-service";
  * @param {number} pageSize - The number of activities to retrieve per page.
  * @returns {Promise<Activity[]>} A promise that resolves to the list of activities.
  */
-export async function getActivities(page: number, pageSize: number): Promise<Activity[]> {
-    const activityRows = getPagedActivities(page, pageSize);
+export async function getActivities(page: number, pageSize: number, filters: string): Promise<Activity[]> {
+    const parsedFilters = JSON.parse(filters) as ActivityFilters;
+    const activityRows = getPagedActivities(page, pageSize, parsedFilters);
     const activities: Activity[] = activityRows.map(row => {
-        const movie: Movie | MovieUnlisted =
-            getMovieByField("id", row.mediaId.toString()) as Movie ||
-            getMovieUnlistedByField("id", row.mediaId.toString()) as MovieUnlisted;
+        const handler = mediaHandlers[row.category as keyof typeof mediaHandlers];
 
-        const review: Review | undefined = row.reviewId ? getReviewByField("id", row.reviewId.toString()) : undefined;
+        const media: Movie | MovieUnlisted = handler.find((m) => and(
+            eq(m.id, row.mediaId),
+            eq(m.tmbdId, row.apiId)
+        )) as Movie | MovieUnlisted;
+
+        const review: Review | undefined = row.reviewId ? getReview(eq(Review.id, row.reviewId)) : undefined;
 
         return {
             id: row.id,
-            letterboxdId: row.letterboxdId,
+            letterboxdId: row.letterboxdId ?? undefined,
+            apiId: row.apiId ?? undefined,
             kind: row.kind as Activity["kind"],
             category: row.category as Activity["category"],
-            media: movie,
+            media: media,
             timestamp: row.timestamp,
             review: review,
             duration: row.duration?.toString() ?? undefined

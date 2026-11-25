@@ -14,7 +14,7 @@ export function usSaveSubtitleFile() {
         onSuccess: async (_result, { movieId }) => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["movies"] }),
-                queryClient.invalidateQueries({ queryKey: ["movie", movieId] }),
+                queryClient.invalidateQueries({ queryKey: ["movieDetails", movieId] }),
             ]);
         }
     });

@@ -1,3 +1,7 @@
+import { Movie } from "../database/schema/movie";
+import { Review } from "../database/schema/review";
+import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBReviews } from "./tmdb";
+
 export type MovieFolder = {
   path: string;
   name: string;
@@ -29,3 +33,20 @@ export type MovieMetadata = {
   audioLanguages: string[];
   subtitleLanguages: string[];
 }
+
+
+export type MovieDetails = {
+  movie: Movie;
+  myReviews: Review[];
+  reviews?: TMDBReview[];
+  gallery?: MovieImage[];
+  cast?: TMDBCastMember[];
+  crew?: TMDBCrewMember[];
+  similar?: TMDBResult[];
+}
+
+export type PlaybackResult = {
+  lastTime: number;
+  length: number;
+  finished: boolean;
+} 

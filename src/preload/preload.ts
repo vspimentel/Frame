@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { PlaybackResult } from "../main/types/movies";
 
 contextBridge.exposeInMainWorld("electron", {
   // Window actions
@@ -17,7 +18,8 @@ contextBridge.exposeInMainWorld("electron", {
   selectDirectory: () => ipcInvoke("selectDirectory"),
 
   // Movie services
-  getMovies: (update: boolean, sortBy: string, sortDirection: string) => ipcInvoke("getMovies", { update, sortBy, sortDirection }),
+  getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
+  getMovieDetails: (id: number) => ipcInvoke("getMovieDetails", { id }),
   getMovie: (id: number) => ipcInvoke("getMovie", { id }),
   searchMovies: (title: string) => ipcInvoke("searchMovies", { title }),
   getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
@@ -30,10 +32,10 @@ contextBridge.exposeInMainWorld("electron", {
   makeReviewOnLetterboxd: (movieId: number) => ipcInvoke("makeReviewOnLetterboxd", { movieId }),
 
   // Activity services
-  getActivities: (page: number, pageSize: number) => ipcInvoke("getActivities", { page, pageSize }),
+  getActivities: (page: number, pageSize: number, filters: string) => ipcInvoke("getActivities", { page, pageSize, filters }),
 
   // Movie actions
-  playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string) => ipcInvoke("playMovie", { movieId, subtitleLanguage, audioLanguage }),
+  playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => ipcInvoke("playMovie", { movieId, subtitleLanguage, audioLanguage, continuePlaying }),
   changeMovie: (movieId: number, tmbdId: number) => ipcInvoke("changeMovie", { movieId, tmbdId }),
   changeMovieImage: (movieId: number, imagePath: string, type: string) => ipcInvoke("changeMovieImage", { movieId, imagePath, type }),
   updateMovieFiles: (movieId: number, folder: string) => ipcInvoke("updateMovieFiles", { movieId, folder }),
@@ -49,6 +51,15 @@ contextBridge.exposeInMainWorld("electron", {
   addTorrentFile: (movieId: number, folder: string, file: File) => ipcInvoke("addTorrentFile", { movieId, folder, sourcePath: webUtils.getPathForFile(file) }),
   addDownloadLink: (movieId: number, link: string) => ipcInvoke("addDownloadLink", { movieId, link }),
   deleteSource: (movieId: number, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { movieId, sourceType, sourceValue }),
+
+  // Activity actions
+  makeLocalReview: (reviewInput: string, activityId?: number) => ipcInvoke("makeLocalReview", { reviewInput, activityId }),
+  updateLocalReview: (reviewInput: string) => ipcInvoke("updateLocalReview", { reviewInput }),
+  deleteLocalReview: (activityId: number) => ipcInvoke("deleteLocalReview", { activityId }),
+  deleteActivity: (activityId: number) => ipcInvoke("deleteActivity", { activityId }),
+
+  // Movie events
+  movieClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("movieClosed", (payload: PlaybackResult) => callback(payload)),
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

@@ -12,7 +12,7 @@ export function useCalculateHash() {
             return result;
         },
         onSuccess: (_result, { movieId }) => {
-            client.invalidateQueries({ queryKey: ["movie", movieId] })
+            client.invalidateQueries({ queryKey: ["movieDetails", movieId] })
         }
     });
 

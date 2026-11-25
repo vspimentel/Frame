@@ -13,7 +13,8 @@ export type ActivityKind =
 
 export type Activity = {
     id: number;
-    letterboxdId: string;
+    letterboxdId?: string;
+    apiId?: number;
     kind: ActivityKind;
     category: "movie" | "series" | "anime" | "game";
     media: Movie | MovieUnlisted;
@@ -21,4 +22,11 @@ export type Activity = {
     review?: Review;
     duration?: string;
     // episodes?: { number: string; name: string }[];
+};
+
+export type ActivityFilters = {
+    category: "all" | "movie" | "series" | "anime" | "game";
+    query?: string;
+    startDate?: string;
+    endDate?: string;
 };

@@ -1,15 +1,17 @@
 import path from "node:path";
 import fs from "fs";
-import { MovieFolder, MovieMetadata } from "../types/movies";
+import { MovieDetails, MovieFolder, MovieImage, MovieMetadata } from "../types/movies";
 import pLimit from "p-limit";
-import { readJsonCache } from "./cache-service";
+import { getJsonCache } from "./cache-service";
 import { getConfig } from "./config-service";
 import { Movie } from "../database/schema/movie";
-import { deleteMovie, getAllMovies, getMovieByField, saveMovie } from "../database/services/movie-db-service";
-import { TMBDDetails } from "../types/tmdb";
-import { getMovieInfo, getTMDBImage, searchMovies } from "./tmbd-service";
+import { deleteMovie, saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB } from "../database/services/movie-db-service";
+import { getMovieCredits, getMovieImages, getMovieInfo, getMovieReviews, getSimilarMovies, getTMDBImage, searchMovies } from "./tmdb-service";
 import { getMovieMetadata, getSubtitleLanguage } from "./metadata-service";
 import { DownloadSource, SubtitleFile } from "../types/common";
+import { getReviewsForMedia } from "../database/services/review-db-service";
+import { TMDBCredits, TMDBDetails, TMDBResult, TMDBReview, TMDBReviews, TMDBSimilarMovies } from "../types/tmdb";
+import { eq } from "drizzle-orm";
 
 const config = getConfig();
 
@@ -22,12 +24,10 @@ const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"
  * Otherwise, it retrieves the data from the cache.
  * @async
  * @param update - A boolean indicating whether to update the movie data.
- * @param sortBy - The field to sort the movies by.
- * @param sortDirection - The direction to sort the movies in.
  * @returns {Promise<Movie[]>} An array of movie data objects.
  */
-export async function getMovies(update: boolean, sortBy: string, sortDirection: string): Promise<Movie[]> {
-  const movies = getAllMovies(sortBy, sortDirection);
+export async function getMovies(update: boolean): Promise<Movie[]> {
+  const movies = getMoviesDB();
   if (movies.length == 0 || update) return getMoviesFromFolder();
   else return movies;
 }
@@ -39,8 +39,73 @@ export async function getMovies(update: boolean, sortBy: string, sortDirection: 
  * @returns {Promise<Movie | undefined>} A promise that resolves to the movie object if found, or undefined if not found.
  */
 export async function getMovie(id: number): Promise<Movie | undefined> {
-  const movie = getMovieByField("id", id.toString());
+  const movie = getMovieDB(eq(Movie.id, id));
   return movie;
+}
+
+/**
+ * Fetches the details of a specific movie from the database based on its ID.
+ * @async
+ * @param {number} id - The ID of the movie to fetch details for.
+ * @returns {Promise<MovieDetails | undefined>} A promise that resolves to the movie details object if found, or undefined if not found.
+ */
+export async function getMovieDetails(id: number): Promise<MovieDetails | undefined> {
+  const movie = getMovieDB(eq(Movie.id, id));
+
+  if (!movie) return undefined;
+
+  const myReviews = getReviewsForMedia(id, movie.tmbdId || movie.id);
+
+  if (!movie.tmbdId) return {
+    movie,
+    myReviews,
+  }
+
+  let reviews: TMDBReview[] | undefined = (await getJsonCache<TMDBReviews>("movie-reviews", movie.cacheKey))?.results;
+  if (!reviews) reviews = await getMovieReviews(movie.tmbdId, movie.cacheKey);
+
+  let gallery: MovieImage[] = await getMovieImages(movie.tmbdId, "backdrop");
+  gallery = gallery.filter((image) => image.language === null);
+
+  let credits = await getJsonCache<TMDBCredits>("movie-credits", movie.cacheKey);
+  if (!credits) credits = await getMovieCredits(movie.tmbdId, movie.cacheKey);
+
+  const cast = credits?.cast.sort((a, b) => a.order - b.order).slice(0, 18) || [];
+
+  const importantRoles = ["Writer", "Producer", "Executive Producer", "Screenplay"];
+  const crew = [...(credits?.crew || [])].sort((a, b) => {
+    const aIsDirector = a.job === "Director";
+    const bIsDirector = b.job === "Director";
+
+    if (aIsDirector && bIsDirector) return a.name.localeCompare(b.name);
+    if (aIsDirector) return -1;
+    if (bIsDirector) return 1;
+
+    const aImportant = importantRoles.includes(a.job);
+    const bImportant = importantRoles.includes(b.job);
+    if (aImportant && !bImportant) return -1;
+    if (!aImportant && bImportant) return 1;
+    if (a.popularity === b.popularity) return a.name.localeCompare(b.name);
+    return b.popularity - a.popularity;
+  }).slice(0, 18) || [];
+
+  let similar: TMDBResult[] | undefined = (await getJsonCache<TMDBSimilarMovies>("movie-similar", movie.cacheKey))?.results;
+  if (!similar) similar = await getSimilarMovies(movie.tmbdId, movie.cacheKey);
+  similar = similar.map((result) => {
+    const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
+    if (existingMovie) return { ...result, library_id: existingMovie.id };
+    return result;
+  });
+
+  return {
+    movie,
+    myReviews,
+    reviews,
+    gallery,
+    cast,
+    crew,
+    similar,
+  };
 }
 
 /**
@@ -74,7 +139,7 @@ async function getMoviesFromFolder(): Promise<Movie[]> {
  * @returns {Promise<void>} A promise that resolves when the cleanup is complete.
  */
 async function cleanUpMovies(folders: MovieFolder[]): Promise<void> {
-  const movies = getAllMovies();
+  const movies = getMoviesDB();
   movies.map((movie) => {
     const folderExists = folders.some((folder) => folder.name === movie.folder);
     if (!folderExists) deleteMovie(movie.id);
@@ -130,12 +195,12 @@ export function formatMovieFolder(folder: string): MovieFolder | null {
 /**
  * Fetches the movie data for a given movie folder.
  * @async
- * @param {MovieFolder} folder - The movie folder for which to fetch data.
+ * @param {MovieFolder} formattedFolder - The formatted movie folder object containing the movie files
  * @returns {Promise<Movie>} The movie data object.
  */
 async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
 
-  const movie = getMovieByField("folder", formattedFolder.name);
+  const movie = getMovieDB(eq(Movie.folder, formattedFolder.name));
 
   if (movie) return movie;
 
@@ -169,7 +234,7 @@ async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
 
   const cacheKey = formattedFolder.name.trim().toLowerCase();
 
-  let movieInfo = await readJsonCache<TMBDDetails>("movies", cacheKey);
+  let movieInfo = await getJsonCache<TMDBDetails>("movies", cacheKey);
 
   if (!movieInfo) {
     const results = await searchMovies(formattedFolder.name);
@@ -188,6 +253,7 @@ async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
       filesize: filesize,
       selectedAudioLanguage: "",
       selectedSubtitleLanguage: "",
+      cacheKey,
     })
   }
 

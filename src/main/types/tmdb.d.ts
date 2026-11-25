@@ -1,4 +1,4 @@
-export type TMBDDetails = {
+export type TMDBDetails = {
     id: number;
     title: string;
     runtime: number;
@@ -12,36 +12,82 @@ export type TMBDDetails = {
     vote_count: number;
     origin_country: string[];
     original_language: string;
-    genres: TMBDGenre[];
+    genres: TMDBGenre[];
 }
 
-export type TMBDGenre = {
+export type TMDBGenre = {
     id: number;
     name: string;
 }
 
-export type TMBDSearch = {
-    results: TMBDResult[];
+export type TMDBSearch = {
+    results: TMDBResult[];
 }
 
-export type TMBDResult = {
+export type TMDBResult = {
     id: number;
     title: string;
     release_date: string;
     poster_path: string | null;
     overview: string;
     original_language: string;
+    in_library?: boolean;
 }
 
-export type TMBDMovieImages = {
-    backdrops: TMBDImage[];
-    logos: TMBDImage[];
-    posters: TMBDImage[];
+export type TMDBMovieImages = {
+    backdrops: TMDBImage[];
+    logos: TMDBImage[];
+    posters: TMDBImage[];
 }
 
-export type TMBDImage = {
+export type TMDBImage = {
     file_path: string;
     iso_639_1: string | null;
     width: number;
     height: number;
+}
+
+export type TMDBReviews = {
+    id: number;
+    page: number;
+    results: TMDBReview[];
+}
+
+export type TMDBAuthorDetails = {
+    name: string;
+    username: string;
+    avatar_path: string | null;
+    rating: number | null;
+}
+export type TMDBReview = {
+    id: string;
+    author_details: TMDBAuthorDetails;
+    content: string;
+}
+
+export type TMDBCastMember = {
+    id: number;
+    name: string;
+    character: string;
+    profile_path: string | null;
+    order: number;
+}
+
+export type TMDBCrewMember = {
+    id: number;
+    name: string;
+    popularity: number;
+    profile_path: string | null;
+    job: string;
+}
+
+export type TMDBCredits = {
+    id: number;
+    cast: TMDBCastMember[];
+    crew: TMDBCrewMember[];
+}
+
+export type TMDBSimilarMovies = {
+    page: number;
+    results: TMDBResult[];
 }

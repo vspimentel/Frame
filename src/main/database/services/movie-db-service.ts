@@ -1,49 +1,18 @@
 import { getDatabase } from "..";
-import { AnyColumn, asc, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Movie, NewMovie } from "../schema/movie";
+import { SQL } from "drizzle-orm";
 
 function db() {
   return getDatabase();
 }
 
-/**
- * Retrieves a movie from the database based on the provided field and value.
- * @param {string} field - The field name to search by.
- * @param {string} value - The value to search for in the specified field.
- * @returns {Movie | undefined} The movie if found, otherwise undefined.
- */
-export function getMovieByField(field: string, value: string): Movie | undefined {
-  const column = (Movie as unknown as Record<string, AnyColumn>)[field];
-  if (!column) return undefined;
-  return db()
-    .select()
-    .from(Movie)
-    .where(eq(column, value))
-    .get();
-
+export function getMovie(where?: SQL): Movie | undefined {
+  return db().select().from(Movie).where(where).get();
 }
 
-/**
- * Retrieves all movies from the database, ordered by their folder paths.
- * @param {string} sortBy - The field to sort the movies by.
- * @param {string} sortDirection - The direction to sort the movies in.
- * @returns {Movie[]} An array of all movies in the database.
- */
-export function getAllMovies(sortBy: string = "folder", sortDirection: string = "asc"): Movie[] {
-  const column = (Movie as unknown as Record<string, AnyColumn>)[sortBy];
-  if (!column) throw new Error(`Invalid sorting field: ${sortBy}`);
-  const movies = sortDirection && sortDirection === "asc"
-    ? db()
-      .select()
-      .from(Movie)
-      .orderBy(asc(column))
-      .all()
-    : db()
-      .select()
-      .from(Movie)
-      .orderBy(desc(column))
-      .all();
-  return movies;
+export function getMovies(where?: SQL): Movie[] {
+  return db().select().from(Movie).where(where).all();
 }
 
 /**

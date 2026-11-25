@@ -55,7 +55,7 @@ export const dateHeading = (dateString: string) => {
 export const createDescription = (activity: Activity) => {
     let description = "";
     if (activity.kind === "movie-watched")
-        description = `Feature film · Personal rating ${activity.review?.review ? "· Review written" : ""}`;
+        description = `Feature film ${activity.review ? "· Personal rating" : "· Not rated"} ${activity.review?.review ? "· Review written" : ""}`;
     // if( activity.kind === "episodes-watched"){
     //     description = `${activity.episodes?.length ?? 1} ${(activity.episodes?.length ?? 1) === 1 ? "episode" : "episodes"} watched · ${activity.category === "anime" ? "Anime series" : "TV series"}`;
     // }

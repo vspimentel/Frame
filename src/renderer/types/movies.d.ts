@@ -45,7 +45,10 @@ export type Genre = {
   name: string;
 }
 
-export type MovieFilters = {
+export type MovieListPreferences = {
+  layout: string,
+  sortBy: string,
+  sortDirection: string,
   query: string,
   yearRange: [number, number],
   country: string,

@@ -16,6 +16,8 @@ export type AppConfig = {
 export type Review = {
     id: number;
     mediaId: number;
+    letterboxdId: string | null;
+    apiId: number | null;
     type: string;
     rating: number | null;
     review: string | null;

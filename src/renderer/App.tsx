@@ -7,10 +7,11 @@ import WindowTitlebar from "#components/layout/window-titlebar";
 import { Dialog } from "#components/ui/dialog";
 import MovieSettingsModal from "#components/modals/movies/movie-settings";
 import { useAppContext } from "#hooks/common/usePageContext";
+import HistoryModal from "#components/modals/history-modal";
 
 const App = () => {
 
-    const { showMovieSettingsModal, setShowMovieSettingsModal } = useAppContext();
+    const { showMovieSettingsModal, setShowMovieSettingsModal, showHistoryModal, setShowHistoryModal } = useAppContext();
 
     return (
         <>
@@ -25,6 +26,12 @@ const App = () => {
                     </div>
                 </div>
                 <Toaster />
+
+                {showHistoryModal && (
+                    <Dialog open={showHistoryModal} onOpenChange={setShowHistoryModal}>
+                        <HistoryModal />
+                    </Dialog>
+                )}
                 {showMovieSettingsModal && (
                     <Dialog open={showMovieSettingsModal} onOpenChange={setShowMovieSettingsModal}>
                         <MovieSettingsModal onClose={() => setShowMovieSettingsModal(false)} />

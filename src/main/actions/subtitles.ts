@@ -1,5 +1,4 @@
 import path from "node:path";
-import { getMovieByField } from "../database/services/movie-db-service";
 import { getConfig } from "../services/config-service";
 import { getSubtitleFile } from "../services/open-subtitles-service";
 import { ResultResponse } from "../types/common";
@@ -7,6 +6,9 @@ import { SubtitleDownloadResult } from "../types/open-subtitles";
 import { spawn } from "node:child_process";
 import { copyFile } from "node:fs/promises";
 import { updateMovieFiles } from "./movie";
+import { getMovie } from "../database/services/movie-db-service";
+import { Movie } from "../database/schema/movie";
+import { eq } from "drizzle-orm";
 
 const config = getConfig();
 
@@ -14,7 +16,7 @@ const MOVIES_FOLDER = config.moviesFolder;
 const VLC_PATH = config.VLCPath;
 
 export async function addSubtitleFile(movieId: number, folder: string, sourcePath: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
     if (!movie) return { success: false, message: "Movie not found" };
 
     const movieFolderPath = path.resolve(MOVIES_FOLDER, folder);
@@ -39,7 +41,7 @@ export async function addSubtitleFile(movieId: number, folder: string, sourcePat
 }
 
 export async function testSubtitle(movieId: number, subtitleFileId: number): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) {
         return { success: false, message: "Movie not found." }
@@ -87,7 +89,7 @@ export async function testSubtitle(movieId: number, subtitleFileId: number): Pro
 }
 
 export async function saveSubtitleFile(movieId: number, subtitleFileId: number, subtitleFileName: string): Promise<ResultResponse> {
-    const movie = getMovieByField("id", movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) {
         return { success: false, message: "Movie not found." }

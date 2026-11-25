@@ -2,6 +2,7 @@ import { app, BrowserWindow } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import net from "node:net";
 import { PARTITION } from "../services/letterboxd-service";
 
 /**
@@ -62,4 +63,17 @@ export function normalizeTitle(s: string): string {
     .replace(/&/g, ' and ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
+}
+
+export function getFreePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, "localhost", () => {
+      const { port } = server.address() as net.AddressInfo;
+      server.close(() => resolve(port));
+    })
+    server.on("error", (err) => {
+      reject(err);
+    })
+  })
 }

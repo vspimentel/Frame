@@ -10,6 +10,8 @@ export function useLetterboxdImport() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["movies"] });
+            queryClient.invalidateQueries({ queryKey: ["activities"] });
+            queryClient.invalidateQueries({ queryKey: ["movieDetails"] });
         }
     })
 

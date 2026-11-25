@@ -22,7 +22,7 @@ function cacheRoot(): string {
  * @returns {Promise<T | undefined>} The parsed JSON object or undefined if the file does not exist or is expired.
  * @throws {Error} Throws an error if there is an issue reading or parsing the JSON file.
  */
-export async function readJsonCache<T>(dir: string, key: string): Promise<T | undefined> {
+export async function getJsonCache<T>(dir: string, key: string): Promise<T | undefined> {
   const filePath = path.join(cacheRoot(), "data", dir, `${hash(key)}.json`);
 
   try {

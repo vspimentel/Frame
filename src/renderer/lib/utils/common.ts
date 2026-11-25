@@ -54,6 +54,22 @@ export function formatTime(dateString: string) {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+export function formatSeconds(seconds: number): string {
+  if (seconds < 0 || isNaN(seconds)) return "Unknown";
+
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+
+  const formattedTime = [
+    hrs > 0 ? String(hrs).padStart(2, '0') : null,
+    String(mins).padStart(2, '0'),
+    String(secs).padStart(2, '0')
+  ].filter(Boolean).join(':');
+
+  return formattedTime;
+}
+
 export function getYearFromDate(dateString: string | null): string {
   if (!dateString) return "Unknown";
 
@@ -91,5 +107,17 @@ export function calculateRating(rating: number, ratingSystem: string): string {
     return rating.toString();
   } else {
     return "Unknown";
+  }
+}
+
+export function convertRating(rating: number, ratingSystem: string): number {
+  if (ratingSystem === "over5") {
+    return rating * 20;
+  } else if (ratingSystem === "over10") {
+    return rating * 10;
+  } else if (ratingSystem === "over100") {
+    return rating;
+  } else {
+    return 0;
   }
 }
