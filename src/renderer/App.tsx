@@ -1,13 +1,18 @@
 import { DarkGradientBg } from "#components/ui/background";
 import { Toaster } from "#components/ui/toast";
 import { Routes, Route } from "react-router";
-import MovieListPage from "./pages/movie-list";
-import MovieDetailsPage from "./pages/movie-details";
-import WindowTitlebar from "#components/layout/window-titlebar";
 import { Dialog } from "#components/ui/dialog";
-import MovieSettingsModal from "#components/modals/movies/movie-settings";
 import { useAppContext } from "#hooks/common/usePageContext";
-import HistoryModal from "#components/modals/history-modal";
+import { lazy, Suspense } from "react";
+import WindowTitlebar from "#components/layout/window-titlebar";
+import HistoryModal from "#components/modals/history";
+import { LoaderCircle } from "lucide-react";
+
+const MovieListPage = lazy(() => import("./pages/movie-list"));
+const MovieDetailsPage = lazy(() => import("./pages/movie-details"));
+const AnimeListPage = lazy(() => import("./pages/anime-list"));
+const AnimeDetailsPage = lazy(() => import("./pages/anime-details"));
+const SettingsModal = lazy(() => import("#components/modals/settings"));
 
 const App = () => {
 
@@ -19,22 +24,37 @@ const App = () => {
                 <div className="flex h-screen flex-col overflow-hidden">
                     <WindowTitlebar />
                     <div className="min-h-0 flex-1">
-                        <Routes>
-                            <Route path="/" element={<MovieListPage />} />
-                            <Route path="/movies/:movieId" element={<MovieDetailsPage />} />
-                        </Routes>
+                        <Suspense
+                            fallback={
+                                <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-white/55">
+                                    <LoaderCircle size={26} className="animate-spin text-cyan-100/70" />
+                                    <span className="text-xs tracking-wide">Loading…</span>
+                                </div>
+                            }
+                        >
+                            <Routes>
+                                <Route path="/" element={<MovieListPage />} />
+                                <Route path="/movies/:movieId" element={<MovieDetailsPage />} />
+                                <Route path="/anime" element={<AnimeListPage />} />
+                                <Route path="/anime/:animeId" element={<AnimeDetailsPage />} />
+                            </Routes>
+                        </Suspense>
                     </div>
                 </div>
                 <Toaster />
 
                 {showHistoryModal && (
                     <Dialog open={showHistoryModal} onOpenChange={setShowHistoryModal}>
-                        <HistoryModal />
+                        <Suspense fallback={null}>
+                            <HistoryModal />
+                        </Suspense>
                     </Dialog>
                 )}
                 {showMovieSettingsModal && (
                     <Dialog open={showMovieSettingsModal} onOpenChange={setShowMovieSettingsModal}>
-                        <MovieSettingsModal onClose={() => setShowMovieSettingsModal(false)} />
+                        <Suspense fallback={null}>
+                            <SettingsModal onClose={() => setShowMovieSettingsModal(false)} />
+                        </Suspense>
                     </Dialog>
                 )}
             </DarkGradientBg>

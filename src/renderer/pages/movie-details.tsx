@@ -2,7 +2,7 @@ import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "#components/ui/alert-dialog";
 import DOMPurify from "dompurify";
-import { ArrowLeft, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, Images, Languages, Link2, LoaderCircle, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Wrench } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, Images, Languages, Link2, LoaderCircle, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Wrench } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -27,6 +27,7 @@ import { useGetMovieDetails } from "#hooks/services/movies/useGetMovieDetails";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 import { Review } from "#types/common";
 import { PlaybackResult } from "../../main/types/movies";
+import { useScrollToTop } from "#hooks/common/useScrollToTop";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -341,8 +342,15 @@ const MovieDetailsPage = () => {
         }
     };
 
+    const { handleScrollToTop } = useScrollToTop(scrollRef);
+
     if (isLoading) {
-        return <div className="mx-auto flex h-full w-full max-w-375 items-center justify-center p-6 text-sm text-white/45">Loading movie details…</div>;
+        return (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-white/55">
+                <LoaderCircle size={26} className="animate-spin text-cyan-100/70" />
+                <span className="text-xs tracking-wide">Loading…</span>
+            </div>
+        )
     }
 
     if (error || !movie) {
@@ -989,6 +997,16 @@ const MovieDetailsPage = () => {
                     }
                 </div>
             </section>
+
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleScrollToTop}
+                className="cursor-pointer absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"
+            >
+                <ArrowUp size={16} />
+            </Button>
 
             <AlertDialog
                 open={!!reviewToDelete}

@@ -35,12 +35,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
     }
 
     const handlePlayMovie = async () => {
-        const result = await window.electron.playMovie(movie.id, movie.selectedSubtitleLanguage, movie.selectedAudioLanguage)
-        if (!result.success) showToast({
-            title: "Error playing movie",
-            message: result.message,
-            type: "error",
-        });
+        console.log("Play movie:", movie.title);
     }
 
     const { audioTracksAvailable, resolution, subtitlesAvailable, genres } = useMemo(() => {
@@ -72,7 +67,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                             <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
-                                    <button type="button" className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`} onClick={handlePlayMovie}>
+                                    <button type="button" className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
                                         <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
                                     </button>
                                 </Link>
@@ -123,7 +118,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                         {movie.overview || "Synopsis not found for this movie."}
                                     </p>
                                 </div>
-                                <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
+                                <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
                                     <Play size={16} fill="currentColor" />
                                 </button>
                             </Link>
@@ -175,12 +170,30 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 </div>
                                 <div className="mt-5 grid grid-cols-1 gap-2.5 border-t border-white/6 pt-4 sm:grid-cols-3">
                                     {[
-                                        { label: "Subtitles", value: subtitlesAvailable > 0 ? `${subtitlesAvailable} ${subtitlesAvailable === 1 ? "subtitle" : "subtitles"} available` : "No subtitles available", icon: <Subtitles size={15} />, accent: "text-violet-100/70" },
-                                        { label: "Audio", value: audioTracksAvailable > 0 ? `${audioTracksAvailable} ${audioTracksAvailable === 1 ? "audio track" : "audio tracks"} available` : "No audio tracks found", icon: <AudioLines size={15} />, accent: "text-cyan-100/70" },
-                                        { label: "Video quality", value: resolution.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "Unknown", icon: <Monitor size={15} />, accent: "text-emerald-100/65" },
-                                    ].map(({ label, value, icon, accent }) => (
-                                        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/7 bg-linear-to-br from-white/5 to-white/1.5 px-3 py-2.5">
-                                            <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/8 bg-white/4 ${accent}`}>
+                                        {
+                                            label: "Subtitles",
+                                            value: subtitlesAvailable > 0
+                                                ? `${subtitlesAvailable} ${subtitlesAvailable === 1 ? "subtitle" : "subtitles"} available`
+                                                : "No subtitles available",
+                                            icon: <Subtitles size={15} />,
+                                        },
+                                        {
+                                            label: "Audio",
+                                            value: audioTracksAvailable > 0
+                                                ? `${audioTracksAvailable} ${audioTracksAvailable === 1 ? "audio track" : "audio tracks"} available`
+                                                : "No audio tracks found",
+                                            icon: <AudioLines size={15} />
+                                        },
+                                        {
+                                            label: "Video quality",
+                                            value: resolution.tag
+                                                ? `${resolution.tag} (${resolution.width} × ${resolution.height})`
+                                                : "Unknown",
+                                            icon: <Monitor size={15} />
+                                        },
+                                    ].map(({ label, value, icon }) => (
+                                        <div key={label} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/6 bg-black/15 px-3 py-2.5">
+                                            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-white/8 bg-white/4">
                                                 {icon}
                                             </span>
                                             <span className="min-w-0">

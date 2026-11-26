@@ -82,7 +82,18 @@ const MovieSelectionModal = ({ movie, onClose }: { movie: Movie; onClose: () => 
             </DialogHeader>
 
             <div className="soft-scrollbar max-h-[min(58vh,440px)] space-y-2 overflow-y-auto p-4">
-                {movies && movies.map((movie) => (
+                {isLoading ? Array.from({ length: 4 }, (_, index) => (
+                    <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3" aria-hidden="true">
+                        <div className="aspect-2/3 w-15 shrink-0 rounded-lg bg-white/[0.07]" />
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                            <div className="h-3.5 w-3/4 rounded bg-white/10" />
+                            <div className="h-2.5 w-1/2 rounded bg-white/[0.07]" />
+                            <div className="h-2.5 w-full rounded bg-white/6" />
+                            <div className="h-2.5 w-4/5 rounded bg-white/6" />
+                        </div>
+                        <div className="h-8 w-16 shrink-0 rounded-lg bg-white/[0.07]" />
+                    </div>
+                )) : movies && movies.map((movie) => (
                     <div
                         key={movie.id}
                         className="flex w-full items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3"

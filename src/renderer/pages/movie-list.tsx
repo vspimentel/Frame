@@ -4,8 +4,9 @@ import { Button } from "#components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "#components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Film, Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
+import { Film, Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, Plus, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
+import MovieAddManualModal from "#components/modals/movies/movie-add-manual";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
 import { getCountryName, getLanguageName, showToast } from "#utils/common";
@@ -14,6 +15,8 @@ import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "#componen
 import { MovieResolution } from "../../main/types/movies";
 import SliderInput from "#components/ui/slider-input";
 import { useAppContext } from "#hooks/common/usePageContext";
+import { useScrollToTop } from "#hooks/common/useScrollToTop";
+import { Link } from "react-router";
 
 const MovieListPage = () => {
     const { data: movies, update, isLoading, isRefetching, error } = useGetMovies();
@@ -196,7 +199,6 @@ const MovieListPage = () => {
     const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
 
     const scrollRef = useRef<HTMLDivElement>(null);
-    const scrollAnimationRef = useRef<number | null>(null);
 
     useEffect(() => {
         if (!isLoading && scrollRef.current) {
@@ -206,34 +208,7 @@ const MovieListPage = () => {
         }
     }, [isLoading, scrollRef.current]);
 
-    const handleScrollToTop = () => {
-        const list = scrollRef.current;
-        if (!list) return;
-
-        if (scrollAnimationRef.current !== null) {
-            cancelAnimationFrame(scrollAnimationRef.current);
-        }
-
-        const startPosition = list.scrollTop;
-        const duration = Math.min(1800, Math.max(900, startPosition * 0.8));
-        const startTime = performance.now();
-
-        const animateScroll = (currentTime: number) => {
-            const progress = Math.min((currentTime - startTime) / duration, 1);
-            const easedProgress = 1 - Math.pow(1 - progress, 3);
-            list.scrollTop = startPosition * (1 - easedProgress);
-
-            if (progress < 1) {
-                scrollAnimationRef.current = requestAnimationFrame(animateScroll);
-            } else {
-                scrollAnimationRef.current = null;
-                list.scrollTop = 0;
-                localStorage.setItem(MOVIE_LIST_SCROLL_KEY, "0");
-            }
-        };
-
-        scrollAnimationRef.current = requestAnimationFrame(animateScroll);
-    };
+    const { handleScrollToTop } = useScrollToTop(scrollRef);
 
     const handleUpdateList = () => {
         update();
@@ -246,6 +221,7 @@ const MovieListPage = () => {
 
     const [movieForChange, setMovieForChange] = useState<Movie | null>(null);
     const [movieForPosterChange, setMovieForPosterChange] = useState<Movie | null>(null);
+    const [showAddMovieModal, setShowAddMovieModal] = useState(false);
 
 
     const { setShowHistoryModal } = useAppContext();
@@ -275,27 +251,27 @@ const MovieListPage = () => {
                 <div className="mb-2 px-2 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">Your library</div>
                 <div className="flex justify-between flex-col h-full">
                     <nav className="space-y-1">
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl border border-white/10 bg-white/8 px-3 py-2.5 text-left text-sm text-white/90 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl border border-white/10 bg-white/8 px-3 py-2.5 text-left text-sm text-white/90 hover:bg-white/10 hover:text-white">
                             <Clapperboard size={16} className="text-cyan-100/80" /> Movies <span className="ml-auto text-xs text-white/40">{movies?.length ?? "—"}</span>
                         </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <Tv size={16} className="text-white/40" /> TV shows
                         </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button render={<Link to="/anime" />} type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <Sparkles size={16} className="text-white/40" />Anime
                         </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <Gamepad2 size={16} className="text-white/40" />Games
                         </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <Images size={16} className="text-white/40" />Galleries
                         </Button>
                     </nav>
                     <nav className="space-y-1">
-                        <Button type="button" variant="ghost" onClick={handleOpenHistory} className="mt-3 h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" onClick={handleOpenHistory} className="mt-3 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <History size={16} className="text-white/45" />History
                         </Button>
-                        <Button type="button" variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                        <Button type="button" variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                             <Settings size={16} className="text-white/45" />Settings
                         </Button>
                     </nav>
@@ -324,10 +300,12 @@ const MovieListPage = () => {
                         </InputGroup>
                         <Popover>
                             <PopoverTrigger
-                                render={<Button
-                                    type="button" variant="ghost" size="icon"
-                                    className="relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
-                                />}
+                                render={
+                                    <Button
+                                        type="button" variant="ghost" size="icon"
+                                        className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
+                                    />
+                                }
                             >
                                 <SlidersHorizontal size={16} />
                                 {activeFilterCount > 0 &&
@@ -403,15 +381,16 @@ const MovieListPage = () => {
                         </Popover>
                         <Button
                             type="button" variant="ghost" size="icon"
-                            title="Back to top"
-                            className="h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
-                            onClick={handleScrollToTop}
+                            title="Add movie"
+                            aria-label="Add movie"
+                            onClick={() => setShowAddMovieModal(true)}
+                            className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                         >
-                            <ArrowUp size={15} />
+                            <Plus size={16} />
                         </Button>
                         <Button
                             type="button" variant="ghost" size="icon"
-                            className="h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
+                            className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             onClick={handleUpdateList}
                             disabled={isRefetching}
                         >
@@ -419,88 +398,99 @@ const MovieListPage = () => {
                         </Button>
                     </div>
                 </header>
-                <div
-                    ref={scrollRef}
-                    onScroll={(event) => {
-                        localStorage.setItem(MOVIE_LIST_SCROLL_KEY, String(event.currentTarget.scrollTop))
-                    }}
-                    className="soft-scrollbar flex-1 overflow-y-auto p-5 pt-4 md:p-7 md:pt-6"
-                >
-                    <div className="mb-5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 text-xs text-white/45">
-                            <span className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-medium tabular-nums text-white/75">{isLoading ? "—" : filteredOrderedMovies.length}</span>
-                            <span>titles in your library</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Select value={preferences.layout} items={layoutItems} onValueChange={(value) => setPreferences({ ...preferences, layout: String(value) })}>
-                                <SelectTrigger className="h-8 w-40 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
-                                    <SelectValue>
-                                        {layoutItems?.find((option) => option.value === preferences.layout)?.label.icon}
-                                        {layoutItems?.find((option) => option.value === preferences.layout)?.label.text}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {layoutItems?.map((option) => (
-                                        <SelectItem key={option.value} value={option.value} className="flex items-center gap-2 text-white/75">
-                                            {option.label.icon}
-                                            {option.label.text}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Select items={sortItems} value={preferences.sortBy} onValueChange={(value) => setPreferences({ ...preferences, sortBy: String(value) })}>
-                                <SelectTrigger className="h-8 w-36 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {sortItems?.map((option) => (
-                                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
-                                className="border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/10 dark:bg-white/4 hover:text-white"
-                            >
-                                {preferences.sortDirection === "desc"
-                                    ? <ArrowDownWideNarrow size={14} />
-                                    : <ArrowUpWideNarrow size={14} />
-                                }
-                            </Button>
-
-                        </div>
-                    </div>
-                    <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:gap-x-4 md:gap-y-6 xl:grid-cols-5 2xl:grid-cols-6" : "flex flex-col gap-3"}>
-                        {filteredOrderedMovies.map((movie) => (
-                            <MovieCard
-                                key={movie.title}
-                                movie={movie}
-                                onChangeMovie={setMovieForChange}
-                                onChangePoster={setMovieForPosterChange}
-                                layout={preferences.layout}
-                            />
-                        ))}
-                        {!isLoading && !error && filteredOrderedMovies.length === 0 && (
-                            <div className="col-span-full flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
-                                <Search size={22} className="mb-3 text-white/25" />
-                                <p className="text-sm text-white/60">No movies match your search</p>
-                                <p className="mt-1 text-xs text-white/35">Try changing your search or filters.</p>
+                <div className="relative flex min-h-0 flex-1">
+                    <div
+                        ref={scrollRef}
+                        onScroll={(event) => {
+                            localStorage.setItem(MOVIE_LIST_SCROLL_KEY, String(event.currentTarget.scrollTop))
+                        }}
+                        className="soft-scrollbar min-h-0 flex-1 overflow-y-auto p-5 pt-4 md:p-7 md:pt-6"
+                    >
+                        <div className="mb-5 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2 text-xs text-white/45">
+                                <span className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-medium tabular-nums text-white/75">{isLoading ? "—" : filteredOrderedMovies.length}</span>
+                                <span>titles in your library</span>
                             </div>
-                        )}
-                        {isLoading &&
-                            Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact" ?
-                                <div key={index} className="animate-pulse">
-                                    <div className="aspect-2/3 rounded-xl border border-white/6 bg-white/4.5" />
-                                    <div className="mt-3 h-3 w-3/4 rounded bg-white/[0.07]" />
-                                    <div className="mt-2 h-2.5 w-1/2 rounded bg-white/5" />
+                            <div className="flex items-center gap-2">
+                                <Select value={preferences.layout} items={layoutItems} onValueChange={(value) => setPreferences({ ...preferences, layout: String(value) })}>
+                                    <SelectTrigger className="h-8 w-40 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
+                                        <SelectValue>
+                                            {layoutItems?.find((option) => option.value === preferences.layout)?.label.icon}
+                                            {layoutItems?.find((option) => option.value === preferences.layout)?.label.text}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {layoutItems?.map((option) => (
+                                            <SelectItem key={option.value} value={option.value} className="flex items-center gap-2 text-white/75">
+                                                {option.label.icon}
+                                                {option.label.text}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Select items={sortItems} value={preferences.sortBy} onValueChange={(value) => setPreferences({ ...preferences, sortBy: String(value) })}>
+                                    <SelectTrigger className="h-8 w-36 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {sortItems?.map((option) => (
+                                            <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
+                                    className="cursor-pointer h-9 w-9 border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/10 dark:bg-white/4 hover:text-white"
+                                >
+                                    {preferences.sortDirection === "desc"
+                                        ? <ArrowDownWideNarrow size={14} />
+                                        : <ArrowUpWideNarrow size={14} />
+                                    }
+                                </Button>
+
+                            </div>
+                        </div>
+                        <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:gap-x-4 md:gap-y-6 xl:grid-cols-5 2xl:grid-cols-6" : "flex flex-col gap-3"}>
+                            {filteredOrderedMovies.map((movie) => (
+                                <MovieCard
+                                    key={movie.title}
+                                    movie={movie}
+                                    onChangeMovie={setMovieForChange}
+                                    onChangePoster={setMovieForPosterChange}
+                                    layout={preferences.layout}
+                                />
+                            ))}
+                            {!isLoading && !error && filteredOrderedMovies.length === 0 && (
+                                <div className="col-span-full flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
+                                    <Search size={22} className="mb-3 text-white/25" />
+                                    <p className="text-sm text-white/60">No movies match your search</p>
+                                    <p className="mt-1 text-xs text-white/35">Try changing your search or filters.</p>
                                 </div>
-                                : <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/6 bg-white/4.5" />
                             )}
-                        {error && <div className="col-span-full rounded-xl border border-white/10 bg-white/4 p-6 text-sm text-white/50">Your movie collection could not be loaded.</div>}
+                            {isLoading &&
+                                Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact" ?
+                                    <div key={index} className="animate-pulse">
+                                        <div className="aspect-2/3 rounded-xl border border-white/6 bg-white/4.5" />
+                                        <div className="mt-3 h-3 w-3/4 rounded bg-white/[0.07]" />
+                                        <div className="mt-2 h-2.5 w-1/2 rounded bg-white/5" />
+                                    </div>
+                                    : <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/6 bg-white/4.5" />
+                                )}
+                            {error && <div className="col-span-full rounded-xl border border-white/10 bg-white/4 p-6 text-sm text-white/50">Your movie collection could not be loaded.</div>}
+                        </div>
                     </div>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleScrollToTop}
+                        className="cursor-pointer absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"
+                    >
+                        <ArrowUp size={16} />
+                    </Button>
                 </div>
             </main>
             {movieForChange && (
@@ -512,6 +502,11 @@ const MovieListPage = () => {
                         movie={movieForChange}
                         onClose={() => setMovieForChange(null)}
                     />
+                </Dialog>
+            )}
+            {showAddMovieModal && (
+                <Dialog open={showAddMovieModal} onOpenChange={setShowAddMovieModal}>
+                    <MovieAddManualModal />
                 </Dialog>
             )}
 
