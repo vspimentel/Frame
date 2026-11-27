@@ -1,15 +1,13 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "#components/ui/alert-dialog";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, Images, Languages, Link2, LoaderCircle, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Wrench } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, Images, Languages, Link2, LoaderCircle, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users } from "lucide-react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
-import { Dialog } from "#components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
-import { calculateRating, formatDate, formatSeconds, formatTime, getCountryName, getLanguageName, showToast } from "#utils/common";
+import { calculateRating, formatDate, formatSeconds, getCountryName, getLanguageName, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
@@ -28,14 +26,20 @@ import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalRevie
 import { Review } from "#types/common";
 import { PlaybackResult } from "../../main/types/movies";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
+import ConfirmationAlert from "#components/modals/confirmation-alert";
+import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
 
     const { movieId } = useParams();
+    const [searchParams] = useSearchParams();
+
     const { data: movieDetails, isLoading, error } = useGetMovieDetails(movieId ? parseInt(movieId) : 0);
 
     const movie = movieDetails?.movie;
+
+    const movieUnlisted = movie?.videoFile === "unlisted";
 
     const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
         const resolution: { tag: string; width: number; height: number } = movie?.resolution ? JSON.parse(movie.resolution) : { tag: "", width: 0, height: 0 };
@@ -81,7 +85,8 @@ const MovieDetailsPage = () => {
 
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
-    const [lastPlaytime, setLastPlaytime] = useState<number>(0);
+    const [lastPlaytime, setLastPlaytime] = useState<number | null>(null);
+    const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
     const [continuePlayingAlertOpen, setContinuePlayingAlertOpen] = useState<boolean>(false);
 
@@ -91,9 +96,7 @@ const MovieDetailsPage = () => {
         setLastPlaytime(movie?.lastPlaytime || 0);
     }, [movie]);
 
-    console.log(lastPlaytime)
-
-    const handlePlayMovie = async (continuePlaying: boolean = false) => {
+    const handlePlayMovie = async (continuePlaying: boolean) => {
         if (!movie) return;
         const result = await window.electron.playMovie(movie.id, subtitleFile ? subtitleFile : subtitleLanguage, audioLanguage, continuePlaying);
         if (!result.success) {
@@ -115,14 +118,59 @@ const MovieDetailsPage = () => {
         });
     }, []);
 
+    const handleContinuePlaying = () => {
+        if (!lastPlaytime) return;
+        if (lastPlaytime > 0) {
+            setContinuePlayingAlertOpen(true)
+        } else {
+            handlePlayMovie(false)
+        }
+    }
+
+    useEffect(() => {
+        if (lastPlaytime && shouldPlay) {
+            handleContinuePlaying();
+            setShouldPlay(false)
+        }
+    }, [shouldPlay, lastPlaytime, movie]);
+
     const handleOpenFolder = async () => {
         if (!movie) return;
-        const result = await window.electron.openFolder("movies", movie.folder);
+        const result = await window.electron.openFolder("movies", movie.folder, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening folder",
             message: result.message,
             type: "error",
         });
+    }
+
+    const addFolder = useAddFolder();
+
+    const handleSelectFolder = async () => {
+        if (!movie) return;
+        const folder = await window.electron.selectDirectory("movie");
+        if (!folder) {
+            showToast({
+                title: "Folder not selected",
+                message: "No folder was selected or the selected folder is invalid.",
+                type: "error",
+            });
+            return;
+        }
+        try {
+            const result = await addFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
+            showToast({
+                title: "Folder added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Folder not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
     }
 
     const { mutateAsync: makeReviewOnLetterboxd, isPending: isMakingReviewOnLetterboxd } = useLetterboxdReview();
@@ -220,7 +268,7 @@ const MovieDetailsPage = () => {
         try {
             const result = await updateFiles.mutateAsync({ movieId: movie.id, folder: movie.folder });
             showToast({
-                title: "Files updated",
+                title: result.success ? "Files updated" : "Files not updated",
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
@@ -235,7 +283,7 @@ const MovieDetailsPage = () => {
 
     const handleOpenLocalFile = async (file: string) => {
         if (!movie) return;
-        const result = await window.electron.openLocalFile("movies", movie.folder, file);
+        const result = await window.electron.openLocalFile("movies", movie.folder, file, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening file",
             message: result.message,
@@ -434,22 +482,30 @@ const MovieDetailsPage = () => {
                                 <p className="mt-6 max-w-3xl text-sm leading-7 text-white/65 md:text-base">{movie.overview}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
-                                        onClick={() => {
-                                            if (lastPlaytime > 0) {
-                                                setContinuePlayingAlertOpen(true)
-                                            } else {
-                                                handlePlayMovie(false)
-                                            }
-                                        }}
-                                        disabled={playingMovie}
+                                        onClick={handleContinuePlaying}
+                                        disabled={movieUnlisted || playingMovie}
                                         type="button"
-                                        className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 ${playingMovie ? "bg-cyan-300" : "bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950"}`}
+                                        className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer  ${playingMovie ? "bg-cyan-300" : "bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950"}`}
                                     >
-                                        <Play size={16} fill="currentColor" />{playingMovie ? "Playing movie..." : "Play movie"}
+                                        <Play size={16} fill="currentColor" />{movieUnlisted ? "No video file" : playingMovie ? "Playing movie..." : "Play movie"}
                                     </Button>
-                                    <Button onClick={handleOpenFolder} type="button" variant="ghost" className="h-11 gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white">
-                                        <FolderOpen size={16} />Open folder
-                                    </Button>
+                                    {movie.videoFile !== "unlisted" ? (
+                                        <Button
+                                            onClick={handleOpenFolder}
+                                            type="button" variant="ghost"
+                                            className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
+                                        >
+                                            <FolderOpen size={16} />Open folder
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            onClick={handleSelectFolder}
+                                            type="button" variant="ghost"
+                                            className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
+                                        >
+                                            <FolderOpen size={16} />Select folder
+                                        </Button>
+                                    )}
                                     <div className="flex h-11 items-center overflow-hidden rounded-xl border border-emerald-200/15 bg-emerald-300/5">
                                         {movie?.rating ? (
                                             <div className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
@@ -468,7 +524,7 @@ const MovieDetailsPage = () => {
                                                 ref={reviewButtonRef}
                                                 onClick={handleOpenLocalReview}
                                                 type="button" variant="ghost"
-                                                className="h-full justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
+                                                className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 Add review <FilePlus2 size={13} />
                                             </Button>
@@ -478,7 +534,7 @@ const MovieDetailsPage = () => {
                                                 onClick={handleMakeReviewOnLetterboxd}
                                                 disabled={!username || isMakingReviewOnLetterboxd}
                                                 type="button" variant="ghost"
-                                                className="h-full justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
+                                                className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 {isMakingReviewOnLetterboxd
                                                     ? <>Making review... <LoaderCircle size={13} className="animate-spin" /></>
@@ -512,9 +568,11 @@ const MovieDetailsPage = () => {
                                 Technical specs & track preferences
                             </p>
                         </div>
-                        <span className="rounded border border-cyan-200/10 bg-cyan-200/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/55">
-                            Video file
-                        </span>
+                        {!movieUnlisted && (
+                            <span className="rounded border border-cyan-200/10 bg-cyan-200/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/55">
+                                Video file
+                            </span>
+                        )}
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                         <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 p-3.5">
@@ -526,7 +584,7 @@ const MovieDetailsPage = () => {
                                     File Size
                                 </span>
                                 <span className="mt-1 block text-sm font-medium tabular-nums text-white/80">
-                                    {prettyBytes(movie.filesize)} {`(${extension.toLocaleUpperCase()})`}
+                                    {movie.filesize ? `${prettyBytes(movie.filesize)} (${extension.toLocaleUpperCase()})` : '—'}
                                 </span>
                             </span>
                         </div>
@@ -611,7 +669,7 @@ const MovieDetailsPage = () => {
                             <Select
                                 value={subtitleLanguage}
                                 onValueChange={(value) => handleSubtitleChange(String(value))}
-                                disabled={subtitleLanguagesItems.length === 0}
+                                disabled={movieUnlisted || subtitleLanguagesItems.length === 0}
                                 items={subtitleLanguagesItems}
                             >
                                 <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
@@ -634,27 +692,31 @@ const MovieDetailsPage = () => {
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/50">
                             <Folder size={14} className="text-cyan-100/60" /> Local files
                         </div>
-                        <Button
-                            onClick={handleUpdateFiles}
-                            size="xs" type="button"
-                            className="border-white/15 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
-                        >
-                            <RefreshCcw size={12} />
-                            Update
-                        </Button>
+                        {!movieUnlisted &&
+                            <Button
+                                onClick={handleUpdateFiles}
+                                size="xs" type="button"
+                                className="border-white/15 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
+                            >
+                                <RefreshCcw size={12} />
+                                Update
+                            </Button>
+                        }
 
                     </div>
                     <div className="space-y-2.5">
                         <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
                             <div className="flex justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
                                 <span>Movie file</span>
-                                <span className="rounded border text-[9px] px-1.5 py-0.5 border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70">VIDEO</span>
+                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${!movieUnlisted ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
+                                    {movieUnlisted ? "NO VIDEO" : 'VIDEO'}
+                                </span>
                             </div>
                             <div
                                 className={`truncate text-xs text-white/75 ${movie.videoFile ? "hover:text-white/90 hover:underline cursor-pointer" : ""}`}
                                 onClick={() => handleOpenLocalFile(movie.videoFile)}
                             >
-                                {movie.videoFile}
+                                {movieUnlisted ? 'No video file added' : movie.videoFile}
                             </div>
                         </div>
                         <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
@@ -683,8 +745,9 @@ const MovieDetailsPage = () => {
                                 />
                                 <Button
                                     type="button" variant="ghost" size="sm"
-                                    className="h-8 w-full justify-start gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                    className="cursor-pointer h-8 w-full justify-start gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => subtitleInputRef.current?.click()}
+                                    disabled={movieUnlisted}
                                 >
                                     <FilePlus2 size={13} />
                                     Add file
@@ -692,7 +755,8 @@ const MovieDetailsPage = () => {
                                 <Button
                                     onClick={handleOpenSubtitleSearch}
                                     type="button" variant="ghost" size="sm"
-                                    className="h-8 justify-start gap-1.5 rounded-lg border border-cyan-200/10 bg-cyan-200/5 px-2 text-[11px] text-cyan-100/70"
+                                    disabled={movieUnlisted || isCalculatingHash}
+                                    className="cursor-pointer h-8 justify-start gap-1.5 rounded-lg border border-cyan-200/10 bg-cyan-200/5 px-2 text-[11px] text-cyan-100/70"
                                 >
                                     {isCalculatingHash
                                         ? (<><LoaderCircle size={13} className="animate-spin" /> Hashing...</>)
@@ -719,7 +783,7 @@ const MovieDetailsPage = () => {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="h-8 w-full gap-1.5 flex justify-center rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                    className="cursor-pointer h-8 w-full gap-1.5 flex justify-center rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => setOpenSourcesList(true)}
                                 >
                                     <Link2 size={13} />
@@ -1008,153 +1072,79 @@ const MovieDetailsPage = () => {
                 <ArrowUp size={16} />
             </Button>
 
-            <AlertDialog
-                open={!!reviewToDelete}
-                onOpenChange={(open) => { if (!open) setReviewToDelete(undefined) }}
-            >
-                <AlertDialogContent className="border border-white/10 bg-zinc-950 text-white">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Delete your review?</AlertDialogTitle>
-                        <AlertDialogDescription className="text-white/45">
-                            This review will be permanently removed from this movie.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel
-                            variant="ghost"
-                            className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                        >
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            type="button"
-                            className="bg-rose-500/90 text-white hover:bg-rose-500"
-                            onClick={() => {
-                                if (reviewToDelete) void handleDeleteReview(reviewToDelete);
-                            }}
-                        >
-                            Delete review
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-
-            <AlertDialog
-                open={movieFinished}
-                onOpenChange={(open) => { if (!open) setMovieFinished(false) }}
-            >
-                <AlertDialogContent className="border border-white/10 bg-zinc-950 text-white">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Movie finished
-                        </AlertDialogTitle>
-                        <AlertDialogDescription className="text-white/45">
-                            It seems that you have finished watching this movie. Do you want to add it to review it and log it?
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel
-                            variant="ghost"
-                            className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                        >
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            type="button"
-                            variant="ghost"
-                            className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                            onClick={() => {
-                                if (reviewToDelete) void handleDeleteReview(reviewToDelete);
-                                reviewButtonRef.current?.click();
-                                setMovieFinished(false);
-                            }}
-                        >
-                            Review
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-
-            <AlertDialog
-                open={continuePlayingAlertOpen}
-                onOpenChange={(open) => { if (!open) setContinuePlayingAlertOpen(false) }}
-            >
-                <AlertDialogContent className="border border-white/10 bg-zinc-950 text-white">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Continue watching?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription className="text-white/45">
-                            Do you want to continue watching this movie from where you left off? ({formatSeconds(lastPlaytime)})
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogAction
-                            type="button"
-                            variant="ghost"
-                            className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                            onClick={() => {
-                                handlePlayMovie(false)
-                                setContinuePlayingAlertOpen(false)
-                            }}
-                        >
-                            Restart
-                        </AlertDialogAction>
-                        <AlertDialogAction
-                            type="button"
-                            variant="ghost"
-                            className="border bg-cyan-500/90 text-white hover:bg-cyan-500"
-                            onClick={() => {
-                                handlePlayMovie(true)
-                                setContinuePlayingAlertOpen(false)
-                            }}
-                        >
-                            Continue
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-
+            {reviewToDelete && (
+                <ConfirmationAlert
+                    open={!!reviewToDelete}
+                    onOpenChange={(open) => { if (!open) setReviewToDelete(undefined); }}
+                    title="Delete review"
+                    description="This review will be permanently removed from this movie."
+                    actionLabel="Delete"
+                    destructive
+                    onAction={() => { if (reviewToDelete) void handleDeleteReview(reviewToDelete); }}
+                />
+            )}
+            {movieFinished && (
+                <ConfirmationAlert
+                    open={movieFinished}
+                    onOpenChange={setMovieFinished}
+                    title="Movie finished"
+                    description="It seems that you have finished watching this movie. Do you want to add it to review it and log it?"
+                    actionLabel="Review"
+                    onAction={() => reviewButtonRef.current?.click()}
+                />)}
+            {continuePlayingAlertOpen && (
+                <ConfirmationAlert
+                    open={continuePlayingAlertOpen}
+                    onOpenChange={setContinuePlayingAlertOpen}
+                    title="Continue watching?"
+                    description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(lastPlaytime || 0)})`}
+                    actionLabel="Continue"
+                    onAction={() => handlePlayMovie(true)}
+                    secondaryAction={{ label: "Restart", onSelect: () => handlePlayMovie(false) }}
+                />
+            )}
             {openPosterSelection && (
-                <Dialog open={openPosterSelection} onOpenChange={setOpenPosterSelection}>
-                    <MoviePosterSelectionModal
-                        movie={movie}
-                        onClose={() => setOpenPosterSelection(false)}
-                    />
-                </Dialog>
+                <MoviePosterSelectionModal
+                    open={openPosterSelection}
+                    onOpenChange={setOpenPosterSelection}
+                    movie={movie}
+                    onClose={() => setOpenPosterSelection(false)}
+                />
             )}
             {openBackgroundSelection && (
-                <Dialog open={openBackgroundSelection} onOpenChange={setOpenBackgroundSelection}>
-                    <MovieBackgroundSelectionModal
-                        movie={movie}
-                        onClose={() => setOpenBackgroundSelection(false)}
-                    />
-                </Dialog>
+                <MovieBackgroundSelectionModal
+                    open={openBackgroundSelection}
+                    onOpenChange={setOpenBackgroundSelection}
+                    movie={movie}
+                    onClose={() => setOpenBackgroundSelection(false)}
+                />
             )}
             {openSubtitleSearch && (
-                <Dialog open={openSubtitleSearch} onOpenChange={setOpenSubtitleSearch}>
-                    <SubtitlesSearchModal
-                        movie={movie}
-                        onClose={() => setOpenSubtitleSearch(false)}
-                    />
-                </Dialog>
+                <SubtitlesSearchModal
+                    open={openSubtitleSearch}
+                    onOpenChange={setOpenSubtitleSearch}
+                    movie={movie}
+                    onClose={() => setOpenSubtitleSearch(false)}
+                />
             )}
             {openSourcesList && (
-                <Dialog open={openSourcesList} onOpenChange={setOpenSourcesList}>
-                    <SourcesListModal movie={movie} />
-                </Dialog>
+                <SourcesListModal
+                    open={openSourcesList}
+                    onOpenChange={setOpenSourcesList}
+                    movie={movie}
+                />
             )}
             {openLocalReview && (
-                <Dialog open={openLocalReview} onOpenChange={setOpenLocalReview}>
-                    <LocalReviewModal
-                        movie={movie}
-                        review={selectedReview}
-                        onClose={() => {
-                            setOpenLocalReview(false)
-                            setSelectedReview(undefined)
-                        }}
-                    />
-                </Dialog>
+                <LocalReviewModal
+                    open={openLocalReview}
+                    onOpenChange={setOpenLocalReview}
+                    movie={movie}
+                    review={selectedReview}
+                    onClose={() => {
+                        setOpenLocalReview(false)
+                        setSelectedReview(undefined)
+                    }}
+                />
             )}
         </div>
     );

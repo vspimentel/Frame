@@ -7,6 +7,10 @@ function db() {
   return getDatabase();
 }
 
+export async function getMoviesCount(): Promise<number> {
+  return await db().$count(Movie);
+}
+
 export function getMovie(where?: SQL): Movie | undefined {
   return db().select().from(Movie).where(where).get();
 }
@@ -53,5 +57,6 @@ export function deleteMovie(id: number): void {
     .delete(Movie)
     .where(eq(Movie.id, id))
     .run();
-  if (result.changes === 0) console.warn(`No movie found with ID ${id} to delete.`);
+  if (result.changes === 0) throw new Error(`No movie found with ID ${id} to delete.`);
 }
+

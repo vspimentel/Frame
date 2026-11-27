@@ -1,19 +1,20 @@
-import { integer, sqliteTable, text, real } from "drizzle-orm/sqlite-core";
+import { integer, sqliteTable, text, real, unique } from "drizzle-orm/sqlite-core";
 
 export const Movie = sqliteTable("movies", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  folder: text("folder").notNull().unique(),
+  folder: text("folder").notNull(),
+  root: text("root"),
   videoFile: text("video_file").notNull(),
   subtitleFiles: text("subtitle_files"),
   sources: text("sources"),
-  filesize: integer("filesize").notNull(),
+  filesize: integer("filesize"),
   resolution: text("resolution"),
   videoCodec: text("video_codec"),
   audioCodecs: text("audio_codecs"),
   audioLanguages: text("audio_languages"),
   subtitleLanguages: text("subtitle_languages"),
-  selectedAudioLanguage: text("selected_audio_language").notNull(),
-  selectedSubtitleLanguage: text("selected_subtitle_language").notNull(),
+  selectedAudioLanguage: text("selected_audio_language").default("").notNull(),
+  selectedSubtitleLanguage: text("selected_subtitle_language").default("").notNull(),
   lastPlaytime: integer("last_playtime"),
   cacheKey: text("cache_key").notNull().unique(),
   ohash: text("ohash"),
@@ -34,7 +35,11 @@ export const Movie = sqliteTable("movies", {
   backdropFilename: text("backdrop_filename"),
   genres: text("genres"),
   countries: text("countries")
-});
+},
+  (table) => [
+    unique("unique_root_folder").on(table.root, table.folder),
+  ]
+);
 
 export type Movie = typeof Movie.$inferSelect;
 export type NewMovie = typeof Movie.$inferInsert;

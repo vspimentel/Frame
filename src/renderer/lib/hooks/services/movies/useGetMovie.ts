@@ -11,6 +11,6 @@ export function useGetMovie(id: number) {
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         refetchOnWindowFocus: false,
-        enabled: id != null && id !== undefined,
+        enabled: !!id,
     });
 }

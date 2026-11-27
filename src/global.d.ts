@@ -3,7 +3,7 @@ import type { LetterboxdReview, LetterboxdImportResult } from "./main/types/lett
 import type { MovieDetails, MovieImage, PlaybackResult } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
 import type { TMBDResult } from "./main/types/tmdb";
-import type { AppConfig } from "./renderer/types/common";
+import type { AppConfig, MediaCounts } from "./renderer/types/common";
 import type { Movie } from "./renderer/types/movies";
 import type { AppConfig } from "./main/types/common";
 
@@ -24,11 +24,12 @@ declare global {
     // General services
     getConfig: void;
     setConfig: { config: string };
-    openLocalFile: { library: string; folder: string; filename: string };
+    openLocalFile: { library: string; folder: string; filename: string, root?: string };
     openExternalLink: { url: string };
-    openFolder: { library: string; folder: string };
+    openFolder: { library: string; folder: string, root?: string };
     getFilePath: { sourcePath: string };
-    selectDirectory: void;
+    selectDirectory: { validateFor?: string };
+    getMediaCounts: void;
 
     // Movie services
     getMovies: { update: boolean };
@@ -36,6 +37,7 @@ declare global {
     getMovie: { id: number };
     searchMovies: { title: string };
     getMovieImages: { tmbdId: number; type: string };
+    getTrendingMovies: void;
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -54,6 +56,9 @@ declare global {
     changeMovieImage: { movieId: number; imagePath: string; type: string };
     updateMovieFiles: { movieId: number; folder: string };
     calculateMovieHash: { movieId: number };
+    addMovieManually: { folderPath?: string; tmdbId: number };
+    addFolder: { movieId: number; folderPath: string };
+    removeMovieEntry: { movieId: number };
 
     // Subtitles actions
     searchSubtitles: { movieId: number; language: string };
@@ -91,6 +96,7 @@ declare global {
     openFolder: ResultResponse;
     getFilePath: string;
     selectDirectory: string;
+    getMediaCounts: MediaCounts;
 
     // Movie services
     getMovies: Movie[];
@@ -98,6 +104,7 @@ declare global {
     getMovie: Movie | undefined;
     searchMovies: TMBDResult[];
     getMovieImages: MovieImage[];
+    getTrendingMovies: TMBDResult[];
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -116,6 +123,9 @@ declare global {
     changeMovieImage: ResultResponse;
     updateMovieFiles: ResultResponse;
     calculateMovieHash: ResultResponse;
+    addMovieManually: ResultResponse;
+    addFolder: ResultResponse;
+    removeMovieEntry: ResultResponse;
 
     // Subtitles actions
     searchSubtitles: OpenSubtitlesSearchResult;
@@ -148,11 +158,12 @@ declare global {
     // General services
     getConfig: () => Promise<AppConfig>;
     setConfig: (config: string) => Promise<ResultResponse>;
-    openLocalFile: (library: string, folder: string, filename: string) => Promise<ResultResponse>;
+    openLocalFile: (library: string, folder: string, filename: string, root?: string) => Promise<ResultResponse>;
     openExternalLink: (url: string) => Promise<ResultResponse>;
-    openFolder: (library: string, folder: string) => Promise<ResultResponse>;
+    openFolder: (library: string, folder: string, root?: string) => Promise<ResultResponse>;
     getFilePath: (file: File) => Promise<string>;
-    selectDirectory: () => Promise<string>;
+    selectDirectory: (validateFor?: string) => Promise<string>;
+    getMediaCounts: () => Promise<MediaCounts>;
 
 
     // Movie services
@@ -161,6 +172,7 @@ declare global {
     getMovies: (update: boolean) => Promise<Movie[]>;
     getMovieImages: (tmbdId: number, type: string) => Promise<MovieImage[]>;
     searchMovies: (title: string) => Promise<TMBDResult[]>;
+    getTrendingMovies: () => Promise<TMBDResult[]>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;
@@ -178,6 +190,9 @@ declare global {
     changeMovieImage: (movieId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     updateMovieFiles: (movieId: number, folder: string) => Promise<ResultResponse>;
     calculateMovieHash: (movieId: number) => Promise<ResultResponse>;
+    addMovieManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;
+    addFolder: (movieId: number, folderPath: string) => Promise<ResultResponse>;
+    removeMovieEntry: (movieId: number) => Promise<ResultResponse>;
 
     // Subtitles actions
     searchSubtitles: (movieId: number, language: string) => Promise<OpenSubtitlesSearchResult>;

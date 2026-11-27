@@ -405,8 +405,11 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
     const movie = getMovie(eq(Movie.id, movieId));
     if (!movie?.tmbdId) return false;
 
+    console.log(`Opening Letterboxd review window for movie: ${movie.title} (TMDB ID: ${movie.tmbdId})`);
+
     try {
         await win.loadURL(`https://letterboxd.com/tmdb/${movie?.tmbdId}/`);
+        console.log(`Loaded Letterboxd TMDB page: ${win.webContents.getURL()}`);
     } catch (error) {
         console.error("Error loading Letterboxd TMDB page:", error);
         return false;
@@ -417,7 +420,6 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
         return false;
     }
 
-    console.log(`Loaded Letterboxd TMDB page: ${win.webContents.getURL()}`);
     const filmUrl = new URL(win.webContents.getURL());
     console.log(`Loaded Letterboxd TMDB page: ${filmUrl.href}`);
     if (!filmUrl.pathname.startsWith("/film/")) return false;

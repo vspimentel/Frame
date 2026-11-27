@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
 /**
@@ -6,10 +6,15 @@ import { useRef } from "react";
  */
 export function useGetMovies() {
   const updateRef = useRef(false);
+  const queryClient = useQueryClient();
 
   const query = useQuery({
     queryKey: ["movies"],
-    queryFn: () => window.electron.getMovies(updateRef.current),
+    queryFn: () => {
+      const movies = window.electron.getMovies(updateRef.current);
+      queryClient.invalidateQueries({ queryKey: ["counts"] });
+      return movies;
+    },
     staleTime: 5 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     refetchOnWindowFocus: false,

@@ -13,6 +13,14 @@ export type AppConfig = {
     }
 };
 
+export type MediaCounts = {
+    movies: number;
+    tvShows: number;
+    anime: number;
+    games: number;
+    galleries: number;
+}
+
 export type Review = {
     id: number;
     mediaId: number;

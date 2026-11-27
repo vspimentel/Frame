@@ -8,11 +8,14 @@ import {
 import { AudioLines, CalendarDays, Clock3, Languages, Monitor, Play, Star, Subtitles } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PosterFallback from "#components/fallbacks/poster-fallback";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { calculateRating, formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
+import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
+import { useRemoveMovieEntry } from "#hooks/actions/movies/useRemoveMovieEntry";
+import ConfirmationAlert from "#components/modals/confirmation-alert";
 
 const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Movie; onChangeMovie: (movie: Movie) => void; onChangePoster: (movie: Movie) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -26,7 +29,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
     }, []);
 
     const handleOpenMovieFolder = async () => {
-        const result = await window.electron.openFolder("movies", movie.folder)
+        const result = await window.electron.openFolder("movies", movie.folder, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening movie folder",
             message: result.message,
@@ -34,8 +37,62 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         });
     }
 
+    const addFolder = useAddFolder();
+
+    const handleSelectFolder = async () => {
+        if (!movie) return;
+        const folder = await window.electron.selectDirectory("movie");
+        if (!folder) {
+            showToast({
+                title: "Folder not selected",
+                message: "No folder was selected or the selected folder is invalid.",
+                type: "error",
+            });
+            return;
+        }
+        try {
+            const result = await addFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
+            showToast({
+                title: "Folder added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Folder not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+    const [openDeleteAlert, setOpenDeleteAlert] = useState(false);
+
+    const removeMovieEntry = useRemoveMovieEntry();
+
+    const handleRemoveMovieEntry = async () => {
+        if (!movie) return;
+        try {
+            const result = await removeMovieEntry.mutateAsync({ movieId: movie.id });
+            showToast({
+                title: result.success ? "Movie entry removed" : "Movie entry not removed",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Movie entry not removed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+    const navigate = useNavigate();
+
     const handlePlayMovie = async () => {
-        console.log("Play movie:", movie.title);
+        if (!movie) return;
+        navigate(`/movies/${movie.id}?play=true`);
     }
 
     const { audioTracksAvailable, resolution, subtitlesAvailable, genres } = useMemo(() => {
@@ -67,9 +124,14 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                             <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
-                                    <button type="button" className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`} onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
-                                        <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
-                                    </button>
+                                    {movie.videoFile !== "unlisted" && (
+                                        <div
+                                            onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}
+                                            className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`}
+                                        >
+                                            <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
+                                        </div>
+                                    )}
                                 </Link>
                                 <Link to={`/movies/${movie.id}`} className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
                                     <div className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
@@ -208,11 +270,19 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                     </div>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                    {movie.videoFile !== "unlisted" && (
+                        <ContextMenuItem
+                            className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                            onClick={handleOpenMovieFolder}
+                        >
+                            Open folder
+                        </ContextMenuItem>
+                    )}
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={handleOpenMovieFolder}
+                        onClick={handleSelectFolder}
                     >
-                        Open folder
+                        {movie.videoFile == "unlisted" ? "Select folder" : "Change folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
@@ -234,11 +304,28 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                         Change movie poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
-                    <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300">
-                        Remove movie entry
+                    <ContextMenuItem
+                        className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
+                        onClick={() => {
+                            setOpenMenu(false);
+                            setOpenDeleteAlert(true);
+                        }}
+                    >
+                        Remove entry
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
+            {openDeleteAlert && (
+                <ConfirmationAlert
+                    open={openDeleteAlert}
+                    onOpenChange={setOpenDeleteAlert}
+                    title="Delete this movie?"
+                    description="This will remove this movie from your movie collection. Your files will not be deleted from your computer."
+                    actionLabel="Delete"
+                    destructive
+                    onAction={handleRemoveMovieEntry}
+                />
+            )}
         </>
     )
 }

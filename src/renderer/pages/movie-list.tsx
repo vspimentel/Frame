@@ -4,9 +4,8 @@ import { Button } from "#components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "#components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Film, Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, Plus, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
+import { Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, Plus, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
-import MovieAddManualModal from "#components/modals/movies/movie-add-manual";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
 import { getCountryName, getLanguageName, showToast } from "#utils/common";
@@ -14,9 +13,9 @@ import { Movie, MovieListPreferences } from "#types/movies";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "#components/ui/popover";
 import { MovieResolution } from "../../main/types/movies";
 import SliderInput from "#components/ui/slider-input";
-import { useAppContext } from "#hooks/common/usePageContext";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
-import { Link } from "react-router";
+import ListSidebar from "#components/layout/list-sidebar";
+import ManualAdditionModal from "#components/modals/movies/manual-addition";
 
 const MovieListPage = () => {
     const { data: movies, update, isLoading, isRefetching, error } = useGetMovies();
@@ -196,6 +195,17 @@ const MovieListPage = () => {
         });
     }
 
+    const [showAddMovieModal, setShowAddMovieModal] = useState(false);
+
+    const handleUpdateList = () => {
+        update();
+        if (!error) showToast({
+            title: "Movie library updated",
+            message: "Your movie library has been successfully updated.",
+            type: "success"
+        });
+    }
+
     const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
 
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -210,73 +220,12 @@ const MovieListPage = () => {
 
     const { handleScrollToTop } = useScrollToTop(scrollRef);
 
-    const handleUpdateList = () => {
-        update();
-        if (!error) showToast({
-            title: "Movie library updated",
-            message: "Your movie library has been successfully updated.",
-            type: "success"
-        });
-    }
-
     const [movieForChange, setMovieForChange] = useState<Movie | null>(null);
     const [movieForPosterChange, setMovieForPosterChange] = useState<Movie | null>(null);
-    const [showAddMovieModal, setShowAddMovieModal] = useState(false);
-
-
-    const { setShowHistoryModal } = useAppContext();
-
-    const handleOpenHistory = () => {
-        setShowHistoryModal(true);
-    }
-
-    const { setShowMovieSettingsModal } = useAppContext();
-
-    const handleOpenSettings = () => {
-        setShowMovieSettingsModal(true);
-    }
 
     return (
         <div className="mx-auto flex h-full w-full max-w-[1800px] gap-6 p-5 text-white md:p-7">
-            <aside className="hidden w-60 shrink-0 flex-col rounded-2xl border border-white/8 bg-black/25 p-4 shadow-2xl backdrop-blur-xl lg:flex">
-                <div className="mb-9 flex items-center gap-3 px-2 pt-1">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-cyan-200/15 bg-cyan-300/10 text-cyan-100">
-                        <Film size={18} />
-                    </div>
-                    <div>
-                        <div className="text-sm font-medium tracking-wide">FRAME</div>
-                        <div className="text-[10px] uppercase tracking-[0.2em] text-white/35">Media manager</div>
-                    </div>
-                </div>
-                <div className="mb-2 px-2 text-[10px] font-medium uppercase tracking-[0.2em] text-white/35">Your library</div>
-                <div className="flex justify-between flex-col h-full">
-                    <nav className="space-y-1">
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl border border-white/10 bg-white/8 px-3 py-2.5 text-left text-sm text-white/90 hover:bg-white/10 hover:text-white">
-                            <Clapperboard size={16} className="text-cyan-100/80" /> Movies <span className="ml-auto text-xs text-white/40">{movies?.length ?? "—"}</span>
-                        </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <Tv size={16} className="text-white/40" /> TV shows
-                        </Button>
-                        <Button render={<Link to="/anime" />} type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <Sparkles size={16} className="text-white/40" />Anime
-                        </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <Gamepad2 size={16} className="text-white/40" />Games
-                        </Button>
-                        <Button type="button" variant="ghost" className="h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <Images size={16} className="text-white/40" />Galleries
-                        </Button>
-                    </nav>
-                    <nav className="space-y-1">
-                        <Button type="button" variant="ghost" onClick={handleOpenHistory} className="mt-3 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <History size={16} className="text-white/45" />History
-                        </Button>
-                        <Button type="button" variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
-                            <Settings size={16} className="text-white/45" />Settings
-                        </Button>
-                    </nav>
-                </div>
-            </aside>
+            <ListSidebar />
             <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/8 bg-black/15 shadow-2xl backdrop-blur-md">
                 <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/8 px-5 py-5 md:px-7 md:py-6">
                     <div>
@@ -493,34 +442,28 @@ const MovieListPage = () => {
                     </Button>
                 </div>
             </main>
-            {movieForChange && (
-                <Dialog
-                    open={movieForChange !== null}
+            {movieForChange &&
+                <MovieSelectionModal
+                    open={!!movieForChange}
                     onOpenChange={(open) => { if (!open) setMovieForChange(null); }}
-                >
-                    <MovieSelectionModal
-                        movie={movieForChange}
-                        onClose={() => setMovieForChange(null)}
-                    />
-                </Dialog>
-            )}
+                    movie={movieForChange}
+                    onClose={() => setMovieForChange(null)}
+                />
+            }
             {showAddMovieModal && (
-                <Dialog open={showAddMovieModal} onOpenChange={setShowAddMovieModal}>
-                    <MovieAddManualModal />
-                </Dialog>
+                <ManualAdditionModal
+                    open={showAddMovieModal}
+                    onOpenChange={setShowAddMovieModal}
+                />
             )}
-
-            {movieForPosterChange && (
-                <Dialog
-                    open={movieForPosterChange !== null}
+            {movieForPosterChange &&
+                <MoviePosterSelectionModal
+                    open={!!movieForPosterChange}
                     onOpenChange={(open) => { if (!open) setMovieForPosterChange(null); }}
-                >
-                    <MoviePosterSelectionModal
-                        movie={movieForPosterChange}
-                        onClose={() => setMovieForPosterChange(null)}
-                    />
-                </Dialog>
-            )}
+                    movie={movieForPosterChange}
+                    onClose={() => setMovieForPosterChange(null)}
+                />
+            }
         </div>
     )
 }

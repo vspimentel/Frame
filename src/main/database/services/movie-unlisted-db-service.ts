@@ -31,5 +31,5 @@ export function deleteMovieUnlisted(id: number): void {
         .delete(MovieUnlisted)
         .where(eq(MovieUnlisted.id, id))
         .run();
-    if (result.changes === 0) console.warn(`No unlisted movie found with ID ${id} to delete.`);
+    if (result.changes === 0) throw new Error(`No unlisted movie found with ID ${id} to delete.`);
 }

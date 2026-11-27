@@ -4,6 +4,7 @@ import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBReviews } from "./tmdb";
 
 export type MovieFolder = {
   path: string;
+  root: string;
   name: string;
   videoFile: string;
   subtitlesFiles: string[];

@@ -1,6 +1,6 @@
 import console, { info } from "console";
 import { MovieImage } from "../types/movies";
-import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies } from "../types/tmdb";
+import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies, TMDBTrendingMovies } from "../types/tmdb";
 import { pathToCacheURL } from "../utils/common";
 import { getCachedImage, getJsonCache, writeImageCache, writeJsonCache } from "./cache-service";
 import { getConfig } from "./config-service";
@@ -249,4 +249,23 @@ export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promis
     }
 
     return similar.results;
+}
+
+export async function getTrendingMovies(): Promise<TMDBResult[]> {
+    const url = `https://api.themoviedb.org/3/trending/movie/week`;
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const trending = await response.json() as TMDBTrendingMovies;
+
+    return trending.results;
 }

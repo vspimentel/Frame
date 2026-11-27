@@ -33,7 +33,7 @@ export async function addTorrentFile(movieId: number, folder: string, sourcePath
         return { success: false, message: `Failed to add torrent file: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
-    return await updateMovieFiles(movieId, folder);
+    return await updateMovieFiles(movieId);
 }
 
 export async function addDownloadLink(movieId: number, link: string): Promise<ResultResponse> {

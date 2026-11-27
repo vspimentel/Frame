@@ -91,5 +91,5 @@ export function deleteActivity(id: number): void {
         .delete(Activity)
         .where(eq(Activity.id, id))
         .run();
-    if (result.changes === 0) console.warn(`No activity found with ID ${id} to delete.`);
+    if (result.changes === 0) throw new Error(`No activity found with ID ${id} to delete.`);
 }

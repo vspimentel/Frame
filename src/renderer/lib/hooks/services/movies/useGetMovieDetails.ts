@@ -10,7 +10,8 @@ export function useGetMovieDetails(id: number) {
         queryFn: () => window.electron.getMovieDetails(id),
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
+        refetchOnMount: "always",
         refetchOnWindowFocus: false,
-        enabled: id != null && id !== undefined,
+        enabled: !!id,
     });
 }

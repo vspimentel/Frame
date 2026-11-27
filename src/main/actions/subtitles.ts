@@ -37,7 +37,7 @@ export async function addSubtitleFile(movieId: number, folder: string, sourcePat
         return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
-    return updateMovieFiles(movieId, folder);
+    return updateMovieFiles(movieId);
 }
 
 export async function testSubtitle(movieId: number, subtitleFileId: number): Promise<ResultResponse> {
@@ -120,5 +120,5 @@ export async function saveSubtitleFile(movieId: number, subtitleFileId: number, 
         return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
-    return updateMovieFiles(movieId, movie.folder);
+    return updateMovieFiles(movieId);
 }

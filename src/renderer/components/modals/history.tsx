@@ -3,7 +3,7 @@ import { CalendarDays, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { Button } from "#components/ui/button";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "#components/ui/alert-dialog";
+import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "#components/ui/input-group";
 import { Calendar } from "#components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
@@ -16,13 +16,12 @@ import { useGetActivities } from "#hooks/services/history/useGetActivities";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
-import { useDeleteActivity } from "#hooks/actions/history/useDeleteActitivity";
 import { Review } from "#types/common";
 import LocalReviewModal from "./movies/local-review";
 import { Movie } from "#types/movies";
+import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
-
     const { config } = useAppContext();
 
     const ratingSystem = config.preferences.ratingSystem || "over5";
@@ -108,7 +107,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
     );
 }
 
-export default function HistoryModal() {
+export default function HistoryModal({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
 
     const [period, setPeriod] = useState<DateRange | undefined>(undefined);
     const [filters, setFilters] = useState<ActivityFilters>({
@@ -184,7 +183,7 @@ export default function HistoryModal() {
     };
 
     return (
-        <>
+        <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="flex h-[min(90vh,820px)] max-h-[90vh] w-[min(75vw,750px)] max-w-none flex-col gap-0 overflow-hidden border border-white/10 bg-zinc-950 p-0 text-white shadow-2xl sm:max-w-none">
                 <DialogHeader className="border-b border-white/8 px-5 py-5 pr-14 sm:px-6">
                     <div className="mb-1 flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em] text-cyan-100/55">
@@ -318,50 +317,28 @@ export default function HistoryModal() {
                 </DialogFooter>
             </DialogContent>
             {openLocalReview && (
-                <Dialog open={openLocalReview} onOpenChange={setOpenLocalReview}>
-                    <LocalReviewModal
-                        movie={movie as Movie}
-                        review={selectedReview}
-                        activity={activity}
-                        onClose={() => {
-                            setOpenLocalReview(false)
-                            setSelectedReview(undefined)
-                        }}
-                    />
-                </Dialog>
+                <LocalReviewModal
+                    open={openLocalReview}
+                    onOpenChange={setOpenLocalReview}
+                    movie={movie as Movie}
+                    review={selectedReview}
+                    activity={activity}
+                    onClose={() => {
+                        setOpenLocalReview(false)
+                        setSelectedReview(undefined)
+                    }}
+                />)}
+            {activityToDelete && (
+                <ConfirmationAlert
+                    open={!!activityToDelete}
+                    onOpenChange={(open) => { if (!open) setActivityToDelete(undefined) }}
+                    title="Delete this activity?"
+                    description="This will remove this activity from your activity history."
+                    actionLabel="Delete activity"
+                    destructive
+                    onAction={() => { if (activityToDelete) void handleDeleteActivity(activityToDelete); }}
+                />
             )}
-            <AlertDialog
-                open={!!activityToDelete}
-                onOpenChange={(open) => { if (!open) setActivityToDelete(undefined) }}
-            >
-                <AlertDialogContent className="border border-white/10 bg-zinc-950 text-white">
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Delete this activity?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription className="text-white/45">
-                            This will remove this activity from your activity history.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel
-                            variant="ghost"
-                            className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
-                        >
-                            Cancel
-                        </AlertDialogCancel>
-                        <AlertDialogAction
-                            type="button"
-                            className="bg-rose-500/90 text-white hover:bg-rose-500"
-                            onClick={() => {
-                                if (activityToDelete) void handleDeleteActivity(activityToDelete);
-                            }}
-                        >
-                            Delete activity
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </>
+        </Dialog>
     );
 }

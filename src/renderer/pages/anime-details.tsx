@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router";
-import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Film, Play, Star, Tags, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, Tv, MessageSquare, ThumbsUp, UserRound, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Subtitles, Video, Link2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, Tv, MessageSquare, ThumbsUp, UserRound, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Subtitles, Video, Link2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import AnimeArtwork from "#components/anime/anime-artwork";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";

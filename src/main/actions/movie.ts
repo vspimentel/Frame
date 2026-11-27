@@ -1,7 +1,7 @@
 import path from "node:path";
-import { getMovie, updateMovie } from "../database/services/movie-db-service";
+import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
 import { getMovieMetadata, getSubtitleLanguage, ohash } from "../services/metadata-service";
-import { formatMovieFolder } from "../services/movies-service";
+import { addMovie, formatMovieFolder } from "../services/movies-service";
 import { DownloadSource, ResultResponse, SubtitleFile } from "../types/common";
 import { MovieMetadata, PlaybackResult } from "../types/movies";
 import crypto from "node:crypto";
@@ -10,11 +10,16 @@ import { getConfig } from "../services/config-service";
 import { getMovieInfo, getTMDBImage } from "../services/tmdb-service";
 import { ChildProcess, spawn } from "node:child_process";
 import langs from "langs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
 import { getFreePort } from "../utils/common";
-import { BrowserView, BrowserWindow } from "electron";
+import { BrowserWindow } from "electron";
 import { ipcWebContentsSend } from "../utils/electron";
+import { stat } from "node:fs/promises";
+import { getActivities, updateActivity } from "../database/services/activity-db-service";
+import { deleteMovieUnlisted, getMovieUnlisted, saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
+import { Activity } from "../database/schema/activity";
+import { MovieUnlisted } from "../database/schema/movies-unlisted";
 
 const config = getConfig();
 
@@ -23,22 +28,69 @@ const VLC_PATH = config.VLCPath;
 const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
 const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
 
-export async function updateMovieFiles(movieId: number, folder: string): Promise<ResultResponse> {
+export async function addFolder(movieId: number, folderPath: string): Promise<ResultResponse> {
+
+    const folder = path.basename(folderPath);
+    const root = path.dirname(folderPath);
+
+    if (getMovie(and(eq(Movie.folder, folder), eq(Movie.root, root)))) {
+        return { success: false, message: "This folder is already associated with another movie." };
+    }
+
+    const formattedFolder = formatMovieFolder(folder, root);
+
+    if (!formattedFolder) return { success: false, message: "Invalid movie folder" };
+
     const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) return { success: false, message: "Movie not found" };
 
-    const formattedFolder = formatMovieFolder(folder);
-    const folderPath = path.join(MOVIES_FOLDER, folder);
+    updateMovie(movieId, {
+        folder: formattedFolder.name,
+        root: formattedFolder.root,
+    })
+
+    return updateMovieFiles(movieId);
+}
+
+export async function updateMovieFiles(movieId: number): Promise<ResultResponse> {
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) return { success: false, message: "Movie not found" };
+
+    try {
+        await stat(path.join(movie.root || MOVIES_FOLDER, movie.folder));
+    } catch {
+        updateMovie(movieId, {
+            folder: movie.title || "unlisted",
+            root: null,
+            filesize: null,
+            videoFile: "unlisted",
+            subtitleFiles: JSON.stringify([]),
+            sources: JSON.stringify([]),
+            resolution: JSON.stringify({ tag: "", width: 0, height: 0 }),
+            videoCodec: "",
+            audioCodecs: JSON.stringify([]),
+            audioLanguages: JSON.stringify([]),
+            subtitleLanguages: JSON.stringify([]),
+            selectedAudioLanguage: "",
+            selectedSubtitleLanguage: "",
+        });
+        return { success: false, message: "Movie folder not found" };
+    }
+
+    const formattedFolder = formatMovieFolder(movie.folder, movie.root);
 
     if (!formattedFolder) return { success: false, message: "Invalid movie folder" };
+
+    const folderPath = path.join(formattedFolder?.root, formattedFolder?.name);
 
     let metadata: MovieMetadata | undefined;
 
     try {
         metadata = await getMovieMetadata(folderPath, formattedFolder!.videoFile);
     } catch (error) {
-        console.error(`Failed to get metadata for movie "${folder}":`, error);
+        console.error(`Failed to get metadata for movie "${movie.folder}":`, error);
     }
 
     let subtitleFiles: SubtitleFile[] = [];
@@ -52,7 +104,7 @@ export async function updateMovieFiles(movieId: number, folder: string): Promise
                     language: `${language}-${index + 1}`,
                 };
             } catch (error) {
-                console.error(`Failed to read subtitle language for movie "${folder}" and subtitle file "${subtitleFile}":`, error);
+                console.error(`Failed to read subtitle language for movie "${movie.folder}" and subtitle file "${subtitleFile}":`, error);
                 return {
                     file: subtitleFile,
                     language: `und-${index + 1}`,
@@ -93,7 +145,7 @@ export async function updateMovieFiles(movieId: number, folder: string): Promise
     }
 
     updateMovie(movieId, {
-        filesize: metadata?.filesize || 0,
+        filesize: metadata?.filesize || null,
         videoFile: formattedFolder.videoFile,
         subtitleFiles: JSON.stringify(subtitleFiles),
         sources: JSON.stringify(sources),
@@ -209,7 +261,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
 
         let lastSave = 0;
         trackVLC(vlc, port, password, startTime, (time, length) => {
-            if (Date.now() - lastSave > 5000 && length > 0) {
+            if (Date.now() - lastSave > 1000 && length > 0) {
                 lastSave = Date.now();
                 updateMovie(movieId, { lastPlaytime: time });
             }
@@ -321,3 +373,85 @@ export async function calculateMovieHash(movieId: number): Promise<ResultRespons
 
     return { success: true };
 }
+
+
+
+export async function addMovieManually(tmdbId: number, folderPath?: string): Promise<ResultResponse> {
+
+    if (folderPath) {
+        const folder = path.basename(folderPath);
+        const root = path.dirname(folderPath);
+
+        if (getMovie(and(eq(Movie.folder, folder), eq(Movie.root, root)))) {
+            return { success: false, message: "This folder is already associated with another movie." };
+        }
+    }
+
+    let movie: Movie;
+
+    try {
+        movie = await addMovie(folderPath, tmdbId);
+    } catch (error) {
+        return { success: false, message: `Failed to add movie: ${(error as Error).message}` };
+    }
+
+    if (movie.tmbdId) {
+        const activities = getActivities(eq(Activity.apiId, movie.tmbdId));
+        if (activities.length > 0) {
+            const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
+
+            if (!movieUnlisted) {
+                return { success: false, message: "Failed to find unlisted movie entry" };
+            }
+
+            deleteMovieUnlisted(movieUnlisted.id);
+
+            for (const activity of activities) {
+                updateActivity(activity.id, {
+                    mediaId: movie.id,
+                    apiId: movie.tmbdId || movie.id,
+                });
+            }
+        }
+    }
+
+
+
+    return { success: true, message: "Movie added successfully" };
+}
+
+export async function removeMovieEntry(movieId: number): Promise<ResultResponse> {
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) return { success: false, message: "Movie not found" };
+
+    const activities = getActivities(and(eq(Activity.mediaId, movie.id), eq(Activity.apiId, (movie.tmbdId || movie.id))));
+
+    if (activities.length > 0) {
+        const movieUnlisted = saveMovieUnlisted({
+            tmbdId: movie.tmbdId,
+            title: movie.title,
+            poster: movie.poster,
+        });
+
+        if (!movieUnlisted) {
+            return { success: false, message: "Failed to save unlisted movie entry" };
+        }
+
+        for (const activity of activities) {
+            updateActivity(activity.id, {
+                mediaId: movieUnlisted.id,
+                apiId: movieUnlisted.tmbdId || movieUnlisted.id,
+            });
+        }
+    }
+
+    try {
+        deleteMovie(movieId);
+    } catch (error) {
+        return { success: false, message: `Failed to remove movie entry: ${(error as Error).message}` };
+    }
+
+    return { success: true, message: "Movie entry removed successfully" };
+}
+

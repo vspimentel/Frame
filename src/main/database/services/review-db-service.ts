@@ -53,5 +53,5 @@ export function deleteReview(id: number): void {
         .delete(Review)
         .where(eq(Review.id, id))
         .run();
-    if (result.changes === 0) console.warn(`No review found with ID ${id} to delete.`);
+    if (result.changes === 0) throw new Error(`No review found with ID ${id} to delete.`);
 }

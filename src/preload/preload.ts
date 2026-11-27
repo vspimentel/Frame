@@ -11,11 +11,12 @@ contextBridge.exposeInMainWorld("electron", {
   // General services
   getConfig: () => ipcInvoke("getConfig"),
   setConfig: (newConfig: string) => ipcInvoke("setConfig", { config: newConfig }),
-  openLocalFile: (library: string, folder: string, filename: string) => ipcInvoke("openLocalFile", { library, folder, filename }),
+  openLocalFile: (library: string, folder: string, filename: string, root?: string) => ipcInvoke("openLocalFile", { library, folder, filename, root }),
   openExternalLink: (url: string) => ipcInvoke("openExternalLink", { url }),
-  openFolder: (library: string, folder: string) => ipcInvoke("openFolder", { library, folder }),
+  openFolder: (library: string, folder: string, root?: string) => ipcInvoke("openFolder", { library, folder, root }),
   getFilePath: (file: File) => ipcInvoke("getFilePath", { sourcePath: webUtils.getPathForFile(file) }),
-  selectDirectory: () => ipcInvoke("selectDirectory"),
+  selectDirectory: (validateFor?: string) => ipcInvoke("selectDirectory", { validateFor }),
+  getMediaCounts: () => ipcInvoke("getMediaCounts"),
 
   // Movie services
   getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
@@ -23,6 +24,7 @@ contextBridge.exposeInMainWorld("electron", {
   getMovie: (id: number) => ipcInvoke("getMovie", { id }),
   searchMovies: (title: string) => ipcInvoke("searchMovies", { title }),
   getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
+  getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -40,6 +42,9 @@ contextBridge.exposeInMainWorld("electron", {
   changeMovieImage: (movieId: number, imagePath: string, type: string) => ipcInvoke("changeMovieImage", { movieId, imagePath, type }),
   updateMovieFiles: (movieId: number, folder: string) => ipcInvoke("updateMovieFiles", { movieId, folder }),
   calculateMovieHash: (movieId: number) => ipcInvoke("calculateMovieHash", { movieId: movieId }),
+  addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),
+  addFolder: (movieId: number, folderPath: string) => ipcInvoke("addFolder", { movieId, folderPath }),
+  removeMovieEntry: (movieId: number) => ipcInvoke("removeMovieEntry", { movieId }),
 
   // Subtitles actions
   searchSubtitles: (movieId: number, language: string) => ipcInvoke("searchSubtitles", { movieId, language }),

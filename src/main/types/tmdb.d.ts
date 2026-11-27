@@ -91,3 +91,8 @@ export type TMDBSimilarMovies = {
     page: number;
     results: TMDBResult[];
 }
+
+export type TMDBTrendingMovies = {
+    page: number;
+    results: TMDBResult[];
+}

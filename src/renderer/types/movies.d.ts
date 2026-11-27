@@ -1,10 +1,11 @@
 export type Movie = {
   id: number;
   folder: string;
+  root: string | null;
   videoFile: string;
   subtitleFiles: string | null;
   sources: string | null;
-  filesize: number;
+  filesize: number | null;
   resolution: string | null;
   videoCodec: string | null;
   audioCodecs: string | null;

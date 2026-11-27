@@ -12,12 +12,15 @@ import { DownloadSource, SubtitleFile } from "../types/common";
 import { getReviewsForMedia } from "../database/services/review-db-service";
 import { TMDBCredits, TMDBDetails, TMDBResult, TMDBReview, TMDBReviews, TMDBSimilarMovies } from "../types/tmdb";
 import { eq } from "drizzle-orm";
+import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../utils/constants";
 
 const config = getConfig();
 
 const MOVIES_FOLDER = config.moviesFolder;
 const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
 const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
+
+
 /**
  * Retrieves all movie data from the cache or fetches it from the movie folders if not already cached.
  * If the cache is empty or the update parameter is true, it fetches the data from the movie folders and updates the cache.
@@ -116,34 +119,17 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
  */
 async function getMoviesFromFolder(): Promise<Movie[]> {
   const movieFolders = await getMovieFolders();
-  const formattedMovieFolders = movieFolders.map(formatMovieFolder)
-    .filter((folder): folder is MovieFolder => folder !== null);
-  cleanUpMovies(formattedMovieFolders);
   const limit = pLimit(5);
   const movies = await Promise.all(
-    formattedMovieFolders.map((folder) =>
+    movieFolders.map((folder) =>
       limit(async () => {
-        const movieData = await getMovieData(folder);
+        let movieData = getMovieDB(eq(Movie.folder, folder));
+        if (!movieData) movieData = await addMovie(folder)
         return movieData;
       }),
     ),
-  );
+  ).then((results) => results.filter((movie: Movie | undefined) => movie !== undefined));
   return movies;
-}
-
-/**
- * Cleans up the movie database by removing any movies that no longer exist in the 
- * specified movie folders.
- * @async
- * @param {MovieFolder[]} folders - An array of MovieFolder objects representing the current movie folders.
- * @returns {Promise<void>} A promise that resolves when the cleanup is complete.
- */
-async function cleanUpMovies(folders: MovieFolder[]): Promise<void> {
-  const movies = getMoviesDB();
-  movies.map((movie) => {
-    const folderExists = folders.some((folder) => folder.name === movie.folder);
-    if (!folderExists) deleteMovie(movie.id);
-  })
 }
 
 /**
@@ -166,25 +152,31 @@ async function getMovieFolders(): Promise<string[]> {
  * @param {string} folder - The name of the movie folder to format.
  * @returns {MovieFolder | null} A MovieFolder object containing the folder path, name, video file, and optional subtitle file, or null if the folder is invalid.
  */
-export function formatMovieFolder(folder: string): MovieFolder | null {
-  const folderName = folder;
-  const folderPath = path.join(MOVIES_FOLDER, folder);
-  const videoFile = fs.readdirSync(folderPath).find((file) => {
+export function formatMovieFolder(folder: string, root?: string | null): MovieFolder | null {
+
+  const folderPath = path.join(root || MOVIES_FOLDER, folder);
+
+  const videoFiles = fs.readdirSync(folderPath).filter((file) => {
     const ext = path.extname(file).toLowerCase();
-    return ext === ".mp4" || ext === ".mkv";
+    return VIDEO_EXTENSIONS.includes(ext);
   });
-  if (!videoFile) return null;
+  if (videoFiles.length === 0 || videoFiles.length > 1) return null;
+
+  const videoFile = videoFiles[0];
   const subtitlesFiles = fs.readdirSync(folderPath).filter((file) => {
     const ext = path.extname(file).toLowerCase();
-    return [".srt", ".vtt", ".ass", ".ssa", ".sub", ".idx", ".txt"].includes(ext);
+    return SUBTITLE_EXTENSIONS.includes(ext);
   });
+
   const torrentFiles = fs.readdirSync(folderPath).filter((file) => {
     const ext = path.extname(file).toLowerCase();
     return ext === ".torrent";
   });
+
   return {
     path: folderPath,
-    name: folderName,
+    root: root || MOVIES_FOLDER,
+    name: folder,
     videoFile: videoFile,
     subtitlesFiles: subtitlesFiles,
     torrentFiles: torrentFiles,
@@ -195,88 +187,110 @@ export function formatMovieFolder(folder: string): MovieFolder | null {
 /**
  * Fetches the movie data for a given movie folder.
  * @async
- * @param {MovieFolder} formattedFolder - The formatted movie folder object containing the movie files
+ * @param {MovieFolder} folder - The formatted movie folder object containing the movie files
  * @returns {Promise<Movie>} The movie data object.
  */
-async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
+export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
 
-  const movie = getMovieDB(eq(Movie.folder, formattedFolder.name));
+  const folder = folderPath ? formatMovieFolder(path.basename(folderPath), path.dirname(folderPath)) : undefined;
 
-  if (movie) return movie;
-
-  let metadata: MovieMetadata | undefined;
-
-  try {
-    metadata = await getMovieMetadata(formattedFolder.path, formattedFolder.videoFile);
-  } catch (error) {
-    console.error(`Failed to get metadata for movie "${formattedFolder.name}":`, error);
+  if (folderPath && !folder) {
+    throw new Error(`Invalid movie folder: ${folderPath}`);
   }
 
-  let subtitleFiles: SubtitleFile[] = [];
-
-  if (formattedFolder.subtitlesFiles.length > 0) {
-    subtitleFiles = formattedFolder.subtitlesFiles.map((subtitleFile, index) => {
-      try {
-        const language = getSubtitleLanguage(formattedFolder.path, subtitleFile);
-        return {
-          file: subtitleFile,
-          language: `${language}-${index + 1}`,
-        };
-      } catch (error) {
-        console.error(`Failed to read subtitle language for movie "${formattedFolder.name}" and subtitle file "${subtitleFile}":`, error);
-        return {
-          file: subtitleFile,
-          language: `und-${index + 1}`,
-        };
-      }
-    });
-  }
-
-  const cacheKey = formattedFolder.name.trim().toLowerCase();
+  const cacheKey = (folder?.name || tmdbId!.toString()).trim().toLowerCase();
 
   let movieInfo = await getJsonCache<TMDBDetails>("movies", cacheKey);
 
   if (!movieInfo) {
-    const results = await searchMovies(formattedFolder.name);
-    if (results.length > 0) movieInfo = await getMovieInfo(results[0].id, cacheKey);
+    if (tmdbId) {
+      movieInfo = await getMovieInfo(tmdbId, cacheKey);
+    } else {
+      const results = await searchMovies(folder!.name);
+      if (results.length > 0) movieInfo = await getMovieInfo(results[0].id, cacheKey);
+    }
   }
 
   let poster = "";
   let backdrop = "";
   let duration = "";
 
-  if (!movieInfo) {
-    const filesize = fs.statSync(path.join(formattedFolder.path, formattedFolder.videoFile)).size;
-    return saveMovie({
-      videoFile: formattedFolder.videoFile,
-      folder: formattedFolder.name,
-      filesize: filesize,
-      selectedAudioLanguage: "",
-      selectedSubtitleLanguage: "",
-      cacheKey,
-    })
-  }
-
-  if (movieInfo.poster_path) {
+  if (movieInfo && movieInfo.poster_path) {
     try {
       poster = (await getTMDBImage(movieInfo.poster_path)).path;
     } catch (error) {
-      console.warn(`Failed to fetch poster for movie "${formattedFolder.name}":`, error);
+      console.warn(`Failed to fetch poster for movie:`, error);
     }
   }
 
-  if (movieInfo.backdrop_path) {
+  if (movieInfo && movieInfo.backdrop_path) {
     try {
       backdrop = (await getTMDBImage(movieInfo.backdrop_path)).path;
     } catch (error) {
-      console.warn(`Failed to fetch backdrop for movie "${formattedFolder.name}":`, error);
+      console.warn(`Failed to fetch backdrop for movie:`, error);
     }
   }
 
-  if (movieInfo.runtime) {
+  if (movieInfo && movieInfo.runtime) {
     const hours = Math.floor(movieInfo.runtime / 60);
     const minutes = movieInfo.runtime % 60;
     duration = `${hours.toString().padStart(2, "0")}h ${minutes.toString().padStart(2, "0")}m`;
+  }
+
+  const movieData: Partial<Movie> = {
+    tmbdId: movieInfo?.id,
+    title: movieInfo?.title,
+    originalTitle: movieInfo?.original_title,
+    originalLanguage: movieInfo?.original_language,
+    tagline: movieInfo?.tagline,
+    overview: movieInfo?.overview,
+    releaseDate: movieInfo?.release_date,
+    duration,
+    voteAverage: movieInfo?.vote_average,
+    voteCount: movieInfo?.vote_count,
+    poster,
+    posterFilename: movieInfo?.poster_path,
+    backdrop,
+    backdropFilename: movieInfo?.backdrop_path,
+    genres: JSON.stringify(movieInfo?.genres || []),
+    countries: JSON.stringify(movieInfo?.origin_country || []),
+  }
+
+  if (!folder) {
+    return saveMovie({
+      folder: movieInfo?.title || "unlisted",
+      videoFile: "unlisted",
+      cacheKey,
+      ...movieData
+    })
+  }
+
+  let metadata: MovieMetadata | undefined;
+
+  try {
+    metadata = await getMovieMetadata(folder.path, folder.videoFile);
+  } catch (error) {
+    console.error(`Failed to get metadata for movie "${folder.name}":`, error);
+  }
+
+  let subtitleFiles: SubtitleFile[] = [];
+
+  if (folder.subtitlesFiles.length > 0) {
+    subtitleFiles = folder.subtitlesFiles.map((subtitleFile, index) => {
+      try {
+        const language = getSubtitleLanguage(folder.path, subtitleFile);
+        return {
+          file: subtitleFile,
+          language: `${language}-${index + 1}`,
+        };
+      } catch (error) {
+        console.error(`Failed to read subtitle language for movie "${folder.name}" and subtitle file "${subtitleFile}":`, error);
+        return {
+          file: subtitleFile,
+          language: `und-${index + 1}`,
+        };
+      }
+    });
   }
 
   const selectPreferredLanguage = (available: string[], preferred: string[]): string => {
@@ -302,16 +316,22 @@ async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
 
   let sources: DownloadSource[] = [];
 
-  if (formattedFolder.torrentFiles.length > 0) {
-    sources = formattedFolder.torrentFiles.map((torrentFile) => ({
+  if (folder.torrentFiles.length > 0) {
+    sources = folder.torrentFiles.map((torrentFile) => ({
       type: "torrent",
       source: torrentFile,
     }));
   }
 
+  let root = MOVIES_FOLDER;
+  if (folder.name.includes("\\")) {
+    root = folder.name.split("\\").slice(0, -1).join("\\");
+  }
+
   return saveMovie({
-    folder: formattedFolder.name,
-    videoFile: formattedFolder.videoFile,
+    folder: folder.name,
+    root,
+    videoFile: folder.videoFile,
     subtitleFiles: JSON.stringify(subtitleFiles),
     sources: JSON.stringify(sources),
     resolution: JSON.stringify(metadata?.resolution || { tag: "", width: 0, height: 0 }),
@@ -324,21 +344,6 @@ async function getMovieData(formattedFolder: MovieFolder): Promise<Movie> {
     selectedSubtitleLanguage,
     ohash: metadata?.ohash || "",
     cacheKey,
-    tmbdId: movieInfo.id,
-    title: movieInfo.title,
-    originalTitle: movieInfo.original_title,
-    originalLanguage: movieInfo.original_language,
-    tagline: movieInfo.tagline,
-    overview: movieInfo.overview,
-    releaseDate: movieInfo.release_date,
-    duration,
-    voteAverage: movieInfo.vote_average,
-    voteCount: movieInfo.vote_count,
-    poster,
-    posterFilename: movieInfo.poster_path,
-    backdrop,
-    backdropFilename: movieInfo.backdrop_path,
-    genres: JSON.stringify(movieInfo.genres),
-    countries: JSON.stringify(movieInfo.origin_country),
+    ...movieData
   });
 }

@@ -6,8 +6,8 @@ import { getMovie, getMovieDetails, getMovies } from "./services/movies-service"
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
-import { getMovieImages, searchMovies } from './services/tmdb-service';
-import { calculateMovieHash, changeMovie, changeMovieImage, playMovie, updateMovieFiles } from './actions/movie';
+import { getMovieImages, getTrendingMovies, searchMovies } from './services/tmdb-service';
+import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, updateMovieFiles } from './actions/movie';
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
 import { searchSubtitles } from './services/open-subtitles-service';
 import { getConfig, setConfig } from './services/config-service';
@@ -16,6 +16,7 @@ import { addDownloadLink, addTorrentFile, deleteSource } from './actions/sources
 import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
+import { getMediaCounts } from './services/general-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -69,7 +70,7 @@ async function createWindow() {
   });
 
   ipcMainHandle("openLocalFile", async (args) => {
-    return await openLocalFile(args.library, args.folder, args.filename);
+    return await openLocalFile(args.library, args.folder, args.filename, args.root);
   });
 
   ipcMainHandle("openExternalLink", async (args) => {
@@ -77,15 +78,19 @@ async function createWindow() {
   });
 
   ipcMainHandle("openFolder", async (args) => {
-    return await openFolder(args.library, args.folder);
+    return await openFolder(args.library, args.folder, args.root);
   });
 
   ipcMainHandle("getFilePath", async (args) => {
     return path.resolve(args.sourcePath);
   });
 
-  ipcMainHandle("selectDirectory", async () => {
-    return await selectDirectory(win);
+  ipcMainHandle("selectDirectory", async (args) => {
+    return await selectDirectory(win, args.validateFor);
+  });
+
+  ipcMainHandle("getMediaCounts", async () => {
+    return await getMediaCounts();
   });
 
   // Movie services
@@ -107,6 +112,10 @@ async function createWindow() {
 
   ipcMainHandle("getMovieImages", async (args) => {
     return await getMovieImages(args.tmbdId, args.type);
+  });
+
+  ipcMainHandle("getTrendingMovies", async () => {
+    return await getTrendingMovies();
   });
 
   // Options services
@@ -149,11 +158,23 @@ async function createWindow() {
   });
 
   ipcMainHandle("updateMovieFiles", async (args) => {
-    return await updateMovieFiles(args.movieId, args.folder);
+    return await updateMovieFiles(args.movieId);
   });
 
   ipcMainHandle("calculateMovieHash", async (args) => {
     return await calculateMovieHash(args.movieId);
+  });
+
+  ipcMainHandle("addMovieManually", async (args) => {
+    return await addMovieManually(args.tmdbId, args.folderPath);
+  });
+
+  ipcMainHandle("addFolder", async (args) => {
+    return await addFolder(args.movieId, args.folderPath);
+  });
+
+  ipcMainHandle("removeMovieEntry", async (args) => {
+    return await removeMovieEntry(args.movieId);
   });
 
   // Subtitles actions

@@ -1,7 +1,9 @@
 import path from "node:path";
+import fs from "fs";
 import { getConfig } from "../services/config-service";
 import { ResultResponse } from "../types/common";
 import { BrowserWindow, dialog, shell, webUtils } from "electron";
+import { VIDEO_EXTENSIONS } from "../utils/constants";
 
 const config = getConfig();
 
@@ -13,7 +15,7 @@ const MOVIES_FOLDER = config.moviesFolder;
  * @param {string} file - The name of the file to open.
  * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
  */
-export async function openLocalFile(library: string, folder: string, file: string): Promise<ResultResponse> {
+export async function openLocalFile(library: string, folder: string, file: string, root?: string): Promise<ResultResponse> {
     let libraryFolder: string;
 
     if (library === "movies") {
@@ -22,12 +24,7 @@ export async function openLocalFile(library: string, folder: string, file: strin
         return { success: false, message: "Invalid library type" };
     }
 
-    const filePath = path.resolve(libraryFolder, folder, file);
-    const root = path.resolve(libraryFolder);
-
-    if (!filePath.startsWith(root + path.sep)) {
-        return { success: false, message: "Invalid file path" };
-    }
+    const filePath = path.resolve((root || libraryFolder), folder, file);
 
     const error = await shell.openPath(filePath);
 
@@ -50,7 +47,7 @@ export async function openExternalLink(url: string): Promise<ResultResponse> {
  * @param folder {string} The name of the movie folder to open.
  * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
  */
-export async function openFolder(library: string, folder: string): Promise<ResultResponse> {
+export async function openFolder(library: string, folder: string, root?: string): Promise<ResultResponse> {
     let libraryFolder: string;
 
     if (library === "movies") {
@@ -59,12 +56,7 @@ export async function openFolder(library: string, folder: string): Promise<Resul
         return { success: false, message: "Invalid library type" };
     }
 
-    const root = path.resolve(libraryFolder);
-    const target = path.resolve(root, folder);
-
-    if (!target.startsWith(root + path.sep)) {
-        return { success: false, message: "Invalid folder path" };
-    }
+    const target = path.resolve((root || libraryFolder), folder);
 
     const error = await shell.openPath(target);
 
@@ -78,9 +70,29 @@ export async function getFilePath(file: File): Promise<string> {
     return path;
 }
 
-export async function selectDirectory(parent: BrowserWindow): Promise<string> {
+const validators: Record<string, (folder: string) => boolean> = {
+    "movie": (folder: string) => {
+        const videoFiles = fs.readdirSync(folder).filter((file) => {
+            const ext = path.extname(file).toLowerCase();
+            return VIDEO_EXTENSIONS.includes(ext);
+        });
+
+        if (videoFiles.length === 0 || videoFiles.length > 1) {
+            return false;
+        }
+        return true;
+    }
+}
+
+export async function selectDirectory(parent: BrowserWindow, validateFor?: string): Promise<string> {
     const result = await dialog.showOpenDialog(parent, {
         properties: ["openDirectory"]
     });
-    return result.canceled ? "" : result.filePaths[0];
+
+    let validated = true;
+    if (validateFor) {
+        validated = validators[validateFor](result.filePaths[0]);
+    }
+
+    return result.canceled || !validated ? "" : result.filePaths[0];
 }
