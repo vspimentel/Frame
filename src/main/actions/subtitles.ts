@@ -9,25 +9,29 @@ import { updateMovieFiles } from "./movie";
 import { getMovie } from "../database/services/movie-db-service";
 import { Movie } from "../database/schema/movie";
 import { eq } from "drizzle-orm";
+import { SUBTITLE_EXTENSIONS } from "../utils/constants";
 
 const config = getConfig();
 
-const MOVIES_FOLDER = config.moviesFolder;
 const VLC_PATH = config.VLCPath;
 
-export async function addSubtitleFile(movieId: number, folder: string, sourcePath: string): Promise<ResultResponse> {
+export async function addSubtitleFile(movieId: number, sourcePath: string): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
-    if (!movie) return { success: false, message: "Movie not found" };
 
-    const movieFolderPath = path.resolve(MOVIES_FOLDER, folder);
-    const moviesRoot = path.resolve(MOVIES_FOLDER);
+    if (!movie) {
+        return { success: false, message: "Movie not found" };
+    }
+
+    if (!movie.root || !movie.folder) {
+        return { success: false, message: "Movie folder information is missing" };
+    }
+
+    const movieFolderPath = path.resolve(movie.root, movie.folder);
 
     const sourceFilePath = path.resolve(sourcePath);
     const extension = path.extname(sourceFilePath).toLowerCase();
 
-    if (!movieFolderPath.startsWith(moviesRoot + path.sep)) return { success: false, message: "Invalid movie folder" };
-
-    if (![".srt", ".vtt", ".ass", ".ssa", ".sub", ".idx", ".txt"].includes(extension)) return { success: false, message: "Unsupported subtitle file format" };
+    if (!SUBTITLE_EXTENSIONS.includes(extension)) return { success: false, message: "Unsupported subtitle file format" };
 
     const destinationPath = path.join(movieFolderPath, path.basename(sourceFilePath));
 
@@ -41,12 +45,6 @@ export async function addSubtitleFile(movieId: number, folder: string, sourcePat
 }
 
 export async function testSubtitle(movieId: number, subtitleFileId: number): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
-
-    if (!movie) {
-        return { success: false, message: "Movie not found." }
-    }
-
     let result: SubtitleDownloadResult;
 
     try {
@@ -59,8 +57,19 @@ export async function testSubtitle(movieId: number, subtitleFileId: number): Pro
         return { success: false, message: `Limit will reset in ${result.reset}.` };
     }
 
-    const videoFilePath = path.resolve(MOVIES_FOLDER, movie.folder, movie.videoFile);
-    const root = path.resolve(MOVIES_FOLDER);
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) {
+        return { success: false, message: "Movie not found." }
+    }
+
+    if (!movie.root || !movie.folder || !movie.videoFile) {
+        return { success: false, message: "Movie folder or video file information is missing." };
+    }
+
+    const root = path.resolve(movie.root);
+    const videoFilePath = path.resolve(root, movie.folder, movie.videoFile);
+    ;
 
     if (!videoFilePath.startsWith(root + path.sep)) {
         return { success: false, message: "Invalid file path" };
@@ -89,12 +98,6 @@ export async function testSubtitle(movieId: number, subtitleFileId: number): Pro
 }
 
 export async function saveSubtitleFile(movieId: number, subtitleFileId: number, subtitleFileName: string): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
-
-    if (!movie) {
-        return { success: false, message: "Movie not found." }
-    }
-
     let result: SubtitleDownloadResult;
 
     try {
@@ -107,8 +110,18 @@ export async function saveSubtitleFile(movieId: number, subtitleFileId: number, 
         return { success: false, message: `Limit will reset in ${result.reset}.` };
     }
 
-    const subtitleFilePath = path.resolve(MOVIES_FOLDER, movie.folder, `${subtitleFileName}.srt`);
-    const root = path.resolve(MOVIES_FOLDER);
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) {
+        return { success: false, message: "Movie not found." }
+    }
+
+    if (!movie.root || !movie.folder) {
+        return { success: false, message: "Movie folder information is missing." };
+    }
+
+    const root = path.resolve(movie.root);
+    const subtitleFilePath = path.resolve(root, movie.folder, `${subtitleFileName}.srt`);
 
     if (!subtitleFilePath.startsWith(root + path.sep)) {
         return { success: false, message: "Invalid subtitle file path" };

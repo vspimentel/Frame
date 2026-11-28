@@ -1,5 +1,5 @@
 import { getDatabase } from "..";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Movie, NewMovie } from "../schema/movie";
 import { SQL } from "drizzle-orm";
 

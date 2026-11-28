@@ -4,8 +4,8 @@ export function useUpdateMovieFiles() {
     const client = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ movieId, folder }: { movieId: number; folder: string }) => {
-            const result = await window.electron.updateMovieFiles(movieId, folder);
+        mutationFn: async ({ movieId }: { movieId: number; }) => {
+            const result = await window.electron.updateMovieFiles(movieId);
 
             if (!result.success) throw new Error(result.message || "Failed to update movie files");
 

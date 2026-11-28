@@ -13,9 +13,8 @@ import { calculateRating, convertRating, formatDate, showToast } from "#utils/co
 import { Field, FieldLabel } from "#components/ui/field";
 import { useHoldAction } from "#hooks/common/useHoldAction";
 import { useSaveLocalReview } from "#hooks/actions/history/useSaveLocalReview";
-import { Review } from "#types/common";
 import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalReview";
-import { Activity } from "#types/history";
+import { Activity, Review } from "#types/history";
 
 
 export default function LocalReviewModal({ open, onOpenChange, movie, review, activity, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; review?: Review; activity?: Activity; onClose: () => void }) {
@@ -53,7 +52,7 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
         const reviewData = {
             id: review?.id || undefined,
             mediaId: movie.id,
-            apiId: movie.tmbdId || movie.id,
+            mediaApiId: movie.tmbdId || movie.id,
             type: "movie",
             rating: convertRating(reviewForm.rating, ratingSystem),
             review: reviewForm.review,

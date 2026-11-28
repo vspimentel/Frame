@@ -29,6 +29,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
     }, []);
 
     const handleOpenMovieFolder = async () => {
+        if (!movie || !movie.folder) return;
         const result = await window.electron.openFolder("movies", movie.folder, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening movie folder",
@@ -124,7 +125,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                             <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
-                                    {movie.videoFile !== "unlisted" && (
+                                    {movie.folder && (
                                         <div
                                             onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}
                                             className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`}
@@ -180,9 +181,11 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                         {movie.overview || "Synopsis not found for this movie."}
                                     </p>
                                 </div>
-                                <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
-                                    <Play size={16} fill="currentColor" />
-                                </button>
+                                {movie.folder &&
+                                    <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
+                                        <Play size={16} fill="currentColor" />
+                                    </button>
+                                }
                             </Link>
                         ) : (
                             <Link to={`/movies/${movie.id}`} className="flex flex-col rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:p-5">
@@ -210,9 +213,11 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                     )}
                                                 </div>
                                             </div>
-                                            <button type="button" className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
-                                                <Play size={16} fill="currentColor" />
-                                            </button>
+                                            {movie.folder &&
+                                                <button type="button" className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
+                                                    <Play size={16} fill="currentColor" />
+                                                </button>
+                                            }
                                         </div>
                                         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/40">{movie.overview || "Synopsis not found for this movie."}</p>
                                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -270,7 +275,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                     </div>
                 </ContextMenuTrigger>
                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
-                    {movie.videoFile !== "unlisted" && (
+                    {movie.folder && (
                         <ContextMenuItem
                             className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                             onClick={handleOpenMovieFolder}
@@ -282,7 +287,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={handleSelectFolder}
                     >
-                        {movie.videoFile == "unlisted" ? "Select folder" : "Change folder"}
+                        {movie.folder ? "Select folder" : "Change folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem

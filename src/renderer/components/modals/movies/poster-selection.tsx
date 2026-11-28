@@ -1,13 +1,14 @@
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#components/ui/dialog"
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Check, Clapperboard, Image, Languages } from "lucide-react"
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "#components/ui/button";
 import { useGetMovieImages } from "#hooks/services/movies/useGetMoviePosters";
 import { MovieImage } from "../../../../main/types/movies";
-import { useChangeImage } from "#hooks/actions/movies/useChangePoster";
+import { useChangeImage } from "#hooks/actions/movies/useChangeImage";
 import { getLanguageName, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
+import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMovieImage";
 
 
 const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
@@ -48,6 +49,8 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
 
     const [selectedPoster, setSelectedPoster] = useState<MovieImage | null>(null);
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
+    const [localImageFile, setLocalImageFile] = useState<string | null>(null);
+    const localImageInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (movie.posterFilename) {
@@ -59,6 +62,11 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
             setSelectedLanguage(previewGroup?.code || null);
         }
     }, [posterGroups, previewPoster, previewGroup, movie.posterFilename]);
+
+    useEffect(() => {
+        if (selectedPoster || !movie.poster) return;
+        setLocalImageFile(movie.poster);
+    }, [selectedPoster, movie.poster]);
 
     const handleSelectPoster = (poster: MovieImage, language: string | null) => {
         setSelectedPoster(poster);
@@ -86,6 +94,27 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
             });
         }
     }
+
+    const selectLocalMovieImage = useSelectLocalMovieImage();
+
+    const handleSelectLocalFile = async (file: File) => {
+        try {
+            const result = await selectLocalMovieImage.mutateAsync({ movieId: movie.id, image: file, type: "poster" });
+            showToast({
+                title: "Local image selected",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+            onClose();
+
+        } catch (error) {
+            showToast({
+                title: "Local image not selected",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -160,14 +189,19 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                         </div>
                         <div className="w-full aspect-2/3 rounded-2xl border border-cyan-200/20 bg-cyan-200/4 p-1.5 shadow-xl shadow-black/30 flex justify-center items-center">
                             <div className="relative h-full w-full overflow-hidden rounded-xl">
-                                {isLoading ? (
+                                {isLoading && (
                                     <div className="absolute inset-0 animate-pulse bg-linear-to-br from-white/8 via-white/3 to-white/8" />
-                                ) : (
-                                    <PosterFallback iconSize={28} />
                                 )}
                                 {selectedPoster && (
                                     <img
                                         src={`https://image.tmdb.org/t/p/original${selectedPoster.file}`}
+                                        className="absolute inset-0 h-full w-full object-cover"
+                                        onError={(event) => { event.currentTarget.style.display = "none"; }}
+                                    />
+                                )}
+                                {localImageFile && (
+                                    <img
+                                        src={localImageFile}
                                         className="absolute inset-0 h-full w-full object-cover"
                                         onError={(event) => { event.currentTarget.style.display = "none"; }}
                                     />
@@ -177,7 +211,9 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                         <div className="rounded-xl border border-white/8 bg-black/20 p-3">
                             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">Poster information</div>
                             <div className="mt-2 flex flex-nowrap items-center gap-2 whitespace-nowrap text-[10px] text-white/70">
-                                <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">{selectedLanguage?.toUpperCase()}</span>
+                                <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">
+                                    {localImageFile ? "LC" : selectedLanguage?.toUpperCase()}
+                                </span>
                                 <span>{selectedPoster ? `Dimensions: ${selectedPoster.width} × ${selectedPoster.height} px` : "Dimensions unavailable"}</span>
                             </div>
                         </div>
@@ -188,15 +224,32 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                         <span className="size-1.5 rounded-full bg-cyan-200/70" />
                         Posters are grouped by language
                     </div>
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={handleChangePoster}
-                        className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
-                    >
-                        Select Poster
-                    </Button>
+                    <div className="flex gap-2">
+                        <input
+                            ref={localImageInputRef}
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp,image/avif"
+                            className="hidden"
+                            onChange={async (event) => {
+                                const file = event.target.files?.[0];
+                                if (file) handleSelectLocalFile(file);
+
+                            }} />
+                        <Button
+                            type="button" variant="ghost" size="xs"
+                            onClick={() => localImageInputRef.current?.click()}
+                            className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                        >
+                            Choose local image
+                        </Button>
+                        <Button
+                            type="button" variant="ghost" size="xs"
+                            onClick={handleChangePoster}
+                            className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                        >
+                            Select Poster
+                        </Button>
+                    </div>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

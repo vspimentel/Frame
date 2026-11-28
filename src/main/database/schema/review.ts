@@ -2,13 +2,13 @@ import { integer, sqliteTable, text, real } from "drizzle-orm/sqlite-core";
 
 export const Review = sqliteTable("reviews", {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    letterboxdId: text("letterboxd_id"),
-    mediaId: integer("media_id").notNull(),
-    apiId: integer("api_id").notNull(),
     type: text("type").notNull(),
+    mediaId: integer("media_id").notNull(),
+    mediaApiId: integer("media_api_id"),
+    date: text("date").notNull(),
     rating: real("rating"),
     review: text("review"),
-    date: text("date").notNull(),
+    letterboxdId: text("letterboxd_id")
 });
 
 export type Review = typeof Review.$inferSelect;

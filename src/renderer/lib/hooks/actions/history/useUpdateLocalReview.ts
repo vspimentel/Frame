@@ -1,6 +1,6 @@
-import { Review } from "#types/common";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { NewReview } from "../../../../../main/database/schema/review";
+import { Review } from "#types/history";
 
 /**
  * Provides a mutation hook to update a local review for a movie and invalidate the movies query upon success.

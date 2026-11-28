@@ -109,7 +109,9 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
     let updated: number = 0;
 
     for (const movie of movies) {
-        const key = normalizeTitle(movie.title || movie.folder);
+        if (!movie.title) continue;
+
+        const key = normalizeTitle(movie.title);
         const candidates = index.get(key);
         if (!candidates?.length) continue;
 
@@ -134,8 +136,8 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
             if (!lastReview || (lastReview.date !== pick.Date && lastReview.rating !== Number(pick.Rating) * 2 * 10)) {
                 saveReview({
                     mediaId: movie.id,
+                    mediaApiId: movie.tmbdId,
                     type: "movie",
-                    apiId: movie.tmbdId || movie.id,
                     letterboxdId: letterboxdId,
                     date: pick.Date,
                     rating: Number(pick.Rating) * 2 * 10,
@@ -217,7 +219,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         const localActivity = localActivities.get(letterboxdId);
 
         if (localActivity) {
-            const resolved = handler.resolve(localActivity.mediaId, localActivity.apiId);
+            const resolved = handler.resolve(localActivity.mediaId, localActivity.mediaApiId);
             if (!resolved) continue;
 
             if (localActivity.mediaId !== resolved.media.id) {
@@ -229,7 +231,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                 : undefined;
 
             if (localReview && localReview.mediaId !== resolved.media.id) {
-                const localReviews = getReviewsForMedia(localActivity.mediaId, localActivity.apiId);
+                const localReviews = getReviewsForMedia(localActivity.mediaId, localActivity.mediaApiId);
                 for (const review of localReviews) {
                     updateReview(review.id, { mediaId: resolved.media.id });
                 }
@@ -243,14 +245,14 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                     console.log(`Deleting review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     if (localReview) deleteReview(localReview.id);
                     updateActivity(localActivity.id, { reviewId: null });
-                    handler.onReviewDeleted(localActivity.mediaId, localActivity.apiId);
+                    handler.onReviewDeleted(localActivity.mediaId, localActivity.mediaApiId);
                     changed = true;
                 }
             } else if (localReview) {
                 if (localReview.rating !== rating || (localReview.review || null) !== text) {
                     console.log(`Updating review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     updateReview(localReview.id, { rating, review: text });
-                    handler.onReviewSaved(localActivity.mediaId, localActivity.apiId, rating);
+                    handler.onReviewSaved(localActivity.mediaId, localActivity.mediaApiId, rating);
                     changed = true;
                 }
             } else {
@@ -258,14 +260,14 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                 const newReview = saveReview({
                     mediaId: resolved.media.id,
                     type: "movie",
-                    apiId: localActivity.apiId ?? resolved.media.id,
+                    mediaApiId: resolved.media.tmbdId,
                     letterboxdId,
                     date,
                     rating,
                     review: text,
                 });
                 updateActivity(localActivity.id, { reviewId: newReview.id });
-                handler.onReviewSaved(localActivity.mediaId, localActivity.apiId, rating);
+                handler.onReviewSaved(localActivity.mediaId, localActivity.mediaApiId, rating);
                 changed = true;
             }
 
@@ -277,14 +279,13 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         if (!result) continue;
 
         const { media: movie } = handler.findOrCreate(result);
-        const apiId = movie.tmbdId || movie.id;
 
         console.log(`Creating activity for ${movie.title} (Letterboxd ID: ${letterboxdId})`);
 
         const newReview = saveReview({
             mediaId: movie.id,
             type: "movie",
-            apiId,
+            mediaApiId: movie.tmbdId,
             letterboxdId,
             date,
             rating,
@@ -294,7 +295,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         saveActivity({
             kind: "movie-watched",
             mediaId: movie.id,
-            apiId,
+            mediaApiId: movie.tmbdId,
             letterboxdId,
             category: "movie",
             title: movie.title!,
@@ -302,7 +303,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             reviewId: newReview.id,
         });
 
-        handler.onReviewSaved(movie.id, apiId, rating);
+        handler.onReviewSaved(movie.id, movie.tmbdId, rating);
         updated++;
     }
 
@@ -311,7 +312,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             const review = getReview(eq(Review.id, activity.reviewId));
             if (review) {
                 deleteReview(review.id);
-                handler.onReviewDeleted(activity.mediaId, activity.apiId);
+                handler.onReviewDeleted(activity.mediaId, activity.mediaApiId);
             }
         }
 
@@ -319,10 +320,10 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
 
         const remaining = getActivities(and(
             eq(Activity.mediaId, activity.mediaId),
-            eq(Activity.apiId, activity.apiId),
+            activity.mediaApiId ? eq(Activity.mediaApiId, activity.mediaApiId) : undefined,
         ));
         if (remaining.length === 0) {
-            handler.onActivityDeleted(activity.mediaId, activity.apiId);
+            handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
         }
 
         console.log("Deleted activity: " + updated)
@@ -491,28 +492,30 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
                 const rating = data?.rating ? data?.rating * 2 * 10 : null;
                 const date = new Date().toISOString();
                 const movie = getMovie(eq(Movie.id, movieId));
-                if (!data || !movie) {
+
+                if (!data || !movie || !movie.tmbdId) {
                     resolve({ success: false, message: "Failed to update the movie with the new rating." });
                     return;
                 }
+
                 updateMovie(movie.id, { rating: rating });
 
                 const review = saveReview({
                     mediaId: movie.id,
-                    apiId: movie.tmbdId || movie.id,
-                    letterboxdId: data?.id || '',
+                    mediaApiId: movie.tmbdId,
+                    letterboxdId: data.id,
                     date: date,
                     type: "movie",
-                    rating: rating || null,
-                    review: data?.review || '',
+                    rating: rating,
+                    review: data.review,
                 })
                 saveActivity({
                     mediaId: movie.id,
-                    apiId: movie.tmbdId || movie.id,
+                    mediaApiId: movie.tmbdId,
                     kind: "movie-watched",
-                    letterboxdId: data?.id || '',
+                    letterboxdId: data.id,
                     category: "movie",
-                    title: movie.title || movie.folder,
+                    title: movie.title!,
                     timestamp: date,
                     reviewId: review.id,
                 })

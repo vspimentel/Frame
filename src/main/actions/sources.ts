@@ -9,19 +9,21 @@ import { Movie } from "../database/schema/movie";
 
 const config = getConfig();
 
-const MOVIES_FOLDER = config.moviesFolder;
-
-export async function addTorrentFile(movieId: number, folder: string, sourcePath: string): Promise<ResultResponse> {
+export async function addTorrentFile(movieId: number, sourcePath: string): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
-    if (!movie) return { success: false, message: "Movie not found" };
 
-    const movieFolderPath = path.resolve(MOVIES_FOLDER, folder);
-    const moviesRoot = path.resolve(MOVIES_FOLDER);
+    if (!movie) {
+        return { success: false, message: "Movie not found" };
+    }
+
+    if (!movie.root || !movie.folder) {
+        return { success: false, message: "Movie folder information is missing" };
+    }
+
+    const movieFolderPath = path.resolve(movie.root, movie.folder);
 
     const sourceFilePath = path.resolve(sourcePath);
     const extension = path.extname(sourceFilePath).toLowerCase();
-
-    if (!movieFolderPath.startsWith(moviesRoot + path.sep)) return { success: false, message: "Invalid movie folder" };
 
     if (extension !== ".torrent") return { success: false, message: "Not a torrent file" };
 

@@ -19,7 +19,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
     const handleAddTorrentFile = async (file: File) => {
         if (!movie) return;
         try {
-            const result = await addTorrentFile.mutateAsync({ movieId: movie.id, folder: movie.folder, torrentFile: file });
+            const result = await addTorrentFile.mutateAsync({ movieId: movie.id, torrentFile: file });
             showToast({
                 title: "Torrent file added",
                 message: result.message,
@@ -74,7 +74,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                 message: result.message,
                 type: "error",
             });
-        } else if (source.type === "torrent") {
+        } else if (source.type === "torrent" && movie.folder) {
             const file = source.source;
             const result = await window.electron.openLocalFile("movies", movie.folder, file, (movie.root || undefined));
             if (!result.success) showToast({

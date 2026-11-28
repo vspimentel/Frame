@@ -3,15 +3,15 @@ import { Review } from "./review";
 
 export const Activity = sqliteTable("activities", {
     id: integer("id").primaryKey({ autoIncrement: true }),
-    letterboxdId: text("letterboxd_id"),
     mediaId: integer("media_id").notNull(),
-    apiId: integer("api_id").notNull(),
+    mediaApiId: integer("media_api_id"),
     kind: text("kind").notNull(),
     category: text("category").notNull(),
-    timestamp: text("timestamp").notNull(),
     title: text("title").notNull(),
-    reviewId: integer("review_id").references(() => Review.id, { onDelete: "set null" }),
+    timestamp: text("timestamp").notNull(),
     duration: integer("duration"),
+    letterboxdId: text("letterboxd_id"),
+    reviewId: integer("review_id").references(() => Review.id, { onDelete: "set null" }),
     //episodeIds: text("episode_ids"),
 });
 

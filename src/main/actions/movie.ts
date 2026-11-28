@@ -5,25 +5,27 @@ import { addMovie, formatMovieFolder } from "../services/movies-service";
 import { DownloadSource, ResultResponse, SubtitleFile } from "../types/common";
 import { MovieMetadata, PlaybackResult } from "../types/movies";
 import crypto from "node:crypto";
-
 import { getConfig } from "../services/config-service";
 import { getMovieInfo, getTMDBImage } from "../services/tmdb-service";
 import { ChildProcess, spawn } from "node:child_process";
 import langs from "langs";
 import { and, eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
-import { getFreePort } from "../utils/common";
+import { ensureDirectory, getFreePort, pathToCacheURL } from "../utils/common";
 import { BrowserWindow } from "electron";
 import { ipcWebContentsSend } from "../utils/electron";
-import { stat } from "node:fs/promises";
+import { copyFile, stat } from "node:fs/promises";
 import { getActivities, updateActivity } from "../database/services/activity-db-service";
 import { deleteMovieUnlisted, getMovieUnlisted, saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
 import { Activity } from "../database/schema/activity";
 import { MovieUnlisted } from "../database/schema/movies-unlisted";
+import { getReview, updateReview } from "../database/services/review-db-service";
+import { Review } from "../database/schema/review";
+import { IMAGE_EXTENSIONS } from "../utils/constants";
+import { cacheRoot } from "../services/cache-service";
 
 const config = getConfig();
 
-const MOVIES_FOLDER = config.moviesFolder;
 const VLC_PATH = config.VLCPath;
 const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
 const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
@@ -59,24 +61,25 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
     if (!movie) return { success: false, message: "Movie not found" };
 
     try {
-        await stat(path.join(movie.root || MOVIES_FOLDER, movie.folder));
-    } catch {
+        if (!movie.folder || !movie.root) throw new Error("Movie folder or root is not set");
+        await stat(path.join(movie.root, movie.folder));
+    } catch (error) {
         updateMovie(movieId, {
-            folder: movie.title || "unlisted",
+            folder: null,
             root: null,
             filesize: null,
-            videoFile: "unlisted",
+            videoFile: null,
             subtitleFiles: JSON.stringify([]),
             sources: JSON.stringify([]),
             resolution: JSON.stringify({ tag: "", width: 0, height: 0 }),
-            videoCodec: "",
+            videoCodec: null,
             audioCodecs: JSON.stringify([]),
             audioLanguages: JSON.stringify([]),
             subtitleLanguages: JSON.stringify([]),
-            selectedAudioLanguage: "",
-            selectedSubtitleLanguage: "",
+            selectedAudioLanguage: null,
+            selectedSubtitleLanguage: null,
         });
-        return { success: false, message: "Movie folder not found" };
+        return { success: false, message: error instanceof Error ? error.message : "Movie folder not found" };
     }
 
     const formattedFolder = formatMovieFolder(movie.folder, movie.root);
@@ -211,8 +214,12 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
         return { success: false, message: "Movie not found." };
     }
 
-    const filePath = path.resolve(MOVIES_FOLDER, movie.folder, movie.videoFile);
-    const root = path.resolve(MOVIES_FOLDER);
+    if (!movie.videoFile || !movie.folder || !movie.root) {
+        return { success: false, message: "Movie file or folder is not set." };
+    }
+
+    const filePath = path.resolve(movie.root, movie.folder, movie.videoFile);
+    const root = path.resolve(movie.root);
 
     if (!filePath.startsWith(root + path.sep)) {
         return { success: false, message: "Invalid file path" };
@@ -241,7 +248,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
     args.push("--no-sub-autodetect-file");
 
     if (subtitle.includes('.')) {
-        const subtitleFilePath = path.resolve(MOVIES_FOLDER, movie.folder, subtitle);
+        const subtitleFilePath = path.resolve(movie.root, movie.folder, subtitle);
         if (!subtitleFilePath.startsWith(root + path.sep)) {
             return { success: false, message: "Invalid subtitle file path" };
         }
@@ -353,12 +360,56 @@ export async function changeMovieImage(movieId: number, imagePath: string, type:
     return { success: true, message: `Movie ${type} updated successfully` };
 }
 
+export async function selectLocalMovieImage(movieId: number, sourcePath: string, type: string): Promise<ResultResponse> {
+    if (type !== "poster" && type !== "backdrop") {
+        return { success: false, message: "Invalid movie image type" };
+    }
+
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) {
+        return { success: false, message: "Movie not found" };
+    }
+
+    const sourceFilePath = path.resolve(sourcePath);
+    const extension = path.extname(sourceFilePath).toLowerCase();
+
+    if (!IMAGE_EXTENSIONS.includes(extension)) {
+        return { success: false, message: "Unsupported image file format" };
+    }
+
+    const directory = path.join(cacheRoot(), "images", "movies");
+    const filename = `${movieId}-${type}-${path.basename(sourceFilePath)}`;
+    const destination = path.join(directory, filename);
+
+    try {
+        await copyFile(sourceFilePath, destination);
+    } catch (error) {
+        return { success: false, message: `Failed to copy image file: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+
+    const image = pathToCacheURL(destination);
+
+    try {
+        updateMovie(movieId, { [type]: image, [`${type}Filename`]: filename });
+        return { success: true, message: `Movie ${type} updated successfully` };
+    } catch (error) {
+        return { success: false, message: `Failed to update movie ${type}: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+}
+
 export async function calculateMovieHash(movieId: number): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 
-    if (!movie) return { success: false, message: `Movie with ID ${movieId} not found` };
+    if (!movie) {
+        return { success: false, message: `Movie with ID ${movieId} not found` };
+    }
 
-    const root = path.resolve(MOVIES_FOLDER);
+    if (!movie.folder || !movie.root || !movie.videoFile) {
+        return { success: false, message: "Movie folder, root, or video file is not set" };
+    }
+
+    const root = path.resolve(movie.root);
     const file = path.resolve(root, movie.folder, movie.videoFile);
 
     let ohashValue: string;
@@ -396,7 +447,7 @@ export async function addMovieManually(tmdbId: number, folderPath?: string): Pro
     }
 
     if (movie.tmbdId) {
-        const activities = getActivities(eq(Activity.apiId, movie.tmbdId));
+        const activities = getActivities(eq(Activity.mediaApiId, movie.tmbdId));
         if (activities.length > 0) {
             const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
 
@@ -409,8 +460,15 @@ export async function addMovieManually(tmdbId: number, folderPath?: string): Pro
             for (const activity of activities) {
                 updateActivity(activity.id, {
                     mediaId: movie.id,
-                    apiId: movie.tmbdId || movie.id,
+                    mediaApiId: movie.tmbdId,
                 });
+                if (activity.reviewId) {
+                    const review = getReview(eq(Review.id, activity.reviewId));
+                    if (review) {
+                        updateReview(review.id, { mediaId: movie.id });
+                        updateMovie(movie.id, { rating: review.rating });
+                    }
+                }
             }
         }
     }
@@ -425,7 +483,7 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
 
     if (!movie) return { success: false, message: "Movie not found" };
 
-    const activities = getActivities(and(eq(Activity.mediaId, movie.id), eq(Activity.apiId, (movie.tmbdId || movie.id))));
+    const activities = getActivities(and(eq(Activity.mediaId, movie.id), eq(Activity.mediaApiId, (movie.tmbdId || movie.id))));
 
     if (activities.length > 0) {
         const movieUnlisted = saveMovieUnlisted({
@@ -441,7 +499,7 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
         for (const activity of activities) {
             updateActivity(activity.id, {
                 mediaId: movieUnlisted.id,
-                apiId: movieUnlisted.tmbdId || movieUnlisted.id,
+                mediaApiId: movieUnlisted.tmbdId,
             });
         }
     }

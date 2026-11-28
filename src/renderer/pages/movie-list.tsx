@@ -1,10 +1,9 @@
 import MovieCard from "#components/movies/movie-card";
-import { Dialog } from "#components/ui/dialog";
 import { Button } from "#components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "#components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, SlidersHorizontal, Sparkles, Tv, Gamepad2, Images, Settings, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, Plus, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, Clapperboard, History, RotateCcw } from "lucide-react";
+import { Search, SlidersHorizontal, RefreshCw, ArrowDownWideNarrow, ArrowUpWideNarrow, Plus, ArrowUp, LayoutGrid, Grid2X2, List, AlignJustify, RotateCcw } from "lucide-react";
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
@@ -60,7 +59,6 @@ const MovieListPage = () => {
         ]
 
         const sortItems: SelectItem[] = [
-            { value: "folder", label: "Folder name" },
             { value: "title", label: "Title" },
             { value: "releaseDate", label: "Release date" },
             { value: "rating", label: "Rating" }
@@ -76,7 +74,7 @@ const MovieListPage = () => {
             const saved = JSON.parse(localStorage.getItem(MOVIE_LIST_PREFERENCES_KEY) ?? "null");
             return {
                 layout: saved.layout ?? "poster",
-                sortBy: saved.sortBy ?? "folder",
+                sortBy: saved.sortBy ?? "title",
                 sortDirection: saved.sortDirection ?? "asc",
                 query: saved.query ?? "",
                 yearRange: saved.yearRange ?? [1900, 2100],
@@ -87,7 +85,7 @@ const MovieListPage = () => {
         } catch {
             return {
                 layout: "poster",
-                sortBy: "folder",
+                sortBy: "title",
                 sortDirection: "asc",
                 query: "",
                 yearRange: [1900, 2100],

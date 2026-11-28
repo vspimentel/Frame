@@ -40,7 +40,8 @@ contextBridge.exposeInMainWorld("electron", {
   playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => ipcInvoke("playMovie", { movieId, subtitleLanguage, audioLanguage, continuePlaying }),
   changeMovie: (movieId: number, tmbdId: number) => ipcInvoke("changeMovie", { movieId, tmbdId }),
   changeMovieImage: (movieId: number, imagePath: string, type: string) => ipcInvoke("changeMovieImage", { movieId, imagePath, type }),
-  updateMovieFiles: (movieId: number, folder: string) => ipcInvoke("updateMovieFiles", { movieId, folder }),
+  selectLocalMovieImage: (movieId: number, image: File, type: string) => ipcInvoke("selectLocalMovieImage", { movieId, sourcePath: webUtils.getPathForFile(image), type }),
+  updateMovieFiles: (movieId: number) => ipcInvoke("updateMovieFiles", { movieId }),
   calculateMovieHash: (movieId: number) => ipcInvoke("calculateMovieHash", { movieId: movieId }),
   addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),
   addFolder: (movieId: number, folderPath: string) => ipcInvoke("addFolder", { movieId, folderPath }),
@@ -48,12 +49,12 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Subtitles actions
   searchSubtitles: (movieId: number, language: string) => ipcInvoke("searchSubtitles", { movieId, language }),
-  addSubtitleFile: (movieId: number, folder: string, file: File) => ipcInvoke("addSubtitleFile", { movieId, folder, sourcePath: webUtils.getPathForFile(file) }),
+  addSubtitleFile: (movieId: number, file: File) => ipcInvoke("addSubtitleFile", { movieId, sourcePath: webUtils.getPathForFile(file) }),
   testSubtitle: (movieId: number, subtitleFileId: number) => ipcInvoke("testSubtitle", { movieId, subtitleFileId }),
   saveSubtitleFile: (movieId: number, subtitleFileId: number, subtitleFileName: string) => ipcInvoke("saveSubtitleFile", { movieId, subtitleFileId, subtitleFileName }),
 
   // Source actions
-  addTorrentFile: (movieId: number, folder: string, file: File) => ipcInvoke("addTorrentFile", { movieId, folder, sourcePath: webUtils.getPathForFile(file) }),
+  addTorrentFile: (movieId: number, file: File) => ipcInvoke("addTorrentFile", { movieId, sourcePath: webUtils.getPathForFile(file) }),
   addDownloadLink: (movieId: number, link: string) => ipcInvoke("addDownloadLink", { movieId, link }),
   deleteSource: (movieId: number, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { movieId, sourceType, sourceValue }),
 

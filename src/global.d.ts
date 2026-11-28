@@ -54,7 +54,8 @@ declare global {
     playMovie: { movieId: number; subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean };
     changeMovie: { movieId: number; tmbdId: number };
     changeMovieImage: { movieId: number; imagePath: string; type: string };
-    updateMovieFiles: { movieId: number; folder: string };
+    selectLocalMovieImage: { movieId: number; sourcePath: string; type: string };
+    updateMovieFiles: { movieId: number; };
     calculateMovieHash: { movieId: number };
     addMovieManually: { folderPath?: string; tmdbId: number };
     addFolder: { movieId: number; folderPath: string };
@@ -62,12 +63,12 @@ declare global {
 
     // Subtitles actions
     searchSubtitles: { movieId: number; language: string };
-    addSubtitleFile: { movieId: number; folder: string; sourcePath: string };
+    addSubtitleFile: { movieId: number; sourcePath: string };
     testSubtitle: { movieId: number; subtitleFileId: number };
     saveSubtitleFile: { movieId: number; subtitleFileId: number; subtitleFileName: string };
 
     // Source actions
-    addTorrentFile: { movieId: number; folder: string; sourcePath: string };
+    addTorrentFile: { movieId: number; sourcePath: string };
     addDownloadLink: { movieId: number; link: string };
     deleteSource: { movieId: number; sourceType: string; sourceValue: string };
 
@@ -121,6 +122,7 @@ declare global {
     playMovie: ResultResponse;
     changeMovie: ResultResponse;
     changeMovieImage: ResultResponse;
+    selectLocalMovieImage: ResultResponse;
     updateMovieFiles: ResultResponse;
     calculateMovieHash: ResultResponse;
     addMovieManually: ResultResponse;
@@ -188,7 +190,8 @@ declare global {
     playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => Promise<ResultResponse>;
     changeMovie: (movieId: number, tmbdId: number) => Promise<ResultResponse>;
     changeMovieImage: (movieId: number, imagePath: string, type: string) => Promise<ResultResponse>;
-    updateMovieFiles: (movieId: number, folder: string) => Promise<ResultResponse>;
+    selectLocalMovieImage: (movieId: number, image: File, type: string) => Promise<ResultResponse>;
+    updateMovieFiles: (movieId: number) => Promise<ResultResponse>;
     calculateMovieHash: (movieId: number) => Promise<ResultResponse>;
     addMovieManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;
     addFolder: (movieId: number, folderPath: string) => Promise<ResultResponse>;
@@ -196,12 +199,12 @@ declare global {
 
     // Subtitles actions
     searchSubtitles: (movieId: number, language: string) => Promise<OpenSubtitlesSearchResult>;
-    addSubtitleFile: (movieId: number, folder: string, file: File) => Promise<ResultResponse>;
+    addSubtitleFile: (movieId: number, file: File) => Promise<ResultResponse>;
     testSubtitle: (movieId: number, subtitleFileId: number) => Promise<ResultResponse>;
     saveSubtitleFile: (movieId: number, subtitleFileId: number, subtitleFileName: string) => Promise<ResultResponse>;
 
     // Source actions
-    addTorrentFile: (movieId: number, folder: string, file: File) => Promise<ResultResponse>;
+    addTorrentFile: (movieId: number, file: File) => Promise<ResultResponse>;
     addDownloadLink: (movieId: number, link: string) => Promise<ResultResponse>;
     deleteSource: (movieId: number, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
 

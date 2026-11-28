@@ -1,4 +1,3 @@
-import { Review } from "#types/common";
 import { Activity } from "#types/history";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 

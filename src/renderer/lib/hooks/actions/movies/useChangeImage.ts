@@ -16,7 +16,7 @@ export function useChangeImage() {
         mutationFn: async ({ movieId, imagePath, type }: { movieId: number; imagePath: string, type: string }) => {
             const result = await window.electron.changeMovieImage(movieId, imagePath, type);
 
-            if (!result.success) throw new Error(result.message || "Failed to change movie poster");
+            if (!result.success) throw new Error(result.message || "Failed to change movie image");
 
             return result;
         },

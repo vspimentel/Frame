@@ -23,11 +23,11 @@ import { DownloadSource, SubtitleFile } from "../../main/types/common";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { useGetMovieDetails } from "#hooks/services/movies/useGetMovieDetails";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
-import { Review } from "#types/common";
 import { PlaybackResult } from "../../main/types/movies";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
+import { Review } from "#types/history";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -38,8 +38,6 @@ const MovieDetailsPage = () => {
     const { data: movieDetails, isLoading, error } = useGetMovieDetails(movieId ? parseInt(movieId) : 0);
 
     const movie = movieDetails?.movie;
-
-    const movieUnlisted = movie?.videoFile === "unlisted";
 
     const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
         const resolution: { tag: string; width: number; height: number } = movie?.resolution ? JSON.parse(movie.resolution) : { tag: "", width: 0, height: 0 };
@@ -135,7 +133,7 @@ const MovieDetailsPage = () => {
     }, [shouldPlay, lastPlaytime, movie]);
 
     const handleOpenFolder = async () => {
-        if (!movie) return;
+        if (!movie || !movie.folder) return;
         const result = await window.electron.openFolder("movies", movie.folder, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening folder",
@@ -266,7 +264,7 @@ const MovieDetailsPage = () => {
     const handleUpdateFiles = async () => {
         if (!movie) return;
         try {
-            const result = await updateFiles.mutateAsync({ movieId: movie.id, folder: movie.folder });
+            const result = await updateFiles.mutateAsync({ movieId: movie.id });
             showToast({
                 title: result.success ? "Files updated" : "Files not updated",
                 message: result.message,
@@ -281,8 +279,8 @@ const MovieDetailsPage = () => {
         }
     }
 
-    const handleOpenLocalFile = async (file: string) => {
-        if (!movie) return;
+    const handleOpenLocalFile = async (file: string | null) => {
+        if (!movie || !movie.folder || !file) return;
         const result = await window.electron.openLocalFile("movies", movie.folder, file, (movie.root || undefined));
         if (!result.success) showToast({
             title: "Error opening file",
@@ -298,7 +296,7 @@ const MovieDetailsPage = () => {
     const handleAddSubtitleFile = async (file: File) => {
         if (!movie) return;
         try {
-            const result = await addSubtitleFile.mutateAsync({ movieId: movie.id, folder: movie.folder, subtitleFile: file });
+            const result = await addSubtitleFile.mutateAsync({ movieId: movie.id, subtitleFile: file });
             showToast({
                 title: "Subtitle file added",
                 message: result.message,
@@ -455,7 +453,7 @@ const MovieDetailsPage = () => {
                                     <h1 className="max-w-4xl text-4xl font-light leading-tight tracking-tight text-white md:text-6xl">
                                         {movie.title}
                                     </h1>
-                                    {movie.originalTitle && movie.originalTitle.toLowerCase() !== (movie.title || movie.folder).toLowerCase() && (
+                                    {movie.originalTitle && movie.originalTitle.toLowerCase() !== (movie.title || movie.folder!).toLowerCase() && (
                                         <span className="text-sm leading-normal text-white/40 md:text-base">
                                             ({movie.originalTitle})
                                         </span>
@@ -483,11 +481,11 @@ const MovieDetailsPage = () => {
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
                                         onClick={handleContinuePlaying}
-                                        disabled={movieUnlisted || playingMovie}
+                                        disabled={!movie.videoFile || playingMovie}
                                         type="button"
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer  ${playingMovie ? "bg-cyan-300" : "bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950"}`}
                                     >
-                                        <Play size={16} fill="currentColor" />{movieUnlisted ? "No video file" : playingMovie ? "Playing movie..." : "Play movie"}
+                                        <Play size={16} fill="currentColor" />{!movie.videoFile ? "No video file" : playingMovie ? "Playing movie..." : "Play movie"}
                                     </Button>
                                     {movie.videoFile !== "unlisted" ? (
                                         <Button
@@ -568,7 +566,7 @@ const MovieDetailsPage = () => {
                                 Technical specs & track preferences
                             </p>
                         </div>
-                        {!movieUnlisted && (
+                        {movie.videoFile && (
                             <span className="rounded border border-cyan-200/10 bg-cyan-200/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/55">
                                 Video file
                             </span>
@@ -669,7 +667,7 @@ const MovieDetailsPage = () => {
                             <Select
                                 value={subtitleLanguage}
                                 onValueChange={(value) => handleSubtitleChange(String(value))}
-                                disabled={movieUnlisted || subtitleLanguagesItems.length === 0}
+                                disabled={!movie.videoFile || subtitleLanguagesItems.length === 0}
                                 items={subtitleLanguagesItems}
                             >
                                 <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
@@ -692,7 +690,7 @@ const MovieDetailsPage = () => {
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/50">
                             <Folder size={14} className="text-cyan-100/60" /> Local files
                         </div>
-                        {!movieUnlisted &&
+                        {!movie.videoFile &&
                             <Button
                                 onClick={handleUpdateFiles}
                                 size="xs" type="button"
@@ -708,15 +706,15 @@ const MovieDetailsPage = () => {
                         <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
                             <div className="flex justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
                                 <span>Movie file</span>
-                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${!movieUnlisted ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
-                                    {movieUnlisted ? "NO VIDEO" : 'VIDEO'}
+                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${movie.videoFile ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
+                                    {!movie.videoFile ? "NO VIDEO" : 'VIDEO'}
                                 </span>
                             </div>
                             <div
                                 className={`truncate text-xs text-white/75 ${movie.videoFile ? "hover:text-white/90 hover:underline cursor-pointer" : ""}`}
                                 onClick={() => handleOpenLocalFile(movie.videoFile)}
                             >
-                                {movieUnlisted ? 'No video file added' : movie.videoFile}
+                                {!movie.videoFile ? 'No video file added' : movie.videoFile}
                             </div>
                         </div>
                         <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
@@ -747,7 +745,7 @@ const MovieDetailsPage = () => {
                                     type="button" variant="ghost" size="sm"
                                     className="cursor-pointer h-8 w-full justify-start gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => subtitleInputRef.current?.click()}
-                                    disabled={movieUnlisted}
+                                    disabled={!movie.videoFile}
                                 >
                                     <FilePlus2 size={13} />
                                     Add file
@@ -755,7 +753,7 @@ const MovieDetailsPage = () => {
                                 <Button
                                     onClick={handleOpenSubtitleSearch}
                                     type="button" variant="ghost" size="sm"
-                                    disabled={movieUnlisted || isCalculatingHash}
+                                    disabled={!movie.videoFile || isCalculatingHash}
                                     className="cursor-pointer h-8 justify-start gap-1.5 rounded-lg border border-cyan-200/10 bg-cyan-200/5 px-2 text-[11px] text-cyan-100/70"
                                 >
                                     {isCalculatingHash

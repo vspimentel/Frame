@@ -9,7 +9,7 @@ const CACHE_TTL = 7 * 24 * 60 * 60 * 1000;
  * Gets the root directory for cache storage.
  * @returns {string} The root directory for cache storage.
  */
-function cacheRoot(): string {
+export function cacheRoot(): string {
   return path.join(app.getPath("userData"), "Cache");
 }
 

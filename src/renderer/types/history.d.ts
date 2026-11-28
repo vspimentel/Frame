@@ -13,14 +13,15 @@ export type ActivityKind =
 
 export type Activity = {
     id: number;
-    letterboxdId?: string;
-    apiId?: number;
+    media: Movie | MovieUnlisted;
+    mediaApiId: number | null;
     kind: ActivityKind;
     category: "movie" | "series" | "anime" | "game";
-    media: Movie | MovieUnlisted;
+    title: string;
     timestamp: string;
+    letterboxdId: string | null;
+    duration: number | null;
     review?: Review;
-    duration?: string;
     // episodes?: { number: string; name: string }[];
 };
 
@@ -30,3 +31,14 @@ export type ActivityFilters = {
     startDate?: string;
     endDate?: string;
 };
+
+export type Review = {
+    id: number;
+    type: string;
+    mediaId: number;
+    mediaApiId: number | null;
+    date: string;
+    review: string | null;
+    letterboxdId: string | null;
+    rating: number | null;
+}

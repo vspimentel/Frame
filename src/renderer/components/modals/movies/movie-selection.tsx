@@ -70,7 +70,7 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
                         <InputGroupInput
                             placeholder="Search other movie titles..."
                             onChange={handleChange}
-                            value={query}
+                            value={query || ""}
                         />
                         <InputGroupAddon>
                             <Search size={16} />

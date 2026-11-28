@@ -7,7 +7,7 @@ import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
 import { getMovieImages, getTrendingMovies, searchMovies } from './services/tmdb-service';
-import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, updateMovieFiles } from './actions/movie';
+import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, selectLocalMovieImage, updateMovieFiles } from './actions/movie';
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
 import { searchSubtitles } from './services/open-subtitles-service';
 import { getConfig, setConfig } from './services/config-service';
@@ -157,6 +157,10 @@ async function createWindow() {
     return await changeMovieImage(args.movieId, args.imagePath, args.type);
   });
 
+  ipcMainHandle("selectLocalMovieImage", async (args) => {
+    return await selectLocalMovieImage(args.movieId, args.sourcePath, args.type);
+  });
+
   ipcMainHandle("updateMovieFiles", async (args) => {
     return await updateMovieFiles(args.movieId);
   });
@@ -183,7 +187,7 @@ async function createWindow() {
   });
 
   ipcMainHandle("addSubtitleFile", async (args) => {
-    return await addSubtitleFile(args.movieId, args.folder, args.sourcePath);
+    return await addSubtitleFile(args.movieId, args.sourcePath);
   });
 
   ipcMainHandle("testSubtitle", async (args) => {
@@ -196,7 +200,7 @@ async function createWindow() {
 
   // Source actions
   ipcMainHandle("addTorrentFile", async (args) => {
-    return await addTorrentFile(args.movieId, args.folder, args.sourcePath);
+    return await addTorrentFile(args.movieId, args.sourcePath);
   });
 
   ipcMainHandle("addDownloadLink", async (args) => {

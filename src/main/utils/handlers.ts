@@ -9,17 +9,17 @@ type ResolvedMovie =
     | { source: "listed"; media: Movie }
     | { source: "unlisted"; media: MovieUnlisted };
 
-function resolveMovie(mediaId: number, apiId: number): ResolvedMovie | undefined {
+function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
         eq(Movie.id, mediaId),
-        eq(Movie.tmbdId, apiId)
+        mediaApiId ? eq(Movie.tmbdId, mediaApiId) : undefined
     ));
 
     if (listed) return { source: "listed", media: listed };
 
     const unlisted = getMovieUnlisted(and(
         eq(MovieUnlisted.id, mediaId),
-        eq(MovieUnlisted.tmbdId, apiId)
+        mediaApiId ? eq(MovieUnlisted.tmbdId, mediaApiId) : undefined
     ));
 
     if (unlisted) return { source: "unlisted", media: unlisted };
@@ -55,15 +55,15 @@ export const mediaHandlers = {
         resolve: resolveMovie,
         findOrCreate: findOrCreateMovie,
 
-        onReviewSaved(mediaId: number, apiId: number, rating: number | null) {
-            const r = resolveMovie(mediaId, apiId);
+        onReviewSaved(mediaId: number, mediaApiId: number | null, rating: number | null) {
+            const r = resolveMovie(mediaId, mediaApiId);
             if (r?.source === "listed") updateMovie(r.media.id, { rating });
         },
 
-        onReviewDeleted(mediaId: number, apiId: number) {
-            const r = resolveMovie(mediaId, apiId);
+        onReviewDeleted(mediaId: number, mediaApiId: number | null) {
+            const r = resolveMovie(mediaId, mediaApiId);
             if (r?.source === "listed") {
-                const reviews = getReviewsForMedia(mediaId, apiId);
+                const reviews = getReviewsForMedia(mediaId, mediaApiId);
                 if (reviews.length === 0) {
                     updateMovie(r.media.id, { rating: null })
                 } else {
@@ -72,11 +72,11 @@ export const mediaHandlers = {
             };
         },
 
-        onActivityDeleted(mediaId: number, apiId: number) {
-            const r = resolveMovie(mediaId, apiId);
+        onActivityDeleted(mediaId: number, mediaApiId: number | null) {
+            const r = resolveMovie(mediaId, mediaApiId);
             if (!r) return;
             if (r.source === "listed") {
-                const reviews = getReviewsForMedia(mediaId, apiId);
+                const reviews = getReviewsForMedia(mediaId, mediaApiId);
                 if (reviews.length === 0) {
                     updateMovie(r.media.id, { rating: null })
                 } else {

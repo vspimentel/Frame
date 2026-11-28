@@ -2,9 +2,9 @@ import { integer, sqliteTable, text, real, unique } from "drizzle-orm/sqlite-cor
 
 export const Movie = sqliteTable("movies", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  folder: text("folder").notNull(),
+  folder: text("folder"),
   root: text("root"),
-  videoFile: text("video_file").notNull(),
+  videoFile: text("video_file"),
   subtitleFiles: text("subtitle_files"),
   sources: text("sources"),
   filesize: integer("filesize"),
@@ -13,8 +13,8 @@ export const Movie = sqliteTable("movies", {
   audioCodecs: text("audio_codecs"),
   audioLanguages: text("audio_languages"),
   subtitleLanguages: text("subtitle_languages"),
-  selectedAudioLanguage: text("selected_audio_language").default("").notNull(),
-  selectedSubtitleLanguage: text("selected_subtitle_language").default("").notNull(),
+  selectedAudioLanguage: text("selected_audio_language").default(""),
+  selectedSubtitleLanguage: text("selected_subtitle_language").default(""),
   lastPlaytime: integer("last_playtime"),
   cacheKey: text("cache_key").notNull().unique(),
   ohash: text("ohash"),

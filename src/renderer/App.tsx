@@ -1,18 +1,17 @@
 import { DarkGradientBg } from "#components/ui/background";
 import { Toaster } from "#components/ui/toast";
 import { Routes, Route, Navigate } from "react-router";
-import { Dialog } from "#components/ui/dialog";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { lazy, Suspense } from "react";
 import WindowTitlebar from "#components/layout/window-titlebar";
 import HistoryModal from "#components/modals/history";
 import { LoaderCircle } from "lucide-react";
+import SettingsModal from "#components/modals/settings";
+import MovieListPage from "#pages/movie-list";
+import MovieDetailsPage from "#pages/movie-details";
+import AnimeListPage from "#pages/anime-list";
+import AnimeDetailsPage from "#pages/anime-details";
 
-const MovieListPage = lazy(() => import("./pages/movie-list"));
-const MovieDetailsPage = lazy(() => import("./pages/movie-details"));
-const AnimeListPage = lazy(() => import("./pages/anime-list"));
-const AnimeDetailsPage = lazy(() => import("./pages/anime-details"));
-const SettingsModal = lazy(() => import("#components/modals/settings"));
 
 const App = () => {
 
@@ -44,23 +43,19 @@ const App = () => {
                 </div>
                 <Toaster />
 
-                <Suspense fallback={null}>
-                    {showHistoryModal && (
-                        <HistoryModal
-                            open={showHistoryModal}
-                            onOpenChange={setShowHistoryModal}
-                        />
-                    )}
-                </Suspense>
-                <Suspense fallback={null}>
-                    {showSettingsModal && (
-                        <SettingsModal
-                            open={showSettingsModal}
-                            onOpenChange={setShowSettingsModal}
-                            onClose={() => setShowSettingsModal(false)}
-                        />
-                    )}
-                </Suspense>
+                {showHistoryModal && (
+                    <HistoryModal
+                        open={showHistoryModal}
+                        onOpenChange={setShowHistoryModal}
+                    />
+                )}
+                {showSettingsModal && (
+                    <SettingsModal
+                        open={showSettingsModal}
+                        onOpenChange={setShowSettingsModal}
+                        onClose={() => setShowSettingsModal(false)}
+                    />
+                )}
             </DarkGradientBg>
         </>
     )

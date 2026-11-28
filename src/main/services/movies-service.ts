@@ -5,13 +5,13 @@ import pLimit from "p-limit";
 import { getJsonCache } from "./cache-service";
 import { getConfig } from "./config-service";
 import { Movie } from "../database/schema/movie";
-import { deleteMovie, saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB } from "../database/services/movie-db-service";
+import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB } from "../database/services/movie-db-service";
 import { getMovieCredits, getMovieImages, getMovieInfo, getMovieReviews, getSimilarMovies, getTMDBImage, searchMovies } from "./tmdb-service";
 import { getMovieMetadata, getSubtitleLanguage } from "./metadata-service";
 import { DownloadSource, SubtitleFile } from "../types/common";
 import { getReviewsForMedia } from "../database/services/review-db-service";
 import { TMDBCredits, TMDBDetails, TMDBResult, TMDBReview, TMDBReviews, TMDBSimilarMovies } from "../types/tmdb";
-import { eq } from "drizzle-orm";
+import { eq, isNull } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../utils/constants";
 
 const config = getConfig();
@@ -101,13 +101,13 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   });
 
   return {
-    movie,
-    myReviews,
-    reviews,
-    gallery,
-    cast,
-    crew,
-    similar,
+    movie: movie,
+    myReviews: myReviews,
+    reviews: reviews,
+    gallery: gallery,
+    cast: cast,
+    crew: crew,
+    similar: similar,
   };
 }
 
@@ -123,12 +123,19 @@ async function getMoviesFromFolder(): Promise<Movie[]> {
   const movies = await Promise.all(
     movieFolders.map((folder) =>
       limit(async () => {
-        let movieData = getMovieDB(eq(Movie.folder, folder));
-        if (!movieData) movieData = await addMovie(folder)
-        return movieData;
+        try {
+          let movieData = getMovieDB(eq(Movie.folder, folder));
+          if (!movieData) movieData = await addMovie(folder)
+          return movieData;
+        } catch (error) {
+          console.error(`Failed to process movie folder "${folder}"`);
+          return undefined;
+        }
       }),
     ),
   ).then((results) => results.filter((movie: Movie | undefined) => movie !== undefined));
+  const unlistedMovies = getMoviesDB(isNull(Movie.folder));
+  movies.push(...unlistedMovies);
   return movies;
 }
 
@@ -150,9 +157,9 @@ async function getMovieFolders(): Promise<string[]> {
 /**
  * Formats an array of movie folder names into an array of MovieFolder objects.
  * @param {string} folder - The name of the movie folder to format.
- * @returns {MovieFolder | null} A MovieFolder object containing the folder path, name, video file, and optional subtitle file, or null if the folder is invalid.
+ * @returns {MovieFolder | undefined} A MovieFolder object containing the folder path, name, video file, and optional subtitle file, or undefined if the folder is invalid.
  */
-export function formatMovieFolder(folder: string, root?: string | null): MovieFolder | null {
+export function formatMovieFolder(folder: string, root?: string | null): MovieFolder | undefined {
 
   const folderPath = path.join(root || MOVIES_FOLDER, folder);
 
@@ -160,7 +167,7 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
     const ext = path.extname(file).toLowerCase();
     return VIDEO_EXTENSIONS.includes(ext);
   });
-  if (videoFiles.length === 0 || videoFiles.length > 1) return null;
+  if (videoFiles.length === 0 || videoFiles.length > 1) return undefined;
 
   const videoFile = videoFiles[0];
   const subtitlesFiles = fs.readdirSync(folderPath).filter((file) => {
@@ -192,10 +199,25 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
  */
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
 
-  const folder = folderPath ? formatMovieFolder(path.basename(folderPath), path.dirname(folderPath)) : undefined;
+  let root: string | undefined;
+  let folderName: string | undefined;
 
-  if (folderPath && !folder) {
-    throw new Error(`Invalid movie folder: ${folderPath}`);
+  if (folderPath && folderPath.includes(path.sep)) {
+    root = path.dirname(folderPath);
+    folderName = path.basename(folderPath);
+  } else if (folderPath) {
+    root = MOVIES_FOLDER;
+    folderName = folderPath;
+  }
+
+  let folder: MovieFolder | undefined;
+
+  if (folderPath) {
+    folder = formatMovieFolder(folderName!, root);
+  }
+
+  if (!folder && !tmdbId) {
+    throw new Error("Invalid folder path or TMDB ID");
   }
 
   const cacheKey = (folder?.name || tmdbId!.toString()).trim().toLowerCase();
@@ -245,12 +267,12 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     tagline: movieInfo?.tagline,
     overview: movieInfo?.overview,
     releaseDate: movieInfo?.release_date,
-    duration,
+    duration: duration,
     voteAverage: movieInfo?.vote_average,
     voteCount: movieInfo?.vote_count,
-    poster,
+    poster: poster,
     posterFilename: movieInfo?.poster_path,
-    backdrop,
+    backdrop: backdrop,
     backdropFilename: movieInfo?.backdrop_path,
     genres: JSON.stringify(movieInfo?.genres || []),
     countries: JSON.stringify(movieInfo?.origin_country || []),
@@ -258,8 +280,6 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   if (!folder) {
     return saveMovie({
-      folder: movieInfo?.title || "unlisted",
-      videoFile: "unlisted",
       cacheKey,
       ...movieData
     })
@@ -323,14 +343,9 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     }));
   }
 
-  let root = MOVIES_FOLDER;
-  if (folder.name.includes("\\")) {
-    root = folder.name.split("\\").slice(0, -1).join("\\");
-  }
-
   return saveMovie({
     folder: folder.name,
-    root,
+    root: root,
     videoFile: folder.videoFile,
     subtitleFiles: JSON.stringify(subtitleFiles),
     sources: JSON.stringify(sources),
@@ -340,10 +355,10 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     audioLanguages: JSON.stringify(metadata?.audioLanguages || []),
     subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
     filesize: metadata?.filesize || 0,
-    selectedAudioLanguage,
-    selectedSubtitleLanguage,
+    selectedAudioLanguage: selectedAudioLanguage,
+    selectedSubtitleLanguage: selectedSubtitleLanguage,
     ohash: metadata?.ohash || "",
-    cacheKey,
+    cacheKey: cacheKey,
     ...movieData
   });
 }

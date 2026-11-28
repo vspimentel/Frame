@@ -37,10 +37,10 @@ export async function makeLocalReview(reviewInput: string, activityId?: number):
     } else {
         activity = saveActivity({
             mediaId: parsedReviewInput.mediaId,
-            apiId: movie.tmbdId || movie.id,
+            mediaApiId: movie.tmbdId || movie.id,
             kind: "movie-watched",
             category: "movie",
-            title: movie.title || movie.folder,
+            title: movie.title || movie.folder!,
             timestamp: today === date ? today.toISOString() : date.toISOString(),
             reviewId: review?.id || null,
         })
@@ -68,7 +68,7 @@ export async function updateLocalReview(reviewInput: string): Promise<ResultResp
         return { success: false, message: "Failed to update review" };
     }
 
-    handlers.onReviewSaved(review.mediaId, review.apiId, review.rating || null);
+    handlers.onReviewSaved(review.mediaId, review.mediaApiId, review.rating || null);
 
     return { success: true, message: "Review updated successfully" };
 }
@@ -86,7 +86,7 @@ export async function deleteActivity(activityId: number): Promise<ResultResponse
         deleteActivityDB(activityId);
         if (activity.reviewId) {
             deleteReview(activity.reviewId);
-            handlers.onReviewDeleted(activity.mediaId, activity.apiId);
+            handlers.onReviewDeleted(activity.mediaId, activity.mediaApiId);
         }
     } catch (error) {
         return { success: false, message: "Failed to delete activity" };
@@ -111,7 +111,7 @@ export async function deleteLocalReview(reviewId: number): Promise<ResultRespons
 
     try {
         deleteReview(reviewId);
-        handlers.onReviewDeleted(review.mediaId, review.apiId);
+        handlers.onReviewDeleted(review.mediaId, review.mediaApiId);
     } catch (error) {
         return { success: false, message: "Failed to delete review" };
     }

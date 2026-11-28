@@ -4,8 +4,8 @@ export function useAddSubtitleFile() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ movieId, folder, subtitleFile }: { movieId: number; folder: string; subtitleFile: File }) => {
-            const result = await window.electron.addSubtitleFile(movieId, folder, subtitleFile);
+        mutationFn: async ({ movieId, subtitleFile }: { movieId: number; subtitleFile: File }) => {
+            const result = await window.electron.addSubtitleFile(movieId, subtitleFile);
 
             if (!result.success) throw new Error(result.message || "Failed to add subtitle file");
 

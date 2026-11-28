@@ -1,8 +1,8 @@
 export type Movie = {
   id: number;
-  folder: string;
+  folder: string | null;
   root: string | null;
-  videoFile: string;
+  videoFile: string | null;
   subtitleFiles: string | null;
   sources: string | null;
   filesize: number | null;
@@ -11,11 +11,11 @@ export type Movie = {
   audioCodecs: string | null;
   audioLanguages: string | null;
   subtitleLanguages: string | null;
-  selectedAudioLanguage: string;
-  selectedSubtitleLanguage: string;
+  selectedAudioLanguage: string | null;
+  selectedSubtitleLanguage: string | null;
   ohash: string | null;
   rating: number | null;
-  cacheKey: string | null;
+  cacheKey: string;
   tmbdId: number | null;
   title: string | null;
   originalTitle: string | null;

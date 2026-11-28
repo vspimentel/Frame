@@ -1,4 +1,4 @@
-import { Review } from "#types/common";
+import { Review } from "#types/history";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 export function useDeleteLocalReview() {

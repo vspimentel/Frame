@@ -11,13 +11,13 @@ export function getReview(where?: SQL): Review | undefined {
     return db().select().from(Review).where(where).get();
 }
 
-export function getReviewsForMedia(mediaId: number, apiId: number): Review[] {
+export function getReviewsForMedia(mediaId: number, mediaApiId: number | null): Review[] {
     return db()
         .select()
         .from(Review)
         .where(and(
             eq(Review.mediaId, mediaId),
-            eq(Review.apiId, apiId)
+            mediaApiId ? eq(Review.mediaApiId, mediaApiId) : undefined
         ))
         .orderBy(desc(Review.date))
         .all();

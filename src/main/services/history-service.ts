@@ -25,21 +25,22 @@ export async function getActivities(page: number, pageSize: number, filters: str
 
         const media: Movie | MovieUnlisted = handler.find((m) => and(
             eq(m.id, row.mediaId),
-            eq(m.tmbdId, row.apiId)
+            row.mediaApiId ? eq(m.tmbdId, row.mediaApiId) : undefined
         )) as Movie | MovieUnlisted;
 
-        const review: Review | undefined = row.reviewId ? getReview(eq(Review.id, row.reviewId)) : undefined;
+        const review = row.reviewId ? getReview(eq(Review.id, row.reviewId)) : undefined;
 
         return {
             id: row.id,
-            letterboxdId: row.letterboxdId ?? undefined,
-            apiId: row.apiId ?? undefined,
+            media,
+            mediaApiId: row.mediaApiId,
             kind: row.kind as Activity["kind"],
             category: row.category as Activity["category"],
-            media: media,
+            title: row.title,
             timestamp: row.timestamp,
-            review: review,
-            duration: row.duration?.toString() ?? undefined
+            letterboxdId: row.letterboxdId,
+            duration: row.duration ? row.duration : null,
+            review,
         }
     })
 
