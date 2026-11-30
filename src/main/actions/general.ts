@@ -8,13 +8,6 @@ import { VIDEO_EXTENSIONS } from "../utils/constants";
 const config = getConfig();
 
 const MOVIES_FOLDER = config.moviesFolder;
-
-/**
- * Opens a local file for a specific movie.
- * @param {string} folder - The name of the movie folder.
- * @param {string} file - The name of the file to open.
- * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
- */
 export async function openLocalFile(library: string, folder: string, file: string, root?: string): Promise<ResultResponse> {
     let libraryFolder: string;
 
@@ -41,12 +34,6 @@ export async function openExternalLink(url: string): Promise<ResultResponse> {
     }
 }
 
-/**
- * Opens the folder for a specific movie.
- * @async
- * @param folder {string} The name of the movie folder to open.
- * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
- */
 export async function openFolder(library: string, folder: string, root?: string): Promise<ResultResponse> {
     let libraryFolder: string;
 

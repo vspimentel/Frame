@@ -6,9 +6,6 @@ import { updateMovieFiles } from "./movie";
 import { DownloadSource, ResultResponse } from "../types/common";
 import { eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
-
-const config = getConfig();
-
 export async function addTorrentFile(movieId: number, sourcePath: string): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 

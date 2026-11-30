@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { getMovie } from "../../database/services/movie-db-service";
 import { OpenSubtitlesDownloadResponse, OpenSubtitlesSearchResult, SubtitleDownloadResult } from "../../types/open-subtitles";
-import { getCachedFile, writeFileCache } from "../cache-service";
+import { getFileCache, writeFileCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
 
@@ -45,7 +45,7 @@ export async function searchSubtitles(movieId: number, language: string): Promis
 
 export async function getSubtitleFile(fileId: number): Promise<SubtitleDownloadResult> {
 
-    let filename = await getCachedFile("subtitles", `${fileId}.srt`);
+    let filename = await getFileCache("subtitles", `${fileId}.srt`);
 
     if (filename) {
         return {

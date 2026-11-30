@@ -1,6 +1,6 @@
 import { AnilistDetailsResponse, AnilistMedia, AnilistResponse, AnilistSearchResponse } from "../../types/anilist";
 import { normalizeTitle, pathToCacheURL, wait } from "../../utils/common";
-import { getCachedImage, getJsonCache, writeImageCache, writeJsonCache } from "../cache-service";
+import { getImageCache, readSafeCache, writeImageCache, writeSafeCache } from "../cache-service";
 
 const ANILIST_REQUEST_INTERVAL_MS = 2_100;
 const ANILIST_MAX_RETRIES = 5;
@@ -78,24 +78,7 @@ export async function requestAniList<T>(query: string, variables: Record<string,
     return request;
 }
 
-async function readCache<T>(dir: string, key: string): Promise<T | undefined> {
-    try {
-        return await getJsonCache<T>(dir, key);
-    } catch (error) {
-        console.warn(`Failed to read cache ${dir}/${key}:`, error);
-        return undefined;
-    }
-}
-
-async function writeCache<T>(dir: string, key: string, value: T): Promise<void> {
-    try {
-        await writeJsonCache<T>(dir, key, value);
-    } catch (error) {
-        console.warn(`Failed to write cache ${dir}/${key}:`, error);
-    }
-}
-
-function pickBestMatch(title: string, candidates: AnilistMedia[]): number | null {
+function pickBestAnilistMatch(title: string, candidates: AnilistMedia[]): number | null {
     if (candidates.length === 0) return null;
     const target = title.toLowerCase();
     const exact = candidates.find((candidate) =>
@@ -115,7 +98,7 @@ export async function searchAnimeIds(folders: string[]): Promise<Map<string, num
     const missing: string[] = [];
 
     await Promise.all([...titles.keys()].map(async (key) => {
-        const cached = await readCache<AnimeSearchResult>("anime-search", key);
+        const cached = await readSafeCache<AnimeSearchResult>("anime-search", key);
         if (cached) resolved.set(key, cached.id);
         else missing.push(key);
     }));
@@ -130,9 +113,9 @@ export async function searchAnimeIds(folders: string[]): Promise<Map<string, num
             const result = await requestAniList<AnilistSearchResponse>(makeSearchQuery(batchTitles), variables);
 
             await Promise.all(batchKeys.map(async (key, index) => {
-                const id = pickBestMatch(batchTitles[index], result[`s${index}`]?.media ?? []);
+                const id = pickBestAnilistMatch(batchTitles[index], result[`s${index}`]?.media ?? []);
                 resolved.set(key, id);
-                await writeCache<AnimeSearchResult>("anime-search", key, { id });
+                await writeSafeCache<AnimeSearchResult>("anime-search", key, { id });
             }));
         } catch (error) {
             console.error("Error searching AniList:", error);
@@ -154,7 +137,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
     const missing: number[] = [];
 
     await Promise.all(uniqueIds.map(async (id) => {
-        const cached = await readCache<AnilistMedia>("anime", String(id));
+        const cached = await readSafeCache<AnilistMedia>("anime", String(id));
         if (cached) details.set(id, cached);
         else missing.push(id);
     }));
@@ -169,7 +152,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
 
             await Promise.all(media.map(async (item) => {
                 details.set(item.id, item);
-                await writeCache<AnilistMedia>("anime", String(item.id), item);
+                await writeSafeCache<AnilistMedia>("anime", String(item.id), item);
             }));
         } catch (error) {
             console.error("Error getting AniList details:", error);
@@ -250,11 +233,10 @@ export function makeDetailsQuery(ids: number[]): string {
         }`;
 }
 
-
 export async function getAnilistImage(imageUrl: string): Promise<{ path: string, filename: string }> {
 
     const imagePath = imageUrl.split("/").pop() || "";
-    let image = await getCachedImage("anime", imageUrl);
+    let image = await getImageCache("anime", imageUrl);
 
     if (!image) {
         const response = await fetch(imageUrl);

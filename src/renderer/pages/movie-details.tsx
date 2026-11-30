@@ -718,7 +718,7 @@ const MovieDetailsPage = () => {
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/50">
                             <Folder size={14} className="text-cyan-100/60" /> Local files
                         </div>
-                        {!movie.videoFile &&
+                        {movie.folder &&
                             <Button
                                 onClick={handleUpdateFiles}
                                 size="xs" type="button"

@@ -2,16 +2,16 @@ import path from "node:path";
 import fs from "fs";
 import { MovieDetails, MovieFolder, MovieImage } from "../../types/movies";
 import pLimit from "p-limit";
-import { getJsonCache } from "../cache-service";
+import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
 import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB, updateMovie as updateMovieDB } from "../../database/services/movie-db-service";
-import { getMovieCredits, getMovieImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, getTMDBImage, searchMovies } from "./tmdb-service";
+import { getMovieCredits, getMovieImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, getTMDBImage, searchMovies, formatMovieImages } from "./tmdb-service";
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
 import { getReviewsForMedia } from "../../database/services/review-db-service";
-import { TMDBCredits, TMDBDetails, TMDBResult, TMDBReview, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
-import { eq, isNull } from "drizzle-orm";
+import { TMDBCredits, TMDBDetails, TMDBMovieImages, TMDBResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
+import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 
 const config = getConfig();
@@ -25,6 +25,7 @@ export async function getMovies(update: boolean): Promise<Movie[]> {
   if (movies.length == 0 || update) return getMoviesFromFolder();
   else return movies;
 }
+
 export async function getMovieDetails(id: number): Promise<MovieDetails | undefined> {
   const movie = getMovieDB(eq(Movie.id, id));
 
@@ -37,19 +38,24 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     myReviews,
   }
 
-  let reviews: TMDBReview[] | undefined = (await getJsonCache<TMDBReviews>("movie-reviews", movie.cacheKey))?.results;
-  if (!reviews) reviews = await getMovieReviews(movie.tmbdId, movie.cacheKey);
+  const tmdbId = movie.tmbdId;
+  const cacheKey = movie.cacheKey;
 
-  let gallery: MovieImage[] = await getMovieImages(movie.tmbdId, "backdrop");
-  gallery = gallery.filter((image) => image.language === null);
+  const [reviews, galleryImages, credits, similarResults] = await Promise.all([
+    (await readSafeCache<TMDBReviews>("movie-reviews", cacheKey))?.results ?? await getMovieReviews(tmdbId, cacheKey),
+    (await readSafeCache<TMDBMovieImages>("movie-images", cacheKey)) ?? await getMovieImages(tmdbId),
+    (await readSafeCache<TMDBCredits>("movie-credits", cacheKey)) ?? await getMovieCredits(tmdbId, cacheKey),
+    (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey))?.results ?? await getSimilarMovies(tmdbId, cacheKey),
+  ]);
 
-  let credits = await getJsonCache<TMDBCredits>("movie-credits", movie.cacheKey);
-  if (!credits) credits = await getMovieCredits(movie.tmbdId, movie.cacheKey);
+  const formattedGalleryImages = formatMovieImages(galleryImages?.posters ?? [], "poster");
 
-  const cast = credits?.cast.sort((a, b) => a.order - b.order) || [];
+  const gallery: MovieImage[] = formattedGalleryImages.filter((image) => image.language === null);
+
+  const cast = [...(credits?.cast ?? [])].sort((a, b) => a.order - b.order);
 
   const importantRoles = ["Writer", "Producer", "Executive Producer", "Screenplay"];
-  const crew = [...(credits?.crew || [])].sort((a, b) => {
+  const crew = [...(credits?.crew ?? [])].sort((a, b) => {
     const aIsDirector = a.job === "Director";
     const bIsDirector = b.job === "Director";
 
@@ -61,13 +67,13 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     const bImportant = importantRoles.includes(b.job);
     if (aImportant && !bImportant) return -1;
     if (!aImportant && bImportant) return 1;
-    if (a.popularity === b.popularity) return a.name.localeCompare(b.name);
-    return b.popularity - a.popularity;
-  }) || [];
 
-  let similar: TMDBResult[] | undefined = (await getJsonCache<TMDBSimilarMovies>("movie-similar", movie.cacheKey))?.results;
-  if (!similar) similar = await getSimilarMovies(movie.tmbdId, movie.cacheKey);
-  similar = similar.map((result) => {
+    if (a.popularity === b.popularity) return a.name.localeCompare(b.name);
+
+    return b.popularity - a.popularity;
+  });
+
+  const similar: TMDBResult[] = (similarResults ?? []).map((result) => {
     const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
@@ -76,36 +82,36 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   return {
     movie: movie,
     myReviews: myReviews,
-    reviews: reviews,
+    reviews: reviews ?? [],
     gallery: gallery,
     cast: cast,
     crew: crew,
     similar: similar,
   };
 }
+
 async function getMoviesFromFolder(): Promise<Movie[]> {
   const movieFolders = await getMovieFolders();
   const limit = pLimit(5);
-  const movies = await Promise.all(
+
+  await Promise.all(
     movieFolders.map((folder) =>
       limit(async () => {
         try {
-          let movieData = getMovieDB(eq(Movie.folder, folder));
-          if (!movieData) movieData = await addMovie(folder)
-          return movieData;
+          if (!getMovieDB(eq(Movie.folder, folder))) await addMovie(folder);
         } catch (error) {
-          console.error(`Failed to process movie folder "${folder}"`);
-          return undefined;
+          console.error(`Failed to process movie folder "${folder}":`, error);
         }
       }),
     ),
-  ).then((results) => results.filter((movie: Movie | undefined) => movie !== undefined));
-  const unlistedMovies = getMoviesDB(isNull(Movie.folder));
-  movies.push(...unlistedMovies);
-  return movies;
+  );
+
+  return getMoviesDB();
 }
 
 async function getMovieFolders(): Promise<string[]> {
+  if (!MOVIES_FOLDER) return [];
+
   const entries = await fs.promises.readdir(MOVIES_FOLDER, {
     withFileTypes: true,
   });
@@ -117,37 +123,37 @@ async function getMovieFolders(): Promise<string[]> {
 
 export function formatMovieFolder(folder: string, root?: string | null): MovieFolder | undefined {
   const folderPath = path.join(root || MOVIES_FOLDER, folder);
+  let files: string[];
+  try {
+    files = fs.readdirSync(folderPath, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+  } catch {
+    return undefined;
+  }
 
-  const videoFiles = fs.readdirSync(folderPath).filter((file) => {
-    const ext = path.extname(file).toLowerCase();
-    return VIDEO_EXTENSIONS.includes(ext);
-  });
-  if (videoFiles.length === 0 || videoFiles.length > 1) return undefined;
+  const withExtension = (extensions: string[]) =>
+    files.filter((file) => extensions.includes(path.extname(file).toLowerCase()));
 
-  const videoFile = videoFiles[0];
-  const subtitlesFiles = fs.readdirSync(folderPath).filter((file) => {
-    const ext = path.extname(file).toLowerCase();
-    return SUBTITLE_EXTENSIONS.includes(ext);
-  });
-
-  const torrentFiles = fs.readdirSync(folderPath).filter((file) => {
-    const ext = path.extname(file).toLowerCase();
-    return ext === ".torrent";
-  });
+  const videoFiles = withExtension(VIDEO_EXTENSIONS);
+  if (videoFiles.length !== 1) return undefined;
 
   return {
     path: folderPath,
     root: root || MOVIES_FOLDER,
     name: folder,
-    videoFile: videoFile,
-    subtitlesFiles: subtitlesFiles,
-    torrentFiles: torrentFiles,
+    videoFile: videoFiles[0],
+    subtitlesFiles: withExtension(SUBTITLE_EXTENSIONS),
+    torrentFiles: withExtension([".torrent"]),
   };
 }
 
 export async function getMovieInfo(folderName: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBDetails }> {
   const cacheKey = (folderName || tmdbId?.toString() || "unknown").trim().toLowerCase();
-  let movieInfo = await getJsonCache<TMDBDetails>("movies", cacheKey);
+
+  let movieInfo = await readSafeCache<TMDBDetails>("movies", cacheKey);
+
+  if (tmdbId && movieInfo && movieInfo.id !== tmdbId) movieInfo = undefined;
 
   if (!movieInfo) {
     if (tmdbId) {
@@ -163,6 +169,7 @@ export async function getMovieInfo(folderName: string, tmdbId?: number): Promise
 
 export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
   let metadata: VideoMetadata | undefined;
+
   try {
     metadata = await getVideoMetadata(folder.path, folder.videoFile);
   } catch (error) {
@@ -247,11 +254,10 @@ export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<
 }
 
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
-
   let root: string | undefined;
   let folderName: string | undefined;
 
-  if (folderPath && folderPath.includes(path.sep)) {
+  if (folderPath && path.isAbsolute(folderPath)) {
     root = path.dirname(folderPath);
     folderName = path.basename(folderPath);
   } else if (folderPath) {
@@ -263,36 +269,32 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   if (folderPath) {
     folder = formatMovieFolder(folderName!, root);
+    if (!folder) throw new Error("Invalid movie folder: it must exist and contain exactly one video file.");
   }
 
   if (!folder && !tmdbId) {
-    throw new Error("Invalid folder path or TMDB ID was not provided.");
+    throw new Error("A valid folder or a TMDB ID is required.");
   }
 
   const { cacheKey, movieInfo } = await getMovieInfo(folder?.name || "", tmdbId);
 
   const movieData = await formatMovieInfo(movieInfo);
 
+  const sameMovie = movieInfo?.id ? getMoviesDB(eq(Movie.tmbdId, movieInfo.id)) : [];
+
   if (!folder) {
-    const existingUnlisted = movieInfo?.id
-      ? getMoviesDB(eq(Movie.tmbdId, movieInfo.id)).find((existing) => !existing.folder)
-      : undefined;
-    if (existingUnlisted) {
-      const updated = updateMovieDB(existingUnlisted.id, { cacheKey, ...movieData });
-      if (updated) return updated;
-    }
+    if (sameMovie.length > 0) throw new Error("This movie is already in your library.");
 
     return saveMovie({
+      ...movieData,
       cacheKey,
-      ...movieData
-    })
+    });
   }
-  const metadata = await getMovieMetadata(folder, movieInfo);
-  const movieDataWithMetadata = { cacheKey, ...movieData, ...metadata };
 
-  const existingUnlisted = movieInfo?.id
-    ? getMoviesDB(eq(Movie.tmbdId, movieInfo.id)).find((existing) => !existing.folder)
-    : undefined;
+  const metadata = await getMovieMetadata(folder, movieInfo);
+  const movieDataWithMetadata = { ...movieData, ...metadata, cacheKey };
+
+  const existingUnlisted = sameMovie.find((existing) => !existing.folder);
   if (existingUnlisted) {
     const updated = updateMovieDB(existingUnlisted.id, movieDataWithMetadata);
     if (updated) return updated;

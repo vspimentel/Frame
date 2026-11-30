@@ -132,15 +132,6 @@ function trackVLC(child: ChildProcess, port: number, password: string, start: nu
     })
 }
 
-/**
- * Plays a movie file using the default system player.
- * @async
- * @param movieId {number} The ID of the movie to play.
- * @param subtitle {string} The language code of the subtitle to use, or the name of the subtitle file.
- * @param audio {string} The language code of the audio track to use.
- * @param continuePlaying {boolean} Whether to continue playing the movie from where it left off.
- * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
- */
 export async function playMovie(parent: BrowserWindow, movieId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 
@@ -220,13 +211,6 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
     }
 }
 
-/**
- * Fetches detailed movie information from TMDB for a given movie ID and updates the movie record in the database.
- * @async
- * @param {number} movieId - The ID of the movie in the database to update.
- * @param {number} tmbdId - The TMDB ID of the movie to fetch information for.
- * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
- */
 export async function changeMovie(movieId: number, tmbdId: number): Promise<ResultResponse> {
     const movieInfo = await getMovieTMDBInfo(tmbdId, movieId.toString());
 
@@ -278,14 +262,6 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
     return { success: true, message: "Movie updated successfully" };
 }
 
-/**
- * Fetches a new poster for a given movie and updates the movie record in the database.
- * @async
- * @param {number} movieId - The ID of the movie in the database to update.
- * @param {string} imagePath - The path to the new poster image.
- * @param {string} type - The type of the image to change.
- * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
- */
 export async function changeMovieImage(movieId: number, imagePath: string, type: string): Promise<ResultResponse> {
     const image = await getTMDBImage(imagePath);
 

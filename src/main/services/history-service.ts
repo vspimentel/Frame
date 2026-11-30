@@ -8,13 +8,6 @@ import { getReview } from "../database/services/review-db-service";
 import { and, eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";
 
-
-/**
- * Retrieves a list of activities with pagination.
- * @param {number} page - The page number for pagination.
- * @param {number} pageSize - The number of activities to retrieve per page.
- * @returns {Promise<Activity[]>} A promise that resolves to the list of activities.
- */
 export async function getActivities(page: number, pageSize: number, filters: string): Promise<Activity[]> {
     const parsedFilters = JSON.parse(filters) as ActivityFilters;
     const activityRows = getPagedActivities(page, pageSize, parsedFilters);
