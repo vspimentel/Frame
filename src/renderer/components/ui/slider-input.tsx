@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Slider } from "./slider";
 
-const SliderInput = ({ value, min, max, onCommit }: { value: [number, number]; min: number; max: number; onCommit: (value: [number, number]) => void }) => {
+const SliderInput = ({ label, value, min, max, onCommit }: { label: string; value: [number, number]; min: number; max: number; onCommit: (value: [number, number]) => void }) => {
     const [draft, setDraft] = useState<[number, number]>(value);
 
     useEffect(() => {
@@ -11,7 +11,7 @@ const SliderInput = ({ value, min, max, onCommit }: { value: [number, number]; m
     return (
         <div className="space-y-3">
             <div className="flex justify-between text-xs text-white/55">
-                <span>Year range</span>
+                <span>{label}</span>
                 <span className="tabular-nums text-white/75">
                     {draft[0]} - {draft[1]}
                 </span>

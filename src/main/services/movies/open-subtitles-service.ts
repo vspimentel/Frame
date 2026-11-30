@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
-import { getMovie } from "../database/services/movie-db-service";
-import { OpenSubtitlesDownloadResponse, OpenSubtitlesSearchResult, SubtitleDownloadResult } from "../types/open-subtitles";
-import { getCachedFile, writeFileCache } from "./cache-service";
-import { getConfig } from "./config-service";
-import { Movie } from "../database/schema/movie";
+import { getMovie } from "../../database/services/movie-db-service";
+import { OpenSubtitlesDownloadResponse, OpenSubtitlesSearchResult, SubtitleDownloadResult } from "../../types/open-subtitles";
+import { getCachedFile, writeFileCache } from "../cache-service";
+import { getConfig } from "../config-service";
+import { Movie } from "../../database/schema/movie";
 
 const config = getConfig();
 

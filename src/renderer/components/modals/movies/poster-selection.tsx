@@ -49,8 +49,8 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
 
     const [selectedPoster, setSelectedPoster] = useState<MovieImage | null>(null);
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
-    const [localImageFile, setLocalImageFile] = useState<string | null>(null);
     const localImageInputRef = useRef<HTMLInputElement>(null);
+    const isLocalPoster = movie.posterFilename?.startsWith(`${movie.id}-poster-`) ?? false;
 
     useEffect(() => {
         if (movie.posterFilename) {
@@ -62,11 +62,6 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
             setSelectedLanguage(previewGroup?.code || null);
         }
     }, [posterGroups, previewPoster, previewGroup, movie.posterFilename]);
-
-    useEffect(() => {
-        if (selectedPoster || !movie.poster) return;
-        setLocalImageFile(movie.poster);
-    }, [selectedPoster, movie.poster]);
 
     const handleSelectPoster = (poster: MovieImage, language: string | null) => {
         setSelectedPoster(poster);
@@ -199,9 +194,9 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                                         onError={(event) => { event.currentTarget.style.display = "none"; }}
                                     />
                                 )}
-                                {localImageFile && (
+                                {!selectedPoster && isLocalPoster && movie.poster && (
                                     <img
-                                        src={localImageFile}
+                                        src={movie.poster}
                                         className="absolute inset-0 h-full w-full object-cover"
                                         onError={(event) => { event.currentTarget.style.display = "none"; }}
                                     />
@@ -212,7 +207,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">Poster information</div>
                             <div className="mt-2 flex flex-nowrap items-center gap-2 whitespace-nowrap text-[10px] text-white/70">
                                 <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">
-                                    {localImageFile ? "LC" : selectedLanguage?.toUpperCase()}
+                                    {isLocalPoster && !selectedPoster ? "LOCAL" : selectedLanguage?.toUpperCase()}
                                 </span>
                                 <span>{selectedPoster ? `Dimensions: ${selectedPoster.width} × ${selectedPoster.height} px` : "Dimensions unavailable"}</span>
                             </div>

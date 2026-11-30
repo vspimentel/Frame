@@ -2,14 +2,14 @@ import './setup'
 import path from "path";
 import { app, protocol, net, BrowserWindow } from "electron";
 import { ipcMainHandle } from "./utils/electron";
-import { getMovie, getMovieDetails, getMovies } from "./services/movies-service";
+import { getMovieDetails, getMovies } from "./services/movies/movies-service";
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
-import { getMovieImages, getTrendingMovies, searchMovies } from './services/tmdb-service';
+import { getMovieImages, getTrendingMovies, searchMovies } from './services/movies/tmdb-service';
 import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, selectLocalMovieImage, updateMovieFiles } from './actions/movie';
-import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/letterboxd-service';
-import { searchSubtitles } from './services/open-subtitles-service';
+import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/movies/letterboxd-service';
+import { searchSubtitles } from './services/movies/open-subtitles-service';
 import { getConfig, setConfig } from './services/config-service';
 import { addSubtitleFile, saveSubtitleFile, testSubtitle } from './actions/subtitles';
 import { addDownloadLink, addTorrentFile, deleteSource } from './actions/sources';
@@ -17,6 +17,7 @@ import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
+import { getAnimeDetails, getAnimeList } from './services/anime/anime-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -102,10 +103,6 @@ async function createWindow() {
     return await getMovieDetails(args.id);
   });
 
-  ipcMainHandle("getMovie", async (args) => {
-    return await getMovie(args.id);
-  });
-
   ipcMainHandle("searchMovies", async (args) => {
     return await searchMovies(args.title);
   });
@@ -116,6 +113,15 @@ async function createWindow() {
 
   ipcMainHandle("getTrendingMovies", async () => {
     return await getTrendingMovies();
+  });
+
+  // Anime services
+  ipcMainHandle("getAnimeList", async () => {
+    return await getAnimeList();
+  });
+
+  ipcMainHandle("getAnimeDetails", async (args) => {
+    return await getAnimeDetails(args.id);
   });
 
   // Options services

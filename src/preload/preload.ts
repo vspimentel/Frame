@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
-import { PlaybackResult } from "../main/types/movies";
+import { PlaybackResult } from "../main/types/common";
 
 contextBridge.exposeInMainWorld("electron", {
   // Window actions
@@ -21,10 +21,13 @@ contextBridge.exposeInMainWorld("electron", {
   // Movie services
   getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
   getMovieDetails: (id: number) => ipcInvoke("getMovieDetails", { id }),
-  getMovie: (id: number) => ipcInvoke("getMovie", { id }),
   searchMovies: (title: string) => ipcInvoke("searchMovies", { title }),
   getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
   getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
+
+  // Anime services
+  getAnimeList: () => ipcInvoke("getAnimeList"),
+  getAnimeDetails: (id: number) => ipcInvoke("getAnimeDetails", { id }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),

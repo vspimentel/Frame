@@ -98,8 +98,10 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
                                 </span>
                             </InputGroupAddon>
                         </InputGroup>
-                        <Field className="mt-3 gap-1.5">
-                            <FieldLabel htmlFor="new-movie-folder">Movie folder</FieldLabel>
+                        <Field className="mt-3">
+                            <FieldLabel>
+                                Movie folder
+                            </FieldLabel>
                             <InputGroup className="h-10 rounded-xl border border-white/10 bg-white/4 px-2 text-sm text-white/60">
                                 <InputGroupAddon>
                                     <FolderOpen size={15} />

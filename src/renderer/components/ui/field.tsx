@@ -77,7 +77,7 @@ function Field({
       role="group"
       data-slot="field"
       data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
+      className={cn(fieldVariants({ orientation }), className, "flex flex-col gap-1.5")}
       {...props}
     />
   )

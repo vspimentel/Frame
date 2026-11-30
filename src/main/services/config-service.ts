@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { app, Result } from "electron";
+import { app } from "electron";
 import { AppConfig, ResultResponse } from "../types/common";
 
 /**
@@ -23,6 +23,7 @@ export function getConfig(): AppConfig {
     tmdbApiKey: config.tmdbApiKey ? config.tmdbApiKey : "",
     openSubtitlesApiKey: config.openSubtitlesApiKey ? config.openSubtitlesApiKey : "",
     moviesFolder: config.moviesFolder ? config.moviesFolder : "",
+    animeFolder: config.animeFolder ? config.animeFolder : "",
     VLCPath: config.VLCPath ? config.VLCPath : "",
     preferences: {
       reviewWith: config.preferences?.reviewWith ? config.preferences.reviewWith : "letterboxd",
@@ -54,6 +55,7 @@ export function setConfig(newConfig: string): ResultResponse {
     tmdbApiKey: parsedConfig.tmdbApiKey ? parsedConfig.tmdbApiKey : config.tmdbApiKey,
     openSubtitlesApiKey: parsedConfig.openSubtitlesApiKey ? parsedConfig.openSubtitlesApiKey : config.openSubtitlesApiKey,
     moviesFolder: parsedConfig.moviesFolder ? parsedConfig.moviesFolder : config.moviesFolder,
+    animeFolder: parsedConfig.animeFolder ? parsedConfig.animeFolder : config.animeFolder,
     VLCPath: parsedConfig.VLCPath ? parsedConfig.VLCPath : config.VLCPath,
     preferences: {
       reviewWith: parsedConfig.preferences?.reviewWith ? parsedConfig.preferences.reviewWith : config.preferences.reviewWith,

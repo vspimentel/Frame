@@ -13,6 +13,7 @@ export type Movie = {
   subtitleLanguages: string | null;
   selectedAudioLanguage: string | null;
   selectedSubtitleLanguage: string | null;
+  lastPlaytime: number | null;
   ohash: string | null;
   rating: number | null;
   cacheKey: string;

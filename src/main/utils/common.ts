@@ -3,7 +3,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import net from "node:net";
-import { PARTITION } from "../services/letterboxd-service";
+import { PARTITION } from "../services/movies/letterboxd-service";
 
 /**
  * Checks if the application is running in development mode.
@@ -57,11 +57,13 @@ export function hiddenWindow(): BrowserWindow {
   });
 }
 
-export function normalizeTitle(s: string): string {
-  return s.normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+export function normalizeTitle(value: string): string {
+  return (value ?? "")
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{N}'’!?-]+/gu, " ")
     .trim();
 }
 
@@ -77,3 +79,6 @@ export function getFreePort(): Promise<number> {
     })
   })
 }
+
+
+export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

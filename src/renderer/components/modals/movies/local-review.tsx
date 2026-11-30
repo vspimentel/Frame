@@ -94,7 +94,7 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
 
                 <div className="space-y-5 overflow-y-auto px-6 py-5">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <Field className="flex flex-col gap-1.5">
+                        <Field>
                             <FieldLabel>
                                 Rating <span className="text-white/35">(0-{maxRating})</span>
                             </FieldLabel>

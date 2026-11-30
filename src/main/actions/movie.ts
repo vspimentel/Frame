@@ -1,17 +1,16 @@
 import path from "node:path";
 import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
-import { getMovieMetadata, getSubtitleLanguage, ohash } from "../services/metadata-service";
-import { addMovie, formatMovieFolder } from "../services/movies-service";
-import { DownloadSource, ResultResponse, SubtitleFile } from "../types/common";
-import { MovieMetadata, PlaybackResult } from "../types/movies";
+import { ohash } from "../services/metadata-service";
+import { addMovie, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata } from "../services/movies/movies-service";
+import { PlaybackResult, ResultResponse } from "../types/common";
 import crypto from "node:crypto";
 import { getConfig } from "../services/config-service";
-import { getMovieInfo, getTMDBImage } from "../services/tmdb-service";
+import { getMovieInfo as getMovieTMDBInfo, getTMDBImage } from "../services/movies/tmdb-service";
 import { ChildProcess, spawn } from "node:child_process";
 import langs from "langs";
 import { and, eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
-import { ensureDirectory, getFreePort, pathToCacheURL } from "../utils/common";
+import { getFreePort, pathToCacheURL } from "../utils/common";
 import { BrowserWindow } from "electron";
 import { ipcWebContentsSend } from "../utils/electron";
 import { copyFile, stat } from "node:fs/promises";
@@ -27,8 +26,6 @@ import { cacheRoot } from "../services/cache-service";
 const config = getConfig();
 
 const VLC_PATH = config.VLCPath;
-const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
-const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
 
 export async function addFolder(movieId: number, folderPath: string): Promise<ResultResponse> {
 
@@ -61,7 +58,9 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
     if (!movie) return { success: false, message: "Movie not found" };
 
     try {
-        if (!movie.folder || !movie.root) throw new Error("Movie folder or root is not set");
+        if (!movie.folder || !movie.root) {
+            return { success: false, message: "Movie folder or root is not set" };
+        }
         await stat(path.join(movie.root, movie.folder));
     } catch (error) {
         updateMovie(movieId, {
@@ -86,80 +85,15 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
 
     if (!formattedFolder) return { success: false, message: "Invalid movie folder" };
 
-    const folderPath = path.join(formattedFolder?.root, formattedFolder?.name);
-
-    let metadata: MovieMetadata | undefined;
+    const { cacheKey, movieInfo } = await getMovieInfo(formattedFolder.name, movie.tmbdId || undefined);
+    const movieData = await formatMovieInfo(movieInfo);
+    const metadata = await getMovieMetadata(formattedFolder, movieInfo);
 
     try {
-        metadata = await getMovieMetadata(folderPath, formattedFolder!.videoFile);
+        updateMovie(movieId, { cacheKey, ...movieData, ...metadata });
     } catch (error) {
-        console.error(`Failed to get metadata for movie "${movie.folder}":`, error);
+        return { success: false, message: `Failed to update movie files: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
-
-    let subtitleFiles: SubtitleFile[] = [];
-
-    if (formattedFolder.subtitlesFiles.length > 0) {
-        subtitleFiles = formattedFolder.subtitlesFiles.map((subtitleFile, index) => {
-            try {
-                const language = getSubtitleLanguage(folderPath, subtitleFile);
-                return {
-                    file: subtitleFile,
-                    language: `${language}-${index + 1}`,
-                };
-            } catch (error) {
-                console.error(`Failed to read subtitle language for movie "${movie.folder}" and subtitle file "${subtitleFile}":`, error);
-                return {
-                    file: subtitleFile,
-                    language: `und-${index + 1}`,
-                };
-            }
-        });
-    }
-
-    const selectPreferredLanguage = (available: string[], preferred: string[]): string => {
-        for (let preferredLang of preferred) {
-            if (preferredLang === "original") preferredLang = movie.originalLanguage || "";
-            for (const availableLang of available) {
-                if (availableLang.split("-")[0] === preferredLang) {
-                    return availableLang;
-                }
-            }
-        }
-        return available[0] || "";
-    };
-
-    const availableSubtitleLanguages = [
-        ...new Set([
-            ...subtitleFiles.map((subtitle) => subtitle.language),
-            ...(metadata?.subtitleLanguages || [])
-        ])
-    ];
-    const selectedAudioLanguage = selectPreferredLanguage(metadata?.audioLanguages || [], preferredAudioLanguages);
-    const selectedSubtitleLanguage = selectPreferredLanguage(availableSubtitleLanguages || [], preferredSubtitleLanguages);
-
-
-    let sources: DownloadSource[] = [];
-
-    if (formattedFolder.torrentFiles.length > 0) {
-        sources = formattedFolder.torrentFiles.map((torrentFile) => ({
-            type: "torrent",
-            source: torrentFile,
-        }));
-    }
-
-    updateMovie(movieId, {
-        filesize: metadata?.filesize || null,
-        videoFile: formattedFolder.videoFile,
-        subtitleFiles: JSON.stringify(subtitleFiles),
-        sources: JSON.stringify(sources),
-        resolution: JSON.stringify(metadata?.resolution || { tag: "", width: 0, height: 0 }),
-        videoCodec: metadata?.videoCodec || "",
-        audioCodecs: JSON.stringify(metadata?.audioCodecs || []),
-        audioLanguages: JSON.stringify(metadata?.audioLanguages || []),
-        subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
-        selectedAudioLanguage: selectedAudioLanguage,
-        selectedSubtitleLanguage: selectedSubtitleLanguage,
-    });
 
     return { success: true, message: "Movie data updated successfully" };
 }
@@ -294,7 +228,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
  * @returns {Promise<ResultResponse>} A promise that resolves to a ResultResponse indicating success or failure of the operation.
  */
 export async function changeMovie(movieId: number, tmbdId: number): Promise<ResultResponse> {
-    const movieInfo = await getMovieInfo(tmbdId, movieId.toString());
+    const movieInfo = await getMovieTMDBInfo(tmbdId, movieId.toString());
 
     if (!movieInfo) return { success: false, message: `Failed to retrieve movie info for ID ${tmbdId}` };
 

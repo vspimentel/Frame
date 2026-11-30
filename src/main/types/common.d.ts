@@ -2,6 +2,7 @@ export type AppConfig = {
   tmdbApiKey: string;
   openSubtitlesApiKey: string;
   moviesFolder: string;
+  animeFolder: string;
   VLCPath: string;
   preferences: {
     reviewWith: string;
@@ -10,6 +11,22 @@ export type AppConfig = {
     subtitleLanguage: string[];
   }
 };
+
+export type VideoMetadata = {
+  filesize: number;
+  ohash: string;
+  resolution: MovieResolution;
+  videoCodec?: string;
+  audioCodecs: string[];
+  audioLanguages: string[];
+  subtitleLanguages: string[];
+}
+
+export type PlaybackResult = {
+  lastTime: number;
+  length: number;
+  finished: boolean;
+}
 
 export type ResultResponse = {
   success: boolean;

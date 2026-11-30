@@ -1,36 +1,44 @@
 import { app, BrowserWindow, ipcMain, IpcMainEvent, session } from "electron";
 import path from "node:path";
-import AdmZip from 'adm-zip';
-import fs from 'node:fs/promises';
-import { parse } from 'csv-parse/sync';
-import { normalizeTitle } from "../utils/common";
-import { getMovie, getMovies, updateMovie } from "../database/services/movie-db-service";
-import { ResultResponse } from "../types/common";
-import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../types/letterboxd";
-import { searchMovies } from "./tmdb-service";
-import { deleteReview, getReview, getReviewsForMedia, saveReview, updateReview } from "../database/services/review-db-service";
-import { Review } from "../database/schema/review";
-import { getActivities, saveActivity, updateActivity } from "../database/services/activity-db-service";
+import AdmZip from "adm-zip";
+import fs from "node:fs/promises";
+import { parse } from "csv-parse/sync";
+import { normalizeTitle } from "../../utils/common";
+import { getMovie, getMovies, updateMovie } from "../../database/services/movie-db-service";
+import { ResultResponse } from "../../types/common";
+import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
+import { TMDBResult } from "../../types/tmdb";
+import { deleteReview, getReview, getReviewsForMedia, saveReview, updateReview } from "../../database/services/review-db-service";
+import { Review } from "../../database/schema/review";
+import { deleteActivity, getActivities, saveActivity, updateActivity } from "../../database/services/activity-db-service";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { Activity } from "../database/schema/activity";
+import { Activity } from "../../database/schema/activity";
 import pLimit from "p-limit";
-import { mediaHandlers } from "../utils/handlers";
-import { deleteActivity } from "../actions/history";
-import { Movie } from "../database/schema/movie";
-import console from "node:console";
-
+import { mediaHandlers } from "../../utils/handlers";
+import { Movie } from "../../database/schema/movie";
+import { searchMovies } from "./tmdb-service";
 
 const SIGN_IN_URL = "https://letterboxd.com/sign-in/";
 const EXPORT_URL = "https://letterboxd.com/settings/data/";
-const SAVE_PATH = '/api/v0/production-log-entries';
+const SAVE_PATH = "/api/v0/production-log-entries";
 const SITE = "https://letterboxd.com";
 const AUTH_COOKIE = "letterboxd.user";
 const USERNAME_COOKIE = "letterboxd.signed.in.as";
-const AUTH_COOKIES = [AUTH_COOKIE, 'letterboxd.user.CURRENT', USERNAME_COOKIE];
+const AUTH_COOKIES = [AUTH_COOKIE, "letterboxd.user.CURRENT", USERNAME_COOKIE];
 
 export const PARTITION = "persist:letterboxd";
 
 const ses = () => session.fromPartition(PARTITION);
+
+const toStoredRating = (rating: string | number) => Number(rating) * 2 * 10;
+
+const titleKey = (title: string) => normalizeTitle(title).toLowerCase();
+
+function toISO(value?: string): string | null {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
 
 async function getLetterboxdUsername(): Promise<string | null> {
     const [cookie] = await ses().cookies.get({ url: SITE, name: USERNAME_COOKIE });
@@ -61,28 +69,28 @@ export async function loginToLetterboxd(parent: BrowserWindow): Promise<string |
         const cookies = ses().cookies;
         let finished = false;
 
-        const onCookieChanged = (_event: Electron.Event, cookie: Electron.Cookie, _cause: string, removed: boolean) => {
-            if (!removed && cookie.name === AUTH_COOKIE) checkLogin(true);
-        }
-
-        const checkLogin = async (ok: boolean) => {
+        const finish = (username: string | null) => {
             if (finished) return;
             finished = true;
             cookies.removeListener("changed", onCookieChanged);
-            const username = ok ? await getLetterboxdUsername() : null;
             resolve(username);
             if (!win.isDestroyed()) win.close();
-        }
+        };
+
+        const onCookieChanged = async (_event: Electron.Event, cookie: Electron.Cookie, _cause: string, removed: boolean) => {
+            if (removed || (cookie.name !== AUTH_COOKIE && cookie.name !== USERNAME_COOKIE)) return;
+            const username = await isLoggedInToLetterboxd();
+            if (username) finish(username);
+        };
 
         cookies.on("changed", onCookieChanged);
 
-        win.on("closed", () => {
-            checkLogin(false);
-        });
+        win.on("closed", () => finish(null));
 
-        win.loadURL(SIGN_IN_URL).catch(() => { })
-    })
+        win.loadURL(SIGN_IN_URL).catch(() => { });
+    });
 }
+
 export async function logoutFromLetterboxd(): Promise<void> {
     await Promise.all(AUTH_COOKIES.map(cookieName => ses().cookies.remove(SITE, cookieName)));
 }
@@ -91,67 +99,67 @@ function extractRowsFromCSVFile<T>(zipPath: string, fileName: string): T[] {
     const csv = new AdmZip(zipPath).getEntry(fileName);
     if (!csv) throw new Error(`File ${fileName} not found in the ZIP file`);
     const text = csv.getData().toString("utf-8");
-    const rows = parse(text, { columns: true, skip_empty_lines: true, bom: true }) as T[];
-    return rows;
+    return parse(text, { columns: true, skip_empty_lines: true, bom: true }) as T[];
 }
 
 async function matchAndUpdateRatings(file: string): Promise<number> {
     const movies = getMovies();
-
     const ratings = extractRowsFromCSVFile<RatingRow>(file, "ratings.csv");
 
     const index = new Map<string, RatingRow[]>();
     for (const rating of ratings) {
-        const key = normalizeTitle(rating.Name);
-        index.set(key, [...(index.get(key) || []), rating]);
+        const key = titleKey(rating.Name);
+        const list = index.get(key);
+        if (list) list.push(rating);
+        else index.set(key, [rating]);
     }
 
-    let updated: number = 0;
+    let updated = 0;
 
     for (const movie of movies) {
-        if (!movie.title) continue;
+        const keys = new Set([movie.title, movie.originalTitle].filter((t): t is string => !!t).map(titleKey));
+        const candidates = [...keys].flatMap((key) => index.get(key) ?? []);
+        if (!candidates.length) continue;
 
-        const key = normalizeTitle(movie.title);
-        const candidates = index.get(key);
-        if (!candidates?.length) continue;
-
-        const movieYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear().toString() : undefined;
+        const movieYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : NaN;
         let pick: RatingRow | undefined;
 
-        if (candidates && movieYear) {
+        if (!Number.isNaN(movieYear)) {
             pick = candidates
-                .filter((c) => Math.abs(Number(c.Year) - Number(movieYear)) <= 1)
-                .sort((a, b) => Math.abs(Number(a.Year) - Number(movieYear)) - Math.abs(Number(b.Year) - Number(movieYear)))[0];
+                .filter((c) => Math.abs(Number(c.Year) - movieYear) <= 1)
+                .sort((a, b) => Math.abs(Number(a.Year) - movieYear) - Math.abs(Number(b.Year) - movieYear))[0];
         } else {
-            pick = candidates?.[0];
+            pick = candidates[0];
         }
 
-        if (pick) {
-            if (movie.rating === Number(pick.Rating) * 2 * 10) continue;
-            console.log(`Updating rating for ${movie.title} (${movieYear}) from ${movie.rating} to ${Number(pick.Rating) * 2 * 10}`);
-            const reviews = getReviewsForMedia(movie.id, movie.tmbdId || movie.id)
-                .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-            const lastReview = reviews[0];
-            const letterboxdId = pick["Letterboxd URI"].split("/").filter(Boolean).pop() || null;
-            if (!lastReview || (lastReview.date !== pick.Date && lastReview.rating !== Number(pick.Rating) * 2 * 10)) {
-                saveReview({
-                    mediaId: movie.id,
-                    mediaApiId: movie.tmbdId,
-                    type: "movie",
-                    letterboxdId: letterboxdId,
-                    date: pick.Date,
-                    rating: Number(pick.Rating) * 2 * 10,
-                    review: null,
-                });
-            }
-            updateMovie(movie.id, { rating: Number(pick.Rating) * 2 * 10 });
-            updated++;
+        if (!pick) continue;
+
+        const newRating = toStoredRating(pick.Rating);
+        if (Number.isNaN(newRating) || movie.rating === newRating) continue;
+
+        console.log(`Updating rating for ${movie.title} (${movieYear}) from ${movie.rating} to ${newRating}`);
+
+        const lastReview = getReviewsForMedia(movie.id, movie.tmbdId || movie.id)
+            .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
+
+        if (!lastReview || lastReview.rating !== newRating) {
+            saveReview({
+                mediaId: movie.id,
+                mediaApiId: movie.tmbdId,
+                type: "movie",
+                letterboxdId: pick["Letterboxd URI"].split("/").filter(Boolean).pop() || null,
+                date: toISO(pick.Date) ?? new Date().toISOString(),
+                rating: newRating,
+                review: null,
+            });
         }
+
+        updateMovie(movie.id, { rating: newRating });
+        updated++;
     }
 
     return updated;
 }
-
 
 async function searchAndUpdateActivities(file: string): Promise<number> {
     const activityRows = extractRowsFromCSVFile<ActivityRow>(file, "diary.csv");
@@ -161,7 +169,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         const parts = url.split("/").filter(Boolean);
         if (parts.length < 2) return null;
         return parts[parts.length - 1];
-    }
+    };
 
     const handler = mediaHandlers.movie;
 
@@ -176,16 +184,18 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         getActivities(and(
             eq(Activity.kind, "movie-watched"),
             isNotNull(Activity.letterboxdId),
-        )).map((a) => [a.letterboxdId!, a] as const)
+        ))
+            .filter((a) => !!a.letterboxdId)
+            .map((a) => [a.letterboxdId!, a] as const)
     );
 
     const remoteActivities = new Set(
         activityRows.map((r) => extractId(r["Letterboxd URI"])).filter((id): id is string => !!id)
     );
 
-    const activitiesToDelete = [...localActivities.values()].filter(
-        (a) => !remoteActivities.has(a.letterboxdId!)
-    );
+    const activitiesToDelete = remoteActivities.size === 0
+        ? []
+        : [...localActivities.values()].filter((a) => !remoteActivities.has(a.letterboxdId!));
 
     const activitiesToCreate = activityRows.filter((r) => {
         const id = extractId(r["Letterboxd URI"]);
@@ -193,13 +203,28 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
     });
 
     const limit = pLimit(5);
+    const searchCache = new Map<string, Promise<TMDBResult | undefined>>();
+    const findOnTMDB = (name: string, year: string) => {
+        const key = `${name}|${year}`;
+        let request = searchCache.get(key);
+        if (!request) {
+            request = limit(async () => {
+                try {
+                    return (await searchMovies(name, Number(year) || undefined))[0];
+                } catch (error) {
+                    console.error(`TMDB search failed for "${name}" (${year}):`, error);
+                    return undefined;
+                }
+            });
+            searchCache.set(key, request);
+        }
+        return request;
+    };
+
     const tmdbResults = new Map(
         await Promise.all(
-            activitiesToCreate.map((row) =>
-                limit(async () => {
-                    const results = await searchMovies(row.Name, Number(row.Year));
-                    return [extractId(row["Letterboxd URI"])!, results[0]] as const;
-                })
+            activitiesToCreate.map(async (row) =>
+                [extractId(row["Letterboxd URI"])!, await findOnTMDB(row.Name, row.Year)] as const
             )
         )
     );
@@ -210,11 +235,14 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         const letterboxdId = extractId(row["Letterboxd URI"]);
         if (!letterboxdId) continue;
 
+        const date = toISO(row.Date);
+        if (!date) continue;
+
         const reviewRow = remoteReviews.get(letterboxdId);
-        const rating = reviewRow?.Rating ? Number(reviewRow.Rating) * 2 * 10 :
-            row.Rating ? Number(row.Rating) * 2 * 10 : null;
+        const rating = reviewRow?.Rating ? toStoredRating(reviewRow.Rating) :
+            row.Rating ? toStoredRating(row.Rating) : null;
         const text = reviewRow?.Review || null;
-        const date = new Date(row.Date).toISOString();
+        const hasRemoteReview = rating !== null || text !== null;
 
         const localActivity = localActivities.get(letterboxdId);
 
@@ -222,22 +250,23 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             const resolved = handler.resolve(localActivity.mediaId, localActivity.mediaApiId);
             if (!resolved) continue;
 
-            if (localActivity.mediaId !== resolved.media.id) {
-                updateActivity(localActivity.id, { mediaId: resolved.media.id });
+            const mediaId = resolved.media.id;
+
+            if (localActivity.mediaId !== mediaId) {
+                updateActivity(localActivity.id, { mediaId });
             }
 
             const localReview = localActivity.reviewId
                 ? getReview(eq(Review.id, localActivity.reviewId))
                 : undefined;
 
-            if (localReview && localReview.mediaId !== resolved.media.id) {
+            if (localReview && localReview.mediaId !== mediaId) {
                 const localReviews = getReviewsForMedia(localActivity.mediaId, localActivity.mediaApiId);
                 for (const review of localReviews) {
-                    updateReview(review.id, { mediaId: resolved.media.id });
+                    updateReview(review.id, { mediaId });
                 }
             }
 
-            const hasRemoteReview = rating !== null || text !== null;
             let changed = false;
 
             if (!hasRemoteReview) {
@@ -245,20 +274,20 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                     console.log(`Deleting review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     if (localReview) deleteReview(localReview.id);
                     updateActivity(localActivity.id, { reviewId: null });
-                    handler.onReviewDeleted(localActivity.mediaId, localActivity.mediaApiId);
+                    handler.onReviewDeleted(mediaId, localActivity.mediaApiId);
                     changed = true;
                 }
             } else if (localReview) {
                 if (localReview.rating !== rating || (localReview.review || null) !== text) {
                     console.log(`Updating review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     updateReview(localReview.id, { rating, review: text });
-                    handler.onReviewSaved(localActivity.mediaId, localActivity.mediaApiId, rating);
+                    handler.onReviewSaved(mediaId, localActivity.mediaApiId, rating);
                     changed = true;
                 }
             } else {
                 console.log(`Creating review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                 const newReview = saveReview({
-                    mediaId: resolved.media.id,
+                    mediaId,
                     type: "movie",
                     mediaApiId: resolved.media.tmbdId,
                     letterboxdId,
@@ -267,7 +296,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                     review: text,
                 });
                 updateActivity(localActivity.id, { reviewId: newReview.id });
-                handler.onReviewSaved(localActivity.mediaId, localActivity.mediaApiId, rating);
+                handler.onReviewSaved(mediaId, localActivity.mediaApiId, rating);
                 changed = true;
             }
 
@@ -282,15 +311,17 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
 
         console.log(`Creating activity for ${movie.title} (Letterboxd ID: ${letterboxdId})`);
 
-        const newReview = saveReview({
-            mediaId: movie.id,
-            type: "movie",
-            mediaApiId: movie.tmbdId,
-            letterboxdId,
-            date,
-            rating,
-            review: text,
-        });
+        const newReview = hasRemoteReview
+            ? saveReview({
+                mediaId: movie.id,
+                type: "movie",
+                mediaApiId: movie.tmbdId,
+                letterboxdId,
+                date,
+                rating,
+                review: text,
+            })
+            : null;
 
         saveActivity({
             kind: "movie-watched",
@@ -298,12 +329,12 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             mediaApiId: movie.tmbdId,
             letterboxdId,
             category: "movie",
-            title: movie.title!,
+            title: movie.title ?? row.Name,
             timestamp: date,
-            reviewId: newReview.id,
+            reviewId: newReview?.id ?? null,
         });
 
-        handler.onReviewSaved(movie.id, movie.tmbdId, rating);
+        if (newReview) handler.onReviewSaved(movie.id, movie.tmbdId, rating);
         updated++;
     }
 
@@ -326,10 +357,9 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
         }
 
-        console.log("Deleted activity: " + updated)
+        console.log(`Deleted activity ${activity.id} (Letterboxd ID: ${activity.letterboxdId})`);
         updated++;
     }
-
 
     return updated;
 }
@@ -339,6 +369,8 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
 
     const dir = path.join(app.getPath("userData"), "data", "letterboxd");
     const target = path.join(dir, "letterboxd-export.zip");
+
+    await fs.mkdir(dir, { recursive: true });
 
     return new Promise((resolve) => {
         const win = new BrowserWindow({
@@ -353,17 +385,17 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
             }
         });
 
-        const ses = win.webContents.session;
-        let downloaded = false
+        const winSession = win.webContents.session;
+        let downloaded = false;
         let finished = false;
 
         const finish = (importedRatings: number, importedActivities: number) => {
             if (finished) return;
             finished = true;
-            ses.removeListener("will-download", onDownload);
+            winSession.removeListener("will-download", onDownload);
             resolve({ importedRatings, importedActivities });
             if (!win.isDestroyed()) win.close();
-        }
+        };
 
         const onDownload = (_event: Electron.Event, item: Electron.DownloadItem, webContents: Electron.WebContents) => {
             if (webContents.id !== win.webContents.id) return;
@@ -392,13 +424,13 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
                     await fs.rm(target, { force: true });
                 }
             });
-        }
+        };
 
-        ses.on("will-download", onDownload);
+        winSession.on("will-download", onDownload);
         win.on("closed", () => {
             if (!downloaded) finish(0, 0);
         });
-        win.loadURL(EXPORT_URL).catch(() => { })
+        win.loadURL(EXPORT_URL).catch(() => { });
     });
 }
 
@@ -409,8 +441,7 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
     console.log(`Opening Letterboxd review window for movie: ${movie.title} (TMDB ID: ${movie.tmbdId})`);
 
     try {
-        await win.loadURL(`https://letterboxd.com/tmdb/${movie?.tmbdId}/`);
-        console.log(`Loaded Letterboxd TMDB page: ${win.webContents.getURL()}`);
+        await win.loadURL(`https://letterboxd.com/tmdb/${movie.tmbdId}/`);
     } catch (error) {
         console.error("Error loading Letterboxd TMDB page:", error);
         return false;
@@ -429,7 +460,6 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
     try {
         console.log(`Loading Letterboxd review page: ${reviewUrl}`);
         await win.loadURL(reviewUrl);
-        console.log(`Loaded Letterboxd review page: ${win.webContents.getURL()}`);
     } catch (error) {
         console.error("Error loading Letterboxd review page:", error);
         return false;
@@ -440,17 +470,15 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
         return false;
     }
 
+    console.log(`Loaded Letterboxd review page: ${win.webContents.getURL()}`);
     win.show();
     return true;
 }
 
-
 function getLogId(body: string): string | null {
     try {
         const json = JSON.parse(body) as LetterboxdSaveResponse;
-        const logId = json.logEntry.id;
-        if (!logId) return null;
-        return logId
+        return json.logEntry.id || null;
     } catch {
         return null;
     }
@@ -461,6 +489,7 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
         const win = new BrowserWindow({
             width: 1200,
             height: 800,
+            show: false,
             parent,
             webPreferences: {
                 partition: PARTITION,
@@ -480,7 +509,7 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
         const onReviewSubmitted = (e: IpcMainEvent, review: LetterboxdReview) => {
             if (e.sender !== win.webContents) return;
             pending = review;
-        }
+        };
         ipcMain.on("letterboxdReviewSubmitted", onReviewSubmitted);
 
         const finish = (data: LetterboxdReview | null) => {
@@ -488,81 +517,91 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
             finished = true;
             ipcMain.removeListener("letterboxdReviewSubmitted", onReviewSubmitted);
             if (!win.isDestroyed() && dbg.isAttached()) dbg.detach();
-            try {
-                const rating = data?.rating ? data?.rating * 2 * 10 : null;
-                const date = new Date().toISOString();
-                const movie = getMovie(eq(Movie.id, movieId));
 
-                if (!data || !movie || !movie.tmbdId) {
-                    resolve({ success: false, message: "Failed to update the movie with the new rating." });
-                    return;
+            let result: ResultResponse = { success: false, message: "Failed to submit the review." };
+
+            if (data) {
+                try {
+                    const movie = getMovie(eq(Movie.id, movieId));
+
+                    if (!movie || !movie.tmbdId) {
+                        result = { success: false, message: "The review was posted, but the movie was not found in the app." };
+                    } else {
+                        const rating = data.rating ? data.rating * 2 * 10 : null;
+                        const date = new Date().toISOString();
+                        const letterboxdId = data.id || null;
+
+                        updateMovie(movie.id, { rating });
+
+                        const review = saveReview({
+                            mediaId: movie.id,
+                            mediaApiId: movie.tmbdId,
+                            letterboxdId,
+                            date,
+                            type: "movie",
+                            rating,
+                            review: data.review,
+                        });
+                        saveActivity({
+                            mediaId: movie.id,
+                            mediaApiId: movie.tmbdId,
+                            kind: "movie-watched",
+                            letterboxdId,
+                            category: "movie",
+                            title: movie.title ?? movie.folder ?? "Unknown",
+                            timestamp: date,
+                            reviewId: review.id,
+                        });
+
+                        result = { success: true, message: "Review submitted successfully." };
+                    }
+                } catch (error) {
+                    console.error("Failed to save the Letterboxd activity and review:", error);
+                    result = { success: false, message: "The review was posted, but it could not be saved in the app." };
                 }
-
-                updateMovie(movie.id, { rating: rating });
-
-                const review = saveReview({
-                    mediaId: movie.id,
-                    mediaApiId: movie.tmbdId,
-                    letterboxdId: data.id,
-                    date: date,
-                    type: "movie",
-                    rating: rating,
-                    review: data.review,
-                })
-                saveActivity({
-                    mediaId: movie.id,
-                    mediaApiId: movie.tmbdId,
-                    kind: "movie-watched",
-                    letterboxdId: data.id,
-                    category: "movie",
-                    title: movie.title!,
-                    timestamp: date,
-                    reviewId: review.id,
-                })
-            } catch (error) {
-                console.error("Failed to save the Letterboxd activity and review:", error);
             }
 
-            resolve({
-                success: data !== null,
-                message: data ? "Review submitted successfully." : "Failed to submit the review.",
-            });
+            resolve(result);
+            // Antes, el return anticipado dentro del try dejaba la ventana abierta
             if (!win.isDestroyed()) win.close();
-        }
+        };
 
         try {
-            dbg.attach('1.3');
-            dbg.sendCommand('Network.enable').catch((e) => console.error('Failed to enable Network domain:', e));
+            dbg.attach("1.3");
+            dbg.sendCommand("Network.enable").catch((e) => console.error("Failed to enable Network domain:", e));
         } catch (error) {
-            console.error('Failed to attach the debugger:', error);
+            console.error("Failed to attach the debugger:", error);
+            finish(null); // sin depurador no se puede detectar el guardado
+            return;
         }
 
-        dbg.on('message', async (_e, method, params) => {
-            if (method === 'Network.requestWillBeSent' && params.request.method === 'POST' && params.request.url.includes(SAVE_PATH)) {
+        dbg.on("message", async (_e, method, params) => {
+            if (method === "Network.requestWillBeSent" && params.request.method === "POST" && params.request.url.includes(SAVE_PATH)) {
                 posts.add(params.requestId);
             }
-            if (method === 'Network.responseReceived' && posts.has(params.requestId)) {
+            if (method === "Network.responseReceived" && posts.has(params.requestId)) {
                 statuses.set(params.requestId, params.response.status);
             }
-            if (method === 'Network.loadingFinished' && statuses.has(params.requestId)) {
+            if (method === "Network.loadingFinished" && statuses.has(params.requestId)) {
                 const status = statuses.get(params.requestId)!;
                 statuses.delete(params.requestId);
+                posts.delete(params.requestId);
                 if (status >= 400) return finish(null);
 
-                let body = '';
+                let body = "";
                 try {
-                    const res = await dbg.sendCommand('Network.getResponseBody', { requestId: params.requestId });
-                    body = res.base64Encoded ? Buffer.from(res.body, 'base64').toString('utf8') : res.body;
+                    const res = await dbg.sendCommand("Network.getResponseBody", { requestId: params.requestId });
+                    body = res.base64Encoded ? Buffer.from(res.body, "base64").toString("utf8") : res.body;
                 } catch (error) {
-                    console.error('Failed to read the response body:', error);
+                    console.error("Failed to read the response body:", error);
                 }
 
                 const logId = getLogId(body);
-                finish(pending ? { ...pending, id: logId || '' } : null);
+                finish(pending ? { ...pending, id: logId || undefined } : null);
             }
         });
 
-        win.on('closed', () => finish(null));
+        win.on("closed", () => finish(null));
 
         openReviewWindow(win, movieId).then((opened) => {
             console.log(`Review window opened: ${opened}`);
@@ -571,6 +610,5 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
             console.error("Error opening review window:", error);
             finish(null);
         });
-    })
+    });
 }
-

@@ -10,8 +10,8 @@ export function useGetMovies() {
 
   const query = useQuery({
     queryKey: ["movies"],
-    queryFn: () => {
-      const movies = window.electron.getMovies(updateRef.current);
+    queryFn: async () => {
+      const movies = await window.electron.getMovies(updateRef.current);
       queryClient.invalidateQueries({ queryKey: ["counts"] });
       return movies;
     },
@@ -20,14 +20,12 @@ export function useGetMovies() {
     refetchOnWindowFocus: false,
   });
 
-  const update = () => {
+  const update = async () => {
     updateRef.current = true;
-    query.refetch().finally(() => {
+    return query.refetch().finally(() => {
       updateRef.current = false;
     });
-  }
+  };
 
   return { ...query, update };
 }
-
-

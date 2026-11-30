@@ -14,8 +14,8 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
     const { data, isLoading, error } = useGetMovieImages(movie.tmbdId!, "backdrop");
     const backgrounds = data ?? [];
     const [selectedBackground, setSelectedBackground] = useState<MovieImage | null>(null);
-    const [localImageFile, setLocalImageFile] = useState<string | null>(null);
     const localImageInputRef = useRef<HTMLInputElement>(null);
+    const isLocalBackdrop = movie.backdropFilename?.startsWith(`${movie.id}-backdrop-`) ?? false;
 
     useEffect(() => {
         if (movie.backdropFilename) {
@@ -25,11 +25,6 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
             setSelectedBackground(backgrounds.length > 0 ? backgrounds[0] : null);
         }
     }, [backgrounds, movie.backdropFilename]);
-
-    useEffect(() => {
-        if (selectedBackground || !movie.backdrop) return;
-        setLocalImageFile(movie.backdrop);
-    }, [selectedBackground, movie.backdrop]);
 
     const changePoster = useChangeImage();
 
@@ -153,12 +148,12 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
 
                         <div className="flex w-full items-center justify-center rounded-2xl border border-cyan-200/20 bg-cyan-200/4 p-1.5 shadow-xl shadow-black/30">
                             <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black/25">
-                                {selectedBackground ? (
+                                {!selectedBackground && isLocalBackdrop && movie.backdrop ? (
+                                    <img src={movie.backdrop} className="absolute inset-0 h-full w-full object-cover" />
+                                ) : selectedBackground ? (
                                     <img src={`https://image.tmdb.org/t/p/original${selectedBackground.file}`} className="absolute inset-0 h-full w-full object-cover" />
                                 ) : movie.backdrop ? (
                                     <img src={movie.backdrop} className="absolute inset-0 h-full w-full object-cover" />
-                                ) : localImageFile ? (
-                                    <img src={localImageFile} className="absolute inset-0 h-full w-full object-cover" />
                                 ) : (
                                     <div className="absolute inset-0 flex items-center justify-center">
                                         <Image size={24} className="text-white/25" />

@@ -6,6 +6,8 @@ import type { TMBDResult } from "./main/types/tmdb";
 import type { AppConfig, MediaCounts } from "./renderer/types/common";
 import type { Movie } from "./renderer/types/movies";
 import type { AppConfig } from "./main/types/common";
+import type { Anime } from "#types/anime";
+import type { AnimeDetails } from "./main/types/anime";
 
 declare module "*.css";
 
@@ -34,10 +36,13 @@ declare global {
     // Movie services
     getMovies: { update: boolean };
     getMovieDetails: { id: number };
-    getMovie: { id: number };
     searchMovies: { title: string };
     getMovieImages: { tmbdId: number; type: string };
     getTrendingMovies: void;
+
+    // Anime services
+    getAnimeList: void;
+    getAnimeDetails: { id: number };
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -102,10 +107,13 @@ declare global {
     // Movie services
     getMovies: Movie[];
     getMovieDetails: MovieDetails | undefined;
-    getMovie: Movie | undefined;
     searchMovies: TMBDResult[];
     getMovieImages: MovieImage[];
     getTrendingMovies: TMBDResult[];
+
+    // Anime services
+    getAnimeList: Anime[];
+    getAnimeDetails: AnimeDetails | undefined;
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -169,12 +177,15 @@ declare global {
 
 
     // Movie services
-    getMovie: (id: number) => Promise<Movie | undefined>;
     getMovieDetails: (id: number) => Promise<MovieDetails | undefined>;
     getMovies: (update: boolean) => Promise<Movie[]>;
     getMovieImages: (tmbdId: number, type: string) => Promise<MovieImage[]>;
     searchMovies: (title: string) => Promise<TMBDResult[]>;
     getTrendingMovies: () => Promise<TMBDResult[]>;
+
+    // Anime services
+    getAnimeList: () => Promise<Anime[]>;
+    getAnimeDetails: (id: number) => Promise<AnimeDetails | undefined>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;

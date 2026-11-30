@@ -1,9 +1,9 @@
 import console, { info } from "console";
-import { MovieImage } from "../types/movies";
-import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies, TMDBTrendingMovies } from "../types/tmdb";
-import { pathToCacheURL } from "../utils/common";
-import { getCachedImage, getJsonCache, writeImageCache, writeJsonCache } from "./cache-service";
-import { getConfig } from "./config-service";
+import { MovieImage } from "../../types/movies";
+import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies, TMDBTrendingMovies } from "../../types/tmdb";
+import { pathToCacheURL } from "../../utils/common";
+import { getCachedImage, getJsonCache, writeImageCache, writeJsonCache } from "../cache-service";
+import { getConfig } from "../config-service";
 
 const config = getConfig();
 

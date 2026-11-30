@@ -1,6 +1,5 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { MovieMetadata } from "../types/movies";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import ffprobeStatic from "ffprobe-static";
@@ -9,6 +8,7 @@ import path from "node:path";
 import { franc } from "franc";
 import langs from "langs";
 import { getConfig } from "./config-service";
+import { VideoMetadata } from "../types/common";
 
 const config = getConfig();
 
@@ -16,7 +16,7 @@ const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"
 const execFileAsync = promisify(execFile);
 const CHUNK_SIZE = 65536;
 
-export async function getMovieMetadata(folder: string, videoFile: string): Promise<MovieMetadata> {
+export async function getVideoMetadata(folder: string, videoFile: string): Promise<VideoMetadata> {
     const filePath = path.join(folder, videoFile);
 
     const ffprobePath = ffprobeStatic.path;

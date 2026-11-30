@@ -116,7 +116,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 <Link to={`/movies/${movie.id}`} className={`relative aspect-2/3 w-full overflow-hidden border border-white/10 bg-white/4 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30 ${layout === "compact" ? "rounded-lg shadow-md" : "rounded-xl shadow-xl shadow-black/30"}`}>
                                     {movie.poster
                                         ? <img src={movie.poster} className="h-full w-full object-cover" />
-                                        : <PosterFallback iconSize={50} />
+                                        : <PosterFallback iconSize={50} type="movie" />
                                     }
                                     <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
@@ -127,17 +127,21 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     )}
                                     {movie.folder && (
                                         <div
-                                            onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}
+                                            onClick={(event) => {
+                                                event.preventDefault();
+                                                event.stopPropagation();
+                                                handlePlayMovie();
+                                            }}
                                             className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`}
                                         >
                                             <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
                                         </div>
                                     )}
                                 </Link>
-                                <Link to={`/movies/${movie.id}`} className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
-                                    <div className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
+                                <div className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
+                                    <Link to={`/movies/${movie.id}`} className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
                                         {movie.title}
-                                    </div>
+                                    </Link>
                                     <div className="flex justify-between items-center w-full">
                                         <div className="text-[11px] font-light tracking-wide text-white/40">
                                             {movie.duration}
@@ -147,14 +151,14 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                             {movie.releaseDate ? getYearFromDate(movie.releaseDate) : "Unknown"}
                                         </div>
                                     </div>
-                                </Link>
+                                </div>
                             </>
                         ) : layout === "list" ? (
                             <Link to={`/movies/${movie.id}`} className="flex min-h-32 items-center gap-5 rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:min-h-36 sm:gap-6 sm:p-5">
                                 <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5 sm:h-28 sm:w-19">
                                     {movie.poster
                                         ? <img src={movie.poster} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
-                                        : <PosterFallback iconSize={22} />
+                                        : <PosterFallback iconSize={22} type="movie" />
                                     }
                                 </div>
                                 <div className="min-w-0 flex-1">
@@ -193,7 +197,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     <div className="h-44 w-29 shrink-0 self-center overflow-hidden rounded-xl border border-white/10 bg-white/5 sm:self-start">
                                         {movie.poster
                                             ? <img src={movie.poster} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
-                                            : <PosterFallback iconSize={30} />
+                                            : <PosterFallback iconSize={30} type="movie" />
                                         }
                                     </div>
                                     <div className="min-w-0 flex-1">
@@ -219,7 +223,9 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                 </button>
                                             }
                                         </div>
-                                        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/40">{movie.overview || "Synopsis not found for this movie."}</p>
+                                        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/40">
+                                            {movie.overview || "Synopsis not found for this movie."}
+                                        </p>
                                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                             {[
                                                 ["Runtime", movie.duration || "—"],

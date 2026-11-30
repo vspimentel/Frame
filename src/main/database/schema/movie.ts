@@ -37,7 +37,7 @@ export const Movie = sqliteTable("movies", {
   countries: text("countries")
 },
   (table) => [
-    unique("unique_root_folder").on(table.root, table.folder),
+    unique("movie_unique_root_folder").on(table.root, table.folder),
   ]
 );
 

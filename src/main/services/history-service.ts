@@ -4,8 +4,6 @@ import { Movie } from "../database/schema/movie";
 import { MovieUnlisted } from "../database/schema/movies-unlisted";
 import { Review } from "../database/schema/review";
 import { getPagedActivities } from "../database/services/activity-db-service";
-import { getMovie } from "../database/services/movie-db-service";
-import { getMovieUnlisted } from "../database/services/movie-unlisted-db-service";
 import { getReview } from "../database/services/review-db-service";
 import { and, eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";

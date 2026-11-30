@@ -1,10 +1,13 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
-export const useScrollToTop = (scrollRef: React.RefObject<HTMLDivElement | null>) => {
-
+export const useScrollToTop = (scrollRef: React.RefObject<HTMLDivElement | null>, storageKey?: string) => {
     const scrollAnimationRef = useRef<number | null>(null);
-    const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
 
+    useEffect(() => {
+        return () => {
+            if (scrollAnimationRef.current !== null) cancelAnimationFrame(scrollAnimationRef.current);
+        };
+    }, []);
 
     const handleScrollToTop = () => {
         const list = scrollRef.current;
@@ -28,7 +31,7 @@ export const useScrollToTop = (scrollRef: React.RefObject<HTMLDivElement | null>
             } else {
                 scrollAnimationRef.current = null;
                 list.scrollTop = 0;
-                localStorage.setItem(MOVIE_LIST_SCROLL_KEY, "0");
+                if (storageKey) sessionStorage.setItem(storageKey, "0");
             }
         };
 
@@ -36,5 +39,4 @@ export const useScrollToTop = (scrollRef: React.RefObject<HTMLDivElement | null>
     };
 
     return { handleScrollToTop };
-
-}
+};

@@ -7,7 +7,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
-import { calculateRating, formatDate, formatSeconds, getCountryName, getLanguageName, showToast } from "#utils/common";
+import { calculateRating, formatDate, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
@@ -19,11 +19,10 @@ import { useCalculateHash } from "#hooks/actions/movies/useCalculateHash";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
 import SourcesListModal from "#components/modals/movies/sources-list";
 import LocalReviewModal from "#components/modals/movies/local-review";
-import { DownloadSource, SubtitleFile } from "../../main/types/common";
+import { DownloadSource, PlaybackResult, SubtitleFile } from "../../main/types/common";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { useGetMovieDetails } from "#hooks/services/movies/useGetMovieDetails";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
-import { PlaybackResult } from "../../main/types/movies";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
@@ -40,21 +39,21 @@ const MovieDetailsPage = () => {
     const movie = movieDetails?.movie;
 
     const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
-        const resolution: { tag: string; width: number; height: number } = movie?.resolution ? JSON.parse(movie.resolution) : { tag: "", width: 0, height: 0 };
+        const resolution = safeParse<{ tag: string; width: number; height: number }>(movie?.resolution, { tag: "", width: 0, height: 0 });
         const extension: string = movie?.videoFile ? movie.videoFile.split(".").pop() || "" : "";
-        const audioCodecs: string[] = movie?.audioCodecs ? JSON.parse(movie.audioCodecs) : [];
-        const audioLanguages: string[] = movie?.audioLanguages ? JSON.parse(movie.audioLanguages) : [];
-        const subtitleLanguages: string[] = movie?.subtitleLanguages ? JSON.parse(movie.subtitleLanguages) : [];
-        const subtitleFiles: SubtitleFile[] = movie?.subtitleFiles ? JSON.parse(movie.subtitleFiles) : [];
+        const audioCodecs = safeParse<string[]>(movie?.audioCodecs, []);
+        const audioLanguages = safeParse<string[]>(movie?.audioLanguages, []);
+        const subtitleLanguages = safeParse<string[]>(movie?.subtitleLanguages, []);
+        const subtitleFiles = safeParse<SubtitleFile[]>(movie?.subtitleFiles, []);
 
-        let audioLanguagesItems: SelectItem[] = [
+        const audioLanguagesItems: SelectItem[] = [
             ...audioLanguages.map((language) => ({
                 value: language,
                 label: language != "und" ? getLanguageName(language) || language : "Unknown",
             })),
         ]
 
-        let subtitleLanguagesItems: SelectItem[] = [
+        const subtitleLanguagesItems: SelectItem[] = [
             {
                 value: "none",
                 label: "None",
@@ -72,14 +71,15 @@ const MovieDetailsPage = () => {
             }),
         ]
 
-        const torrents: DownloadSource[] = movie?.sources ? JSON.parse(movie.sources).filter((source: DownloadSource) => source.type === "torrent") : [];
-        const links: DownloadSource[] = movie?.sources ? JSON.parse(movie.sources).filter((source: DownloadSource) => source.type === "link") : [];
-        const genres: Genre[] = movie?.genres ? JSON.parse(movie.genres) : [];
-        const countries: string[] = movie?.countries ? JSON.parse(movie.countries).map((country: string) => getCountryName(country)) : [];
+        const sources = safeParse<DownloadSource[]>(movie?.sources, []);
+        const torrents = sources.filter((source) => source.type === "torrent");
+        const links = sources.filter((source) => source.type === "link");
+        const genres = safeParse<Genre[]>(movie?.genres, []);
+        const countries = safeParse<string[]>(movie?.countries, []).map((country) => getCountryName(country) || country);
         const directors: string[] = movieDetails?.crew ? movieDetails.crew.filter((member: any) => member.job === "Director").map((member: any) => member.name) : [];
 
         return { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors };
-    }, [movie]);
+    }, [movie, movieDetails?.crew]);
 
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
@@ -91,20 +91,30 @@ const MovieDetailsPage = () => {
     const reviewButtonRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
-        setLastPlaytime(movie?.lastPlaytime || 0);
+        if (!movie) return;
+        setLastPlaytime(movie.lastPlaytime || 0);
     }, [movie]);
 
     const handlePlayMovie = async (continuePlaying: boolean) => {
-        if (!movie) return;
-        const result = await window.electron.playMovie(movie.id, subtitleFile ? subtitleFile : subtitleLanguage, audioLanguage, continuePlaying);
-        if (!result.success) {
+        if (!movie || playingMovie) return;
+        setPlayingMovie(true);
+        try {
+            const result = await window.electron.playMovie(movie.id, subtitleFile ?? subtitleLanguage, audioLanguage, continuePlaying);
+            if (!result.success) {
+                setPlayingMovie(false);
+                showToast({
+                    title: "Error playing movie",
+                    message: result.message,
+                    type: "error",
+                });
+            }
+        } catch (error) {
+            setPlayingMovie(false);
             showToast({
                 title: "Error playing movie",
-                message: result.message,
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
                 type: "error",
-            })
-        } else {
-            setPlayingMovie(true);
+            });
         }
     }
 
@@ -117,8 +127,7 @@ const MovieDetailsPage = () => {
     }, []);
 
     const handleContinuePlaying = () => {
-        if (!lastPlaytime) return;
-        if (lastPlaytime > 0) {
+        if (lastPlaytime && lastPlaytime > 0) {
             setContinuePlayingAlertOpen(true)
         } else {
             handlePlayMovie(false)
@@ -126,10 +135,9 @@ const MovieDetailsPage = () => {
     }
 
     useEffect(() => {
-        if (lastPlaytime && shouldPlay) {
-            handleContinuePlaying();
-            setShouldPlay(false)
-        }
+        if (!shouldPlay || !movie || lastPlaytime === null) return;
+        setShouldPlay(false);
+        if (movie.videoFile) handleContinuePlaying();
     }, [shouldPlay, lastPlaytime, movie]);
 
     const handleOpenFolder = async () => {
@@ -240,24 +248,20 @@ const MovieDetailsPage = () => {
     };
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
 
     useEffect(() => {
         if (!movie) return;
         setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
         setAudioLanguage(movie.selectedAudioLanguage || "");
-        setSubtitleFile(subtitleFiles[0]?.file || null);
     }, [movie]);
 
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
-    const [subtitleFile, setSubtitleFile] = useState<string | null>(null);
+    const subtitleFile = useMemo(
+        () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
+        [subtitleFiles, subtitleLanguage]
+    );
 
-    const handleSubtitleChange = (value: string) => {
-        setSubtitleLanguage(value);
-        if (value.includes("-")) {
-            const subtitle = subtitleFiles.find((subtitle) => subtitle.language === value);
-            setSubtitleFile(subtitle ? subtitle.file : null);
-        }
-    }
+    const handleSubtitleChange = (value: string) => setSubtitleLanguage(value);
 
     const updateFiles = useUpdateMovieFiles();
 
@@ -326,6 +330,7 @@ const MovieDetailsPage = () => {
                         message: result.message,
                         type: "error",
                     });
+                    return;
                 }
             } catch (error) {
                 showToast({
@@ -333,6 +338,7 @@ const MovieDetailsPage = () => {
                     message: error instanceof Error ? error.message : "An unexpected error occurred",
                     type: "error",
                 });
+                return;
             }
         }
         setOpenSubtitleSearch(true);
@@ -372,13 +378,6 @@ const MovieDetailsPage = () => {
 
     const navigate = useNavigate();
 
-    const scrollRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
-        window.scrollTo({ top: 0, behavior: "auto" });
-    }, [movieId, isLoading]);
-
     const handleOpenSimilarMovie = async (tmdbId: number, libraryId: number | null) => {
         if (libraryId) {
             navigate(`/movies/${libraryId}`);
@@ -387,6 +386,13 @@ const MovieDetailsPage = () => {
             if (!result.success) showToast({ title: "Could not open movie", message: result.message, type: "error" });
         }
     };
+
+    const scrollRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
+        window.scrollTo({ top: 0, behavior: "auto" });
+    }, [movieId, isLoading]);
 
     const { handleScrollToTop } = useScrollToTop(scrollRef);
 
@@ -402,9 +408,24 @@ const MovieDetailsPage = () => {
     if (error || !movie) {
         return (
             <div className="mx-auto flex h-full w-full max-w-375 flex-col items-center justify-center gap-4 p-6 text-center">
-                <div className="flex size-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/45"><Film size={24} /></div>
-                <div><h1 className="text-lg font-medium text-white/85">Movie not found</h1><p className="mt-1 text-sm text-white/40">This title is not available in your library.</p></div>
-                <Button render={<Link to="/" />} variant="ghost" className="rounded-xl border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"><ArrowLeft /> Back to library</Button>
+                <div className="flex size-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/45">
+                    <Film size={24} />
+                </div>
+                <div>
+                    <h1 className="text-lg font-medium text-white/85">
+                        Movie not found
+                    </h1>
+                    <p className="mt-1 text-sm text-white/40">
+                        This title is not available in your library.
+                    </p>
+                </div>
+                <Link to="/">
+                    <Button
+                        variant="ghost"
+                        className="rounded-xl border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white">
+                        <ArrowLeft /> Back to library
+                    </Button>
+                </Link>
             </div>
         );
     }
@@ -413,10 +434,10 @@ const MovieDetailsPage = () => {
         <div ref={scrollRef} className="soft-scrollbar mx-auto flex h-full w-full max-w-[1800px] flex-col overflow-y-auto p-4 text-white md:p-7">
             <ContextMenu open={openBackdropMenu} onOpenChange={setOpenBackdropMenu}>
                 <ContextMenuTrigger className="relative isolate min-h-140 shrink-0 overflow-hidden rounded-3xl border border-white/10 bg-zinc-950 shadow-2xl md:min-h-155">
-                    <img
-                        src={movie?.backdrop || movie?.poster || "/assets/images/poster-fallback.png"}
-                        className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60"
-                    />
+                    {movie.backdrop
+                        ? <img src={movie.backdrop} className="absolute inset-0 -z-20 h-full w-full object-cover opacity-60" />
+                        : <div className="absolute inset-0 -z-20 flex items-center justify-center bg-zinc-950/80" />
+                    }
                     <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(9,9,11,0.96)_0%,rgba(9,9,11,0.78)_55%,rgba(9,9,11,0.42)_100%),linear-gradient(0deg,rgba(9,9,11,0.96)_0%,transparent_65%)]" />
                     <div className="relative flex justify-between min-h-140 flex-col md:min-h-155">
                         <nav className="flex items-center justify-between p-5 md:px-8 md:pt-7">
@@ -431,7 +452,12 @@ const MovieDetailsPage = () => {
                             <ContextMenu open={openPosterMenu} onOpenChange={setOpenPosterMenu}>
                                 <ContextMenuTrigger className="col-span-3 overflow-hidden rounded-2xl border border-white/15 bg-white/5 shadow-2xl shadow-black/50 w-full">
                                     <div >
-                                        <div className="aspect-2/3">{movie.poster ? <img src={movie.poster} className="h-full w-full object-cover" /> : <PosterFallback iconSize={42} />}</div>
+                                        <div className="aspect-2/3">
+                                            {movie.poster
+                                                ? <img src={movie.poster} className="h-full w-full object-cover" />
+                                                : <PosterFallback iconSize={42} type="movie" />
+                                            }
+                                        </div>
                                     </div>
                                 </ContextMenuTrigger>
                                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
@@ -445,15 +471,17 @@ const MovieDetailsPage = () => {
                             </ContextMenu>
                             <div className="min-w-0 col-span-9">
                                 <div className="mb-3 flex flex-wrap gap-2">
-                                    {genres.map((genre, index) => <span key={index} className="rounded-full border border-white/12 bg-white/5 px-3 py-1 text-[11px] text-white/55">
-                                        {genre.name}
-                                    </span>)}
+                                    {genres.map((genre, index) => (
+                                        <span key={index} className="rounded-full border border-white/12 bg-white/5 px-3 py-1 text-[11px] text-white/55">
+                                            {genre.name}
+                                        </span>
+                                    ))}
                                 </div>
                                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                                     <h1 className="max-w-4xl text-4xl font-light leading-tight tracking-tight text-white md:text-6xl">
                                         {movie.title}
                                     </h1>
-                                    {movie.originalTitle && movie.originalTitle.toLowerCase() !== (movie.title || movie.folder!).toLowerCase() && (
+                                    {movie.originalTitle && movie.originalTitle.toLowerCase() !== (movie.title || movie.folder || "").toLowerCase() && (
                                         <span className="text-sm leading-normal text-white/40 md:text-base">
                                             ({movie.originalTitle})
                                         </span>
@@ -487,7 +515,7 @@ const MovieDetailsPage = () => {
                                     >
                                         <Play size={16} fill="currentColor" />{!movie.videoFile ? "No video file" : playingMovie ? "Playing movie..." : "Play movie"}
                                     </Button>
-                                    {movie.videoFile !== "unlisted" ? (
+                                    {movie.folder ? (
                                         <Button
                                             onClick={handleOpenFolder}
                                             type="button" variant="ghost"
@@ -667,7 +695,7 @@ const MovieDetailsPage = () => {
                             <Select
                                 value={subtitleLanguage}
                                 onValueChange={(value) => handleSubtitleChange(String(value))}
-                                disabled={!movie.videoFile || subtitleLanguagesItems.length === 0}
+                                disabled={!movie.videoFile || subtitleLanguagesItems.length <= 1}
                                 items={subtitleLanguagesItems}
                             >
                                 <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
@@ -766,7 +794,7 @@ const MovieDetailsPage = () => {
                         <div className="flex flex-col gap-2 rounded-xl border border-white/7 bg-white/2.5 p-3">
                             <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
                                 <span>Download sources</span>
-                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${subtitleFiles.length ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
+                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${torrents.length + links.length > 0 ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
                                     {torrents.length > 0 || links.length > 0 ? `${torrents.length + links.length} ${torrents.length + links.length === 1 ? 'SOURCE' : 'SOURCES'}` : 'NO SOURCES'}
                                 </span>
                             </div>
@@ -805,31 +833,33 @@ const MovieDetailsPage = () => {
                         {movieDetails?.cast?.length ?? 0} performers
                     </span>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {(movieDetails?.cast ?? []).slice(0, 20).map((person) => (
-                        <article key={person.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-cyan-100/[0.035] to-transparent p-2.5 transition-colors hover:border-cyan-100/15 hover:bg-white/5">
-                            <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
-                                {person.profile_path
-                                    ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover object-center" />
-                                    : <Users size={17} className="text-white/25" />
-                                }
+                <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {(movieDetails?.cast ?? []).map((person) => (
+                            <article key={person.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-cyan-100/[0.035] to-transparent p-2.5 transition-colors hover:border-cyan-100/15 hover:bg-white/5">
+                                <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
+                                    {person.profile_path
+                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover object-center" />
+                                        : <Users size={17} className="text-white/25" />
+                                    }
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="truncate text-xs font-medium text-white/80" title={person.name}>
+                                        {person.name}
+                                    </h3>
+                                    <p className="mt-1 truncate text-[11px] text-white/40" title={person.character}>
+                                        as {person.character || "Unknown role"}
+                                    </p>
+                                </div>
+                                <span className="shrink-0 rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/50">Cast</span>
+                            </article>
+                        ))}
+                        {!movieDetails?.cast?.length &&
+                            <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
+                                Cast information is unavailable.
                             </div>
-                            <div className="min-w-0 flex-1">
-                                <h3 className="truncate text-xs font-medium text-white/80" title={person.name}>
-                                    {person.name}
-                                </h3>
-                                <p className="mt-1 truncate text-[11px] text-white/40" title={person.character}>
-                                    as {person.character || "Unknown role"}
-                                </p>
-                            </div>
-                            <span className="shrink-0 rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/50">Cast</span>
-                        </article>
-                    ))}
-                    {!movieDetails?.cast?.length &&
-                        <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
-                            Cast information is unavailable.
-                        </div>
-                    }
+                        }
+                    </div>
                 </div>
             </section>
 
@@ -845,33 +875,35 @@ const MovieDetailsPage = () => {
                         {movieDetails?.crew?.length ?? 0} crew members
                     </span>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {(movieDetails?.crew ?? []).slice(0, 18).map((person, index) => (
-                        <article key={`${person.id}-${person.job}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-white/[0.035] to-transparent p-3 transition-colors hover:border-violet-100/15 hover:bg-white/5">
-                            <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
-                                {person.profile_path
-                                    ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
-                                    : <Film size={17} className="text-white/25" />
-                                }
+                <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                        {(movieDetails?.crew ?? []).map((person, index) => (
+                            <article key={`${person.id}-${person.job}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-white/[0.035] to-transparent p-3 transition-colors hover:border-violet-100/15 hover:bg-white/5">
+                                <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
+                                    {person.profile_path
+                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
+                                        : <Film size={17} className="text-white/25" />
+                                    }
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="truncate text-xs font-medium text-white/80" title={person.name}>
+                                        {person.name}
+                                    </h3>
+                                    <p className="mt-1 truncate text-[11px] text-white/40" title={person.job}>
+                                        {person.job}
+                                    </p>
+                                </div>
+                                <span className="shrink-0 rounded-md border border-violet-100/10 bg-violet-100/5 px-2 py-1 text-[9px] uppercase tracking-wider text-violet-100/50">
+                                    Crew
+                                </span>
+                            </article>
+                        ))}
+                        {!movieDetails?.crew?.length &&
+                            <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
+                                Crew information is unavailable.
                             </div>
-                            <div className="min-w-0 flex-1">
-                                <h3 className="truncate text-xs font-medium text-white/80" title={person.name}>
-                                    {person.name}
-                                </h3>
-                                <p className="mt-1 truncate text-[11px] text-white/40" title={person.job}>
-                                    {person.job}
-                                </p>
-                            </div>
-                            <span className="shrink-0 rounded-md border border-violet-100/10 bg-violet-100/5 px-2 py-1 text-[9px] uppercase tracking-wider text-violet-100/50">
-                                Crew
-                            </span>
-                        </article>
-                    ))}
-                    {!movieDetails?.crew?.length &&
-                        <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
-                            Crew information is unavailable.
-                        </div>
-                    }
+                        }
+                    </div>
                 </div>
             </section>
 
@@ -927,7 +959,7 @@ const MovieDetailsPage = () => {
                                 </div>
                                 {review.review && (
                                     <div className="review-content soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6">
-                                        <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.review) }} />
+                                        <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.review) }} />
                                     </div>
                                 )}
                             </article>)
@@ -960,7 +992,7 @@ const MovieDetailsPage = () => {
                                 }
                             </div>
                             <div className="review-content soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6">
-                                <span dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.content) }} />
+                                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.content) }} />
                             </div>
                         </article>
                     ))}
@@ -1028,7 +1060,7 @@ const MovieDetailsPage = () => {
                                             className="h-full w-full object-cover"
                                         />
                                     ) : (
-                                        <PosterFallback iconSize={34} />
+                                        <PosterFallback iconSize={34} type="movie" />
                                     )
                                 }
                             </div>

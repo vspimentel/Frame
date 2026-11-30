@@ -1,5 +1,5 @@
-import { Movie } from "../database/schema/movie";
-import { Review } from "../database/schema/review";
+import { Review } from "#types/history";
+import { Movie } from "#types/movies";
 import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBReviews } from "./tmdb";
 
 export type MovieFolder = {
@@ -25,17 +25,6 @@ export type MovieResolution = {
   height: number;
 }
 
-export type MovieMetadata = {
-  filesize: number;
-  ohash: string;
-  resolution: MovieResolution;
-  videoCodec?: string;
-  audioCodecs: string[];
-  audioLanguages: string[];
-  subtitleLanguages: string[];
-}
-
-
 export type MovieDetails = {
   movie: Movie;
   myReviews: Review[];
@@ -45,9 +34,3 @@ export type MovieDetails = {
   crew?: TMDBCrewMember[];
   similar?: TMDBResult[];
 }
-
-export type PlaybackResult = {
-  lastTime: number;
-  length: number;
-  finished: boolean;
-} 

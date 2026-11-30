@@ -1,6 +1,6 @@
 import path from "node:path";
 import { getConfig } from "../services/config-service";
-import { getSubtitleFile } from "../services/open-subtitles-service";
+import { getSubtitleFile } from "../services/movies/open-subtitles-service";
 import { ResultResponse } from "../types/common";
 import { SubtitleDownloadResult } from "../types/open-subtitles";
 import { spawn } from "node:child_process";

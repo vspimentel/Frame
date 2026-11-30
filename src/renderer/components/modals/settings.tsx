@@ -40,8 +40,8 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
     }
 
     return (
-        <Field className="flex flex-col gap-1.5">
-            <FieldLabel className="text-xs">
+        <Field>
+            <FieldLabel>
                 {title}
             </FieldLabel>
             <section className="min-w-0 overflow-hidden rounded-xl border border-white/8 bg-white/2.5">
@@ -257,8 +257,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                             </p>
                                         </div>
                                         <div className="grid gap-3 sm:grid-cols-2">
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     Movies folder
                                                 </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
@@ -285,8 +285,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     </InputGroupAddon>
                                                 </InputGroup>
                                             </Field>
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     VLC executable path
                                                 </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
@@ -322,8 +322,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     </InputGroupAddon>
                                                 </InputGroup>
                                             </Field>
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     TMDB API key
                                                 </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
@@ -339,8 +339,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     />
                                                 </InputGroup>
                                             </Field>
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     OpenSubtitles API key
                                                 </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
@@ -371,8 +371,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                             </p>
                                         </div>
                                         <div className="grid gap-3 grid-cols-2 items-end">
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     Review with
                                                 </FieldLabel>
                                                 <Select
@@ -396,8 +396,8 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     </SelectContent>
                                                 </Select>
                                             </Field>
-                                            <Field className="flex flex-col gap-1.5">
-                                                <FieldLabel className="text-xs">
+                                            <Field>
+                                                <FieldLabel>
                                                     Rating system
                                                 </FieldLabel>
                                                 <Select
