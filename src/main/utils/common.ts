@@ -1,9 +1,9 @@
-import { app, BrowserWindow } from "electron";
+import { app } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import net from "node:net";
-import { PARTITION } from "../services/movies/letterboxd-service";
+import { getImageCache, writeImageCache } from "../services/cache-service";
 
 /**
  * Checks if the application is running in development mode.
@@ -45,27 +45,16 @@ export function pathToCacheURL(absolutePath: string): string {
   return `cache://local/${relative.map(encodeURIComponent).join("/")}`;
 }
 
-export function hiddenWindow(): BrowserWindow {
-  return new BrowserWindow({
-    show: false,
-    webPreferences: {
-      partition: PARTITION,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
-  });
-}
-
 export function normalizeTitle(value: string): string {
   return (value ?? "")
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/&/g, " and ")
-    .replace(/[^\p{L}\p{N}'’!?-]+/gu, " ")
+    .replace(/[^\p{L}\p{N}'`!☆?-]+/gu, " ")
     .trim();
 }
+
 
 export function getFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -80,4 +69,103 @@ export function getFreePort(): Promise<number> {
   })
 }
 
-export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export async function getImage(imageUrl: string, cacheDir: string): Promise<string> {
+  let image = await getImageCache(cacheDir, imageUrl);
+
+  if (!image) {
+    const response = await fetch(imageUrl);
+
+    if (!response.ok) {
+      throw new Error(`Image request failed for ${imageUrl} (${response.status} ${response.statusText})`);
+    }
+
+    const imageData = await response.arrayBuffer();
+
+    try {
+      image = await writeImageCache(cacheDir, imageUrl, imageData);
+    } catch (error) {
+      console.warn(`Failed to cache image ${imageUrl}:`, error);
+    }
+  }
+
+  return image ? pathToCacheURL(image) : imageUrl;
+}
+
+export function wait(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export type RequestQueueOptions = {
+  intervalMs?: number;
+  maxRetries?: number;
+  onFailure?: (error: unknown, delay: number, attempt: number, maxRetries: number) => void;
+  onLimitReached?: (response: Response, delay: number, attempt: number, maxRetries: number) => void;
+  onError?: (response: Response, body: unknown) => Error;
+};
+
+function retryDelay(response: Response | undefined, attempt: number): number {
+  const retryAfter = response?.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(0, seconds * 1_000);
+
+    const retryAt = Date.parse(retryAfter);
+    if (Number.isFinite(retryAt)) return Math.max(0, retryAt - Date.now());
+  }
+
+  return Math.min(1000 * 2 ** attempt, 30_000);
+}
+
+export function createRequestQueue(options: RequestQueueOptions = {}) {
+
+  const { intervalMs = 2000, maxRetries = 5, onFailure, onLimitReached, onError } = options;
+
+  let queue: Promise<void> = Promise.resolve();
+  let nextRequestAt = 0;
+
+  return function enqueueRequest<T>(callback: () => Promise<Response>): Promise<T> {
+    const request = queue.then(async (): Promise<T> => {
+      for (let attempt = 0; ; attempt++) {
+        const pause = Math.max(0, nextRequestAt - Date.now());
+        if (pause) await wait(pause);
+        nextRequestAt = Date.now() + intervalMs;
+
+        let response: Response | undefined;
+        let body: unknown;
+
+        try {
+          response = await callback();
+          body = await response.json();
+        } catch (error) {
+          if (response && !response.ok && response.status < 500 && response.status !== 429) throw error;
+          if (attempt >= maxRetries) throw error;
+
+          const delay = retryDelay(response, attempt);
+          onFailure?.(error, delay, attempt, maxRetries);
+          nextRequestAt = Math.max(nextRequestAt, Date.now() + delay);
+          continue;
+        }
+
+        const rateLimited = response.status === 429;
+        if ((rateLimited || response.status >= 500) && attempt < maxRetries) {
+          const delay = retryDelay(response, attempt);
+          onLimitReached?.(response, delay, attempt, maxRetries);
+          nextRequestAt = Math.max(nextRequestAt, Date.now() + delay);
+          continue;
+        }
+
+        const errors = (body as { errors?: unknown[] } | null | undefined)?.errors;
+        if (!response.ok || body === null || body === undefined || (Array.isArray(errors) && errors.length > 0)) {
+          throw onError
+            ? onError(response, body)
+            : new Error(`Request failed (${response.status} ${response.statusText})`);
+        }
+
+        return body as T;
+      }
+    });
+
+    queue = request.then(() => undefined, () => undefined);
+    return request;
+  };
+}

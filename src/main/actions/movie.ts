@@ -5,12 +5,12 @@ import { addMovie, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMet
 import { PlaybackResult, ResultResponse } from "../types/common";
 import crypto from "node:crypto";
 import { getConfig } from "../services/config-service";
-import { getMovieInfo as getMovieTMDBInfo, getTMDBImage } from "../services/movies/tmdb-service";
+import { getMovieInfo as getMovieTMDBInfo } from "../services/movies/tmdb-movie-service";
 import { ChildProcess, spawn } from "node:child_process";
 import langs from "langs";
 import { and, eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
-import { getFreePort, pathToCacheURL } from "../utils/common";
+import { getFreePort, getImage, pathToCacheURL } from "../utils/common";
 import { BrowserWindow } from "electron";
 import { ipcWebContentsSend } from "../utils/electron";
 import { copyFile, stat } from "node:fs/promises";
@@ -222,7 +222,7 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
 
     if (movieInfo.poster_path) {
         try {
-            poster = (await getTMDBImage(movieInfo.poster_path)).path;
+            poster = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.poster_path}`, "movies"));
         } catch (error) {
             console.warn(`Failed to fetch poster for movie with ID ${tmbdId}:`, error);
         }
@@ -230,7 +230,7 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
 
     if (movieInfo.backdrop_path) {
         try {
-            backdrop = (await getTMDBImage(movieInfo.backdrop_path)).path;
+            backdrop = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.backdrop_path}`, "movies"));
         } catch (error) {
             console.warn(`Failed to fetch backdrop for movie with ID ${tmbdId}:`, error);
         }
@@ -263,9 +263,9 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
 }
 
 export async function changeMovieImage(movieId: number, imagePath: string, type: string): Promise<ResultResponse> {
-    const image = await getTMDBImage(imagePath);
+    const image = await getImage(`https://image.tmdb.org/t/p/original${imagePath}`, "movies");
 
-    updateMovie(movieId, { [type]: image.path, [`${type}Filename`]: image.filename });
+    updateMovie(movieId, { [type]: image, [`${type}Filename`]: imagePath });
 
     return { success: true, message: `Movie ${type} updated successfully` };
 }

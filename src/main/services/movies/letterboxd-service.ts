@@ -7,7 +7,6 @@ import { normalizeTitle } from "../../utils/common";
 import { getMovie, getMovies, updateMovie } from "../../database/services/movie-db-service";
 import { ResultResponse } from "../../types/common";
 import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
-import { TMDBResult } from "../../types/tmdb";
 import { deleteReview, getReview, getReviewsForMedia, saveReview, updateReview } from "../../database/services/review-db-service";
 import { Review } from "../../database/schema/review";
 import { deleteActivity, getActivities, saveActivity, updateActivity } from "../../database/services/activity-db-service";
@@ -16,7 +15,8 @@ import { Activity } from "../../database/schema/activity";
 import pLimit from "p-limit";
 import { mediaHandlers } from "../../utils/handlers";
 import { Movie } from "../../database/schema/movie";
-import { searchMovies } from "./tmdb-service";
+import { searchMovies } from "./tmdb-movie-service";
+import { TMDBMovieResult } from "../../types/tmdb";
 
 const SIGN_IN_URL = "https://letterboxd.com/sign-in/";
 const EXPORT_URL = "https://letterboxd.com/settings/data/";
@@ -203,7 +203,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
     });
 
     const limit = pLimit(5);
-    const searchCache = new Map<string, Promise<TMDBResult | undefined>>();
+    const searchCache = new Map<string, Promise<TMDBMovieResult | undefined>>();
     const findOnTMDB = (name: string, year: string) => {
         const key = `${name}|${year}`;
         let request = searchCache.get(key);
@@ -307,7 +307,7 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         const result = tmdbResults.get(letterboxdId);
         if (!result) continue;
 
-        const { media: movie } = handler.findOrCreate(result);
+        const { media: movie } = handler.findOrCreate(result.id, result.title, result.poster_path);
 
         console.log(`Creating activity for ${movie.title} (Letterboxd ID: ${letterboxdId})`);
 

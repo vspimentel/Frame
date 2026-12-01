@@ -60,18 +60,10 @@ export const MAX_RATING_VALUES: Record<string, number> = {
     "over100": 100,
 }
 
-export const ANIME_SEASONS_LABELS: Record<string, string> = {
-    "SUMMER": "Summer",
-    "WINTER": "Winter",
-    "SPRING": "Spring",
-    "FALL": "Fall"
-}
-
 export const ANIME_FORMATS_LABELS: Record<string, string> = {
-    "TV": "TV",
-    "TV_SHORT": "TV Short",
-    "MOVIE": "Movie",
-    "SPECIAL": "Special",
+    "TV": "TV Anime",
+    "movie": "Movie",
+    "special": "Special",
     "OVA": "OVA",
     "ONA": "ONA",
 }

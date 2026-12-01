@@ -2,11 +2,11 @@ import './setup'
 import path from "path";
 import { app, protocol, net, BrowserWindow } from "electron";
 import { ipcMainHandle } from "./utils/electron";
-import { getMovieDetails, getMovies } from "./services/movies/movies-service";
+import { getMovieDetails, getMovieImages, getMovies } from "./services/movies/movies-service";
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
-import { getMovieImages, getTrendingMovies, searchMovies } from './services/movies/tmdb-service';
+import { getTrendingMovies, searchMovies } from './services/movies/tmdb-movie-service';
 import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, selectLocalMovieImage, updateMovieFiles } from './actions/movie';
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/movies/letterboxd-service';
 import { searchSubtitles } from './services/movies/open-subtitles-service';

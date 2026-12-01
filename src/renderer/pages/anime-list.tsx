@@ -242,11 +242,11 @@ const AnimeListPage = () => {
                             </Button>
                         </div>
                     </div>
-                    {isLoading && counts.anime <= 0 && (
+                    {isLoading && counts?.anime <= 0 && (
                         <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
                             <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
                             <p>
-                                Due to AniList API limitations, your library may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
+                                If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
                             </p>
                         </div>
                     )}

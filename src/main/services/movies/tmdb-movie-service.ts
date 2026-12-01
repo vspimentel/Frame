@@ -1,15 +1,25 @@
-import console, { info } from "console";
 import { MovieImage } from "../../types/movies";
-import { TMDBCredits, TMDBDetails, TMDBImage, TMDBMovieImages, TMDBResult, TMDBReview, TMDBReviews, TMDBSearch, TMDBSimilarMovies, TMDBTrendingMovies } from "../../types/tmdb";
-import { pathToCacheURL } from "../../utils/common";
-import { getImageCache, writeImageCache, writeSafeCache } from "../cache-service";
+import { TMDBCredits, TMDBDetails, TMDBExternalSearch, TMDBImage, TMDBMovieImages, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies } from "../../types/tmdb";
+import { createRequestQueue, normalizeTitle, } from "../../utils/common";
+import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 
 const config = getConfig();
 
 const TMDB_API_KEY = config.tmdbApiKey;
 
-export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMDBResult[]> {
+const queue = createRequestQueue({
+    intervalMs: 0,
+    onFailure: (error, delay, attempt, maxRetries) =>
+        console.warn(`TMDB request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error),
+    onLimitReached: (response, delay, attempt, maxRetries) => {
+        const rateLimited = response.status === 429;
+        console.warn(`TMDB ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`);
+    },
+
+});
+
+export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMDBMovieResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/movie");
 
     url.searchParams.append("query", query);
@@ -21,20 +31,25 @@ export async function searchMovies(query: string, year: number | undefined = und
         url.searchParams.append("year", year.toString());
     }
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const results: TMDBSearch = await response.json();
+    const results = await queue<TMDBMovieSearch>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
 
     return results.results;
+}
+
+export function pickBestMatch(title: string, candidates: TMDBMovieResult[]): TMDBMovieResult | null {
+    if (candidates.length === 0) return null;
+    const target = title.toLowerCase();
+    const exact = candidates.find((candidate) =>
+        [candidate.title].some((t) => t && normalizeTitle(t).toLowerCase() === target),
+    );
+    return (exact ?? candidates[0]);
 }
 
 export async function getMovieImages(tmdbId: number): Promise<TMDBMovieImages> {
@@ -73,20 +88,14 @@ export function formatMovieImages(images: TMDBImage[], type: "poster" | "backdro
 export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TMDBDetails> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}`;
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(
-            `TMDB request failed (${response.status} ${response.statusText})`
-        );
-    }
-
-    const info = await response.json() as TMDBDetails;
+    const info = await queue<TMDBDetails>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
 
     await writeSafeCache<TMDBDetails>("movies", cacheKey, info);
 
@@ -135,7 +144,7 @@ export async function getMovieCredits(tmdbId: number, cacheKey: string): Promise
     return credits
 }
 
-export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promise<TMDBResult[]> {
+export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promise<TMDBMovieResult[]> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/recommendations`;
 
     const response = await fetch(url, {
@@ -156,7 +165,7 @@ export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promis
     return similar.results;
 }
 
-export async function getTrendingMovies(): Promise<TMDBResult[]> {
+export async function getTrendingMovies(): Promise<TMDBMovieResult[]> {
     const url = `https://api.themoviedb.org/3/trending/movie/week`;
 
     const response = await fetch(url, {
@@ -175,26 +184,23 @@ export async function getTrendingMovies(): Promise<TMDBResult[]> {
     return trending.results;
 }
 
-export async function getTMDBImage(imagePath: string): Promise<{ path: string, filename: string }> {
-    const imageUrl = `https://image.tmdb.org/t/p/original${imagePath}`;
+export async function findByExternalId(externalId: number, source: string): Promise<TMDBMovieResult | null> {
+    const url = `https://api.themoviedb.org/3/find/${externalId}?external_source=${source}`;
 
-    let image = await getImageCache("movies", imageUrl);
+    const results = await queue<TMDBExternalSearch>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
 
-    if (!image) {
-        const response = await fetch(imageUrl);
-
-        if (!response.ok) {
-            throw new Error(`Image request failed (${response.status} ${response.statusText})`);
-        }
-
-        const imageData = await response.arrayBuffer();
-
-        try {
-            image = await writeImageCache("movies", imageUrl, imageData);
-        } catch (error) {
-            console.warn(`Failed to cache image ${imageUrl}:`, error);
+    for (const key in results) {
+        if (results[key].length > 0) {
+            return results[key][0];
         }
     }
 
-    return image ? { path: pathToCacheURL(image), filename: imagePath } : { path: imageUrl, filename: imagePath };
+    return null;
 }

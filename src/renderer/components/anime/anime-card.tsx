@@ -5,14 +5,14 @@ import {
     ContextMenuSeparator,
     ContextMenuTrigger,
 } from "#components/ui/context-menu";
-import { CalendarDays, Clapperboard, Clock3, Play, Star } from "lucide-react";
+import { CalendarDays, Clapperboard, Clock3, MonitorPlay, Play, Star } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import DOMPurify from "dompurify";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
 import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
-import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS } from "#utils/constants";
+import { ANIME_FORMATS_LABELS } from "#utils/constants";
 
 const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
     const [openMenu, setOpenMenu] = useState(false);
@@ -24,13 +24,13 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
     }, []);
 
     const { isMovie, progress, episodes, genres } = useMemo(() => {
-        const isMovie = anime.format && anime.format === "MOVIE";
+        const isMovie = anime.format && anime.format === "movie";
 
         const progress = anime.episodes && anime.episodes > 0 ? Math.round((1 / anime.episodes) * 100) : 0;
 
         const episodes = isMovie
-            ? anime.duration ? `${anime.duration} min` : "—"
-            : anime.episodes ? `${anime.episodes} eps` : "—";
+            ? anime.duration ? `${anime.duration} minutes` : "—"
+            : anime.episodes ? `${anime.episodes} episodes` : "—";
 
         const genres: string[] = anime?.genres ? JSON.parse(anime.genres) : [];
 
@@ -85,7 +85,7 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
                 </div>
                 <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
                     <CalendarDays size={12} className="inline-block mr-1" />
-                    {anime.season ? `${ANIME_SEASONS_LABELS[anime.season]}` : ""} {anime.seasonYear ?? "—"}
+                    {anime.season ? `${anime.season}` : ""} {anime.seasonYear ?? "—"}
                 </div>
             </div>
         </div>
@@ -132,11 +132,11 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
                                     <Clapperboard size={14} /> {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
                                 </span>
                                 <span className="flex items-center gap-1.5">
-                                    <Clock3 size={14} /> {episodes !== "—" ? episodes : "Unknown"}
+                                    {anime.format === "movie" ? <Clock3 size={14} /> : <MonitorPlay size={14} />} {episodes !== "—" ? episodes : "Unknown"}
                                 </span>
 
                                 <span className="flex items-center gap-1.5">
-                                    <CalendarDays size={14} /> {anime.season ? `${ANIME_SEASONS_LABELS[anime.season]}` : "Unknown"} {anime.seasonYear ?? ""}
+                                    <CalendarDays size={14} /> {anime.season ? `${anime.season}` : "Unknown"} {anime.seasonYear ?? ""}
                                 </span>
 
                             </div>
@@ -195,7 +195,7 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
                                 <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                     {[
                                         ["Format", anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"],
-                                        ["Season", `${anime.season ? ANIME_SEASONS_LABELS[anime.season] : "Unknown"} ${anime.seasonYear ?? ""}`],
+                                        ["Season", `${anime.season ? anime.season : "Unknown"} ${anime.seasonYear ?? ""}`],
                                         [`${isMovie ? "Duration" : "Episodes"}`, episodes !== "—" ? episodes : "Unknown"],
                                         ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
                                     ].map(([label, value]) => (

@@ -6,13 +6,14 @@ import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
 import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB, updateMovie as updateMovieDB } from "../../database/services/movie-db-service";
-import { getMovieCredits, getMovieImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, getTMDBImage, searchMovies, formatMovieImages } from "./tmdb-service";
+import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, searchMovies, formatMovieImages, pickBestMatch } from "./tmdb-movie-service";
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
 import { getReviewsForMedia } from "../../database/services/review-db-service";
-import { TMDBCredits, TMDBDetails, TMDBMovieImages, TMDBResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
+import { TMDBCredits, TMDBDetails, TMDBMovieImages, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
+import { getImage } from "../../utils/common";
 
 const config = getConfig();
 
@@ -43,7 +44,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
 
   const [reviews, galleryImages, credits, similarResults] = await Promise.all([
     (await readSafeCache<TMDBReviews>("movie-reviews", cacheKey))?.results ?? await getMovieReviews(tmdbId, cacheKey),
-    (await readSafeCache<TMDBMovieImages>("movie-images", cacheKey)) ?? await getMovieImages(tmdbId),
+    (await readSafeCache<TMDBMovieImages>("movie-images", cacheKey)) ?? await getMovieTMDBImages(tmdbId),
     (await readSafeCache<TMDBCredits>("movie-credits", cacheKey)) ?? await getMovieCredits(tmdbId, cacheKey),
     (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey))?.results ?? await getSimilarMovies(tmdbId, cacheKey),
   ]);
@@ -73,7 +74,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     return b.popularity - a.popularity;
   });
 
-  const similar: TMDBResult[] = (similarResults ?? []).map((result) => {
+  const similar: TMDBMovieResult[] = (similarResults ?? []).map((result) => {
     const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
@@ -160,11 +161,49 @@ export async function getMovieInfo(folderName: string, tmdbId?: number): Promise
       movieInfo = await getMovieTMDBInfo(tmdbId, cacheKey);
     } else if (folderName) {
       const results = await searchMovies(folderName);
-      if (results.length > 0) movieInfo = await getMovieTMDBInfo(results[0].id, cacheKey);
+      const pick = pickBestMatch(folderName, results);
+      if (results.length > 0) movieInfo = await getMovieTMDBInfo(pick!.id, cacheKey);
     }
   }
 
   return { cacheKey, movieInfo };
+}
+
+export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
+  let poster = "";
+  let backdrop = "";
+
+  if (movieInfo?.poster_path) {
+    try { poster = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.poster_path}`, "movies")); }
+    catch (error) { console.warn("Failed to fetch movie poster:", error); }
+  }
+
+  if (movieInfo?.backdrop_path) {
+    try { backdrop = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.backdrop_path}`, "movies")); }
+    catch (error) { console.warn("Failed to fetch movie backdrop:", error); }
+  }
+
+  const runtime = movieInfo?.runtime || 0;
+  const duration = runtime ? `${Math.floor(runtime / 60).toString().padStart(2, "0")}h ${(runtime % 60).toString().padStart(2, "0")}m` : "";
+
+  return {
+    tmbdId: movieInfo?.id,
+    title: movieInfo?.title,
+    originalTitle: movieInfo?.original_title,
+    originalLanguage: movieInfo?.original_language,
+    tagline: movieInfo?.tagline,
+    overview: movieInfo?.overview,
+    releaseDate: movieInfo?.release_date,
+    duration,
+    voteAverage: movieInfo?.vote_average,
+    voteCount: movieInfo?.vote_count,
+    poster,
+    posterFilename: movieInfo?.poster_path,
+    backdrop,
+    backdropFilename: movieInfo?.backdrop_path,
+    genres: JSON.stringify(movieInfo?.genres || []),
+    countries: JSON.stringify(movieInfo?.origin_country || []),
+  };
 }
 
 export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
@@ -216,43 +255,6 @@ export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBDeta
   };
 }
 
-export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
-  let poster = "";
-  let backdrop = "";
-
-  if (movieInfo?.poster_path) {
-    try { poster = (await getTMDBImage(movieInfo.poster_path)).path; }
-    catch (error) { console.warn("Failed to fetch movie poster:", error); }
-  }
-
-  if (movieInfo?.backdrop_path) {
-    try { backdrop = (await getTMDBImage(movieInfo.backdrop_path)).path; }
-    catch (error) { console.warn("Failed to fetch movie backdrop:", error); }
-  }
-
-  const runtime = movieInfo?.runtime || 0;
-  const duration = runtime ? `${Math.floor(runtime / 60).toString().padStart(2, "0")}h ${(runtime % 60).toString().padStart(2, "0")}m` : "";
-
-  return {
-    tmbdId: movieInfo?.id,
-    title: movieInfo?.title,
-    originalTitle: movieInfo?.original_title,
-    originalLanguage: movieInfo?.original_language,
-    tagline: movieInfo?.tagline,
-    overview: movieInfo?.overview,
-    releaseDate: movieInfo?.release_date,
-    duration,
-    voteAverage: movieInfo?.vote_average,
-    voteCount: movieInfo?.vote_count,
-    poster,
-    posterFilename: movieInfo?.poster_path,
-    backdrop,
-    backdropFilename: movieInfo?.backdrop_path,
-    genres: JSON.stringify(movieInfo?.genres || []),
-    countries: JSON.stringify(movieInfo?.origin_country || []),
-  };
-}
-
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
   let root: string | undefined;
   let folderName: string | undefined;
@@ -301,4 +303,10 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
   }
 
   return saveMovie(movieDataWithMetadata);
+}
+
+
+export async function getMovieImages(tmdbId: number, type: string): Promise<MovieImage[]> {
+  const images = await getMovieTMDBImages(tmdbId);
+  return formatMovieImages(images[type as keyof typeof images], type as "poster" | "backdrop");
 }

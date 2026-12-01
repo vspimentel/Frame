@@ -11,7 +11,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { safeParse } from "#utils/common";
 import DOMPurify from "dompurify";
-import { ANIME_SEASONS_LABELS } from "#utils/constants";
 
 const characters = [{ name: "Frieren", actor: "Atsumi Tanezaki", role: "Main" }, { name: "Fern", actor: "Kana Ichinose", role: "Main" }, { name: "Stark", actor: "Chiaki Kobayashi", role: "Supporting" }];
 const recommendations = ["Violet Evergarden", "The Apothecary Diaries", "To Your Eternity", "Mushishi", "Made in Abyss"];
@@ -29,7 +28,7 @@ const AnimeDetailsPage = () => {
     const { isMovie, season, genres, studios } = useMemo(() => {
 
         const isMovie = anime?.format && anime.format === "MOVIE";
-        const season = anime?.season && anime.seasonYear ? `${ANIME_SEASONS_LABELS[anime.season]} ${anime.seasonYear}` : "Unknown";
+        const season = anime?.season && anime.seasonYear ? `${anime.season} ${anime.seasonYear}` : "Unknown";
         const genres = safeParse<string[]>(anime?.genres, []);
         const studios = safeParse<string[]>(anime?.studios, []);
 

@@ -1,84 +1,45 @@
 import { AnilistDetailsResponse, AnilistMedia, AnilistResponse, AnilistSearchResponse } from "../../types/anilist";
-import { normalizeTitle, pathToCacheURL, wait } from "../../utils/common";
+import { createRequestQueue, normalizeTitle, pathToCacheURL, wait } from "../../utils/common";
 import { getImageCache, readSafeCache, writeImageCache, writeSafeCache } from "../cache-service";
 
-const ANILIST_REQUEST_INTERVAL_MS = 2_100;
-const ANILIST_MAX_RETRIES = 5;
 
 const SEARCH_BATCH_SIZE = 30;
 const DETAILS_IDS_PER_REQUEST = 50;
 const ANIME_PAGE_SIZE = 50;
 type AnimeSearchResult = { id: number | null };
 
-let requestQueue: Promise<void> = Promise.resolve();
-let nextRequestAt = 0;
-
-function retryDelay(response: Response | undefined, attempt: number): number {
-    const retryAfter = response?.headers.get("retry-after");
-    if (retryAfter) {
-        const seconds = Number(retryAfter);
-        if (Number.isFinite(seconds)) return Math.max(0, seconds * 1_000);
-
-        const retryAt = Date.parse(retryAfter);
-        if (Number.isFinite(retryAt)) return Math.max(0, retryAt - Date.now());
-    }
-
-    return Math.min(1_000 * 2 ** attempt, 30_000);
-}
+const queue = createRequestQueue({
+    onFailure: (error, delay, attempt, maxRetries) =>
+        console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error),
+    onLimitReached: (response, delay, attempt, maxRetries) => {
+        const rateLimited = response.status === 429;
+        console.warn(`AniList ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`);
+    },
+    onError: (response, body) => {
+        const detail = (body as AnilistResponse<unknown> | undefined)?.errors?.map((error) => error.message).join("; ");
+        return new Error(
+            `AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`,
+        );
+    },
+});
 
 export async function requestAniList<T>(query: string, variables: Record<string, any>): Promise<T> {
-    const request = requestQueue.then(async () => {
-        for (let attempt = 0; ; attempt++) {
-            const pause = Math.max(0, nextRequestAt - Date.now());
-            if (pause) await wait(pause);
-            nextRequestAt = Date.now() + ANILIST_REQUEST_INTERVAL_MS;
+    const body = await queue<AnilistResponse<T>>(() =>
+        fetch("https://graphql.anilist.co", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+            },
+            body: JSON.stringify({ query, variables }),
+        }),
+    );
 
-            let response: Response | undefined;
-            let body: AnilistResponse<T> | undefined;
-            try {
-                response = await fetch("https://graphql.anilist.co", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Accept: "application/json",
-                    },
-                    body: JSON.stringify({ query, variables }),
-                });
-                body = await response.json() as AnilistResponse<T>;
-            } catch (error) {
-                if (attempt >= ANILIST_MAX_RETRIES) throw error;
-                const delay = retryDelay(response, attempt);
-                console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${ANILIST_MAX_RETRIES}).`, error);
-                nextRequestAt = Math.max(nextRequestAt, Date.now() + delay);
-                continue;
-            }
-
-            const rateLimited = response.status === 429 || body.errors?.some((error) => error.status === 429);
-
-            const retryable = rateLimited || response.status >= 500;
-            if (retryable && attempt < ANILIST_MAX_RETRIES) {
-                const delay = retryDelay(response, attempt);
-                console.warn(`AniList ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${ANILIST_MAX_RETRIES}).`);
-                nextRequestAt = Math.max(nextRequestAt, Date.now() + delay);
-                continue;
-            }
-
-            if (!response.ok || body.errors?.length || !body.data) {
-                const detail = body.errors?.map((error) => error.message).join("; ");
-                throw new Error(
-                    `AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`,
-                );
-            }
-
-            return body.data;
-        }
-    });
-
-    requestQueue = request.then(() => undefined, () => undefined);
-    return request;
+    if (!body.data) throw new Error("AniList request failed: No response data returned");
+    return body.data;
 }
 
-function pickBestAnilistMatch(title: string, candidates: AnilistMedia[]): number | null {
+function pickBestMatch(title: string, candidates: AnilistMedia[]): number | null {
     if (candidates.length === 0) return null;
     const target = title.toLowerCase();
     const exact = candidates.find((candidate) =>
@@ -113,7 +74,7 @@ export async function searchAnimeIds(folders: string[]): Promise<Map<string, num
             const result = await requestAniList<AnilistSearchResponse>(makeSearchQuery(batchTitles), variables);
 
             await Promise.all(batchKeys.map(async (key, index) => {
-                const id = pickBestAnilistMatch(batchTitles[index], result[`s${index}`]?.media ?? []);
+                const id = pickBestMatch(batchTitles[index], result[`s${index}`]?.media ?? []);
                 resolved.set(key, id);
                 await writeSafeCache<AnimeSearchResult>("anime-search", key, { id });
             }));
@@ -137,7 +98,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
     const missing: number[] = [];
 
     await Promise.all(uniqueIds.map(async (id) => {
-        const cached = await readSafeCache<AnilistMedia>("anime", String(id));
+        const cached = await readSafeCache<AnilistMedia>("anilist-details", String(id));
         if (cached) details.set(id, cached);
         else missing.push(id);
     }));
@@ -152,7 +113,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
 
             await Promise.all(media.map(async (item) => {
                 details.set(item.id, item);
-                await writeSafeCache<AnilistMedia>("anime", String(item.id), item);
+                await writeSafeCache<AnilistMedia>("anilist-details", String(item.id), item);
             }));
         } catch (error) {
             console.error("Error getting AniList details:", error);
@@ -207,16 +168,11 @@ export function makeDetailsQuery(ids: number[]): string {
                         romaji
                         native
                     }
-                    format
                     season
                     seasonYear
                     episodes
                     genres
                     description(asHtml: false)
-                    coverImage {
-                        extraLarge
-                    }
-                    bannerImage
                     duration
                     studios(isMain: true) {
                         nodes {
@@ -231,28 +187,4 @@ export function makeDetailsQuery(ids: number[]): string {
         query AnimeDetailsBatch($ids: [Int!]!) {
             ${pages.join("\n")}
         }`;
-}
-
-export async function getAnilistImage(imageUrl: string): Promise<{ path: string, filename: string }> {
-
-    const imagePath = imageUrl.split("/").pop() || "";
-    let image = await getImageCache("anime", imageUrl);
-
-    if (!image) {
-        const response = await fetch(imageUrl);
-
-        if (!response.ok) {
-            throw new Error(`Image request failed (${response.status} ${response.statusText})`);
-        }
-
-        const imageData = await response.arrayBuffer();
-
-        try {
-            image = await writeImageCache("anime", imageUrl, imageData);
-        } catch (error) {
-            console.warn(`Failed to cache image ${imageUrl}:`, error);
-        }
-    }
-
-    return image ? { path: pathToCacheURL(image), filename: imagePath } : { path: imageUrl, filename: imagePath };
 }

@@ -20,19 +20,36 @@ export type TMDBGenre = {
     name: string;
 }
 
-export type TMDBSearch = {
-    results: TMDBResult[];
+export type TMDBMovieSearch = {
+    results: TMDBMovieResult[];
 }
 
-export type TMDBResult = {
+export type TMDBMovieResult = {
     id: number;
     title: string;
     release_date: string;
     poster_path: string | null;
+    backdrop_path: string | null;
     overview: string;
     original_language: string;
     in_library?: boolean;
 }
+
+export type TMDBTvShowSearch = {
+    results: TMDBTvShowResult[];
+}
+
+export type TMDBTvShowResult = {
+    id: number;
+    name: string;
+    release_date: string;
+    poster_path: string | null;
+    backdrop_path: string | null;
+    overview: string;
+    original_language: string;
+    in_library?: boolean;
+}
+
 
 export type TMDBMovieImages = {
     backdrops: TMDBImage[];
@@ -96,3 +113,5 @@ export type TMDBTrendingMovies = {
     page: number;
     results: TMDBResult[];
 }
+
+export type TMDBExternalSearch = Record<string, TMDBResult[]>;

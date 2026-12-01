@@ -16,6 +16,7 @@ import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ListSidebar from "#components/layout/list-sidebar";
 import ManualAdditionModal from "#components/modals/movies/manual-addition";
 import { Field, FieldLabel } from "#components/ui/field";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 const MOVIE_LIST_PREFERENCES_KEY = "movie-library-preferences";
 const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
@@ -78,6 +79,9 @@ function readMovieListPreferences(): MovieListPreferences {
 }
 
 const MovieListPage = () => {
+    const { counts } = useAppContext();
+
+
     const { data: movies, update, isLoading, isRefetching, error } = useGetMovies();
 
     const { languageItems, countryItems } = useMemo(() => {
@@ -417,6 +421,14 @@ const MovieListPage = () => {
                             </div>
                         </div>
                         <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:gap-x-4 md:gap-y-6 xl:grid-cols-5 2xl:grid-cols-6" : "flex flex-col gap-3"}>
+                            {isLoading && counts?.movies <= 0 && (
+                                <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
+                                    <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
+                                    <p>
+                                        If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
+                                    </p>
+                                </div>
+                            )}
                             {filteredOrderedMovies.map((movie) => (
                                 <MovieCard
                                     key={movie.id}

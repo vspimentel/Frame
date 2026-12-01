@@ -2,6 +2,7 @@ import { integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
 export const Anime = sqliteTable("anime", {
     id: integer("id").primaryKey({ autoIncrement: true }),
+    kitsuId: integer("kitsu_id"),
     anilistId: integer("anilist_id"),
     tmdbId: integer("tmdb_id"),
     folder: text("folder"),
