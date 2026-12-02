@@ -50,8 +50,7 @@ export type TMDBTvShowResult = {
     in_library?: boolean;
 }
 
-
-export type TMDBMovieImages = {
+export type TMDBImages = {
     backdrops: TMDBImage[];
     logos: TMDBImage[];
     posters: TMDBImage[];
@@ -63,6 +62,15 @@ export type TMDBImage = {
     width: number;
     height: number;
 }
+
+export type FormattedTMDBImage = {
+    file: string;
+    language: string | null;
+    width: number;
+    height: number;
+    type: "poster" | "backdrop" | "logo";
+}
+
 
 export type TMDBReviews = {
     id: number;
@@ -114,4 +122,4 @@ export type TMDBTrendingMovies = {
     results: TMDBResult[];
 }
 
-export type TMDBExternalSearch = Record<string, TMDBResult[]>;
+export type TMDBExternalSearch = Record<string, (TMDBMovieResult | TMDBTvShowResult)[]>;

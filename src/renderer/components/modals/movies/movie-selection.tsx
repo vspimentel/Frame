@@ -107,7 +107,7 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
                                     />
 
                                 ) : (
-                                    <PosterFallback />
+                                    <PosterFallback type="movie" />
                                 )}
                             </div>
                             <div className="min-w-0 flex-1">

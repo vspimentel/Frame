@@ -8,16 +8,16 @@ import { AnimeDetails, AnimeFolder } from "../../types/anime";
 import { VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getEpisodes, saveEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
-import { getImage, normalizeTitle } from "../../utils/common";
+import { getImage, getImageDimensions, normalizeTitle } from "../../utils/common";
 import pLimit from "p-limit";
 import { readSafeCache } from "../cache-service";
-import { KitsuDetails, KitsuGenre, KitsuMapping } from "../../types/kitsu";
+import { KitsuDetails, KitsuMapping } from "../../types/kitsu";
 import { getAnimeInfo as getAnimeKitsuInfo, pickBestMatch, searchAnime } from "./kitsu-service";
-import { findByExternalId, pickBestMatch as pickBestMatchMoviesTMDB, searchMovies } from "../movies/tmdb-movie-service";
-import { pickBestMatch as pickBestMatchTvShowsTMDB } from "../tv/tmdb-tv-service";
-import { searchTVShows } from "../tv/tmdb-tv-service";
+import { findByExternalId, formatMovieImages, getMovieImages, pickBestMatch as pickBestMatchMoviesTMDB, searchMovies } from "../movies/tmdb-movie-service";
+import { getTvShowsImages, pickBestMatch as pickBestMatchTvShowsTMDB } from "../tv/tmdb-tv-service";
+import { searchTvShows } from "../tv/tmdb-tv-service";
 import console from "node:console";
-import { TMDBMovieResult, TMDBTvShowResult } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBMovieResult, TMDBTvShowResult } from "../../types/tmdb";
 import { getAnilistDetails } from "./anilist-service";
 
 const config = getConfig();
@@ -155,6 +155,12 @@ export async function getAnimeInfo(folderName: string, kitsuId?: number): Promis
     return { cacheKey, animeInfo };
 }
 
+export async function getAnimeImages(tmdbId: number, format: string, type: string): Promise<FormattedTMDBImage[]> {
+    const images = format === "movie" ? await getMovieImages(tmdbId) : await getTvShowsImages(tmdbId);
+    return formatMovieImages(images[`${type}s` as keyof typeof images], type as "poster" | "backdrop");
+}
+
+
 function dateToSeason(date: Date): string {
     const month = date.getMonth() + 1;
     if (month >= 3 && month <= 5) {
@@ -195,16 +201,24 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
     const data = animeInfo?.data;
     const included = animeInfo?.included || [];
 
-    let poster = "";
-    let backdrop = "";
+    let poster: string | undefined;
+    let posterDimensions: { width: number; height: number } | undefined;
+    let backdrop: string | undefined;
+    let backdropDimensions: { width: number; height: number } | undefined;
 
     if (data?.attributes.posterImage?.large) {
-        try { poster = (await getImage(data?.attributes.posterImage.large, "anime")); }
+        try {
+            poster = (await getImage(data?.attributes.posterImage.large, "anime"));
+            posterDimensions = await getImageDimensions(data?.attributes.posterImage.large);
+        }
         catch (error) { console.warn("Failed to fetch anime poster:", error); }
     }
 
     if (data?.attributes.coverImage?.large) {
-        try { backdrop = (await getImage(data?.attributes.coverImage.large, "anime")) }
+        try {
+            backdrop = (await getImage(data?.attributes.coverImage.large, "anime"));
+            backdropDimensions = await getImageDimensions(data?.attributes.coverImage.large);
+        }
         catch (error) { console.warn("Failed to fetch anime backdrop:", error); }
     }
 
@@ -220,11 +234,18 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
     const theTVDBId = mappings.find((mapping) => mapping.externalSite === "thetvdb")?.externalId;
 
     let tmdbId: number | undefined;
+    let tmdbTitle: string | undefined;
     if (theTVDBId) {
         const formatted = theTVDBId.replace(/\/.*$/, "");
         const result = await findByExternalId(Number(formatted), "tvdb_id");
-        if (result) tmdbId = result.id;
+        if (result) {
+            tmdbId = result.id;
+            tmdbTitle = "title" in result ? result.title : result.name;
+        }
     }
+
+    let tmdbPoster: string | undefined;
+    let tmdbBackdrop: string | undefined;
 
     if (!tmdbId && data) {
         const titles = [...new Set([
@@ -246,7 +267,7 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
             }
 
             if (results.length === 0 && data.attributes.subtype !== "movie") {
-                results = await searchTVShows(normalizeSeasons(query));
+                results = await searchTvShows(normalizeSeasons(query));
                 if (results.length > 0) resultType = "tv";
             }
 
@@ -256,12 +277,19 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
                 ? pickBestMatchMoviesTMDB(title, results as TMDBMovieResult[])
                 : pickBestMatchTvShowsTMDB(title, results as TMDBTvShowResult[]);
 
-            if (pick) tmdbId = pick.id;
+            if (pick) {
+                tmdbTitle = resultType === "movie"
+                    ? (pick as TMDBMovieResult).title
+                    : (pick as TMDBTvShowResult).name;
+                tmdbId = pick.id;
+            }
             if (pick && !poster && pick.poster_path) {
+                tmdbPoster = pick.poster_path;
                 try { poster = (await getImage(`https://image.tmdb.org/t/p/original${pick.poster_path}`, "anime")); }
                 catch (error) { console.warn("Failed to fetch anime poster:", error); }
             }
             if (pick && !backdrop && pick.backdrop_path) {
+                tmdbBackdrop = pick.backdrop_path;
                 try { backdrop = (await getImage(`https://image.tmdb.org/t/p/original${pick.backdrop_path}`, "anime")); }
                 catch (error) { console.warn("Failed to fetch anime backdrop:", error); }
             }
@@ -277,6 +305,7 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
     return {
         kitsuId: Number(animeInfo?.data.id),
         tmdbId: tmdbId,
+        tmdbTitle: tmdbTitle,
         anilistId: Number(anilistId),
         title: title,
         originalTitle: data?.attributes.titles.ja_jp,
@@ -286,7 +315,19 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
         description: data?.attributes.description,
         episodes: data?.attributes.episodeCount,
         poster: poster,
+        originalPoster: JSON.stringify({
+            url: data?.attributes.posterImage?.large,
+            width: posterDimensions?.width,
+            height: posterDimensions?.height,
+        }),
+        posterFilename: tmdbPoster ? tmdbPoster : data?.attributes.posterImage?.large,
         backdrop: backdrop,
+        backdropFilename: tmdbBackdrop ? tmdbBackdrop : data?.attributes.coverImage?.large,
+        originalBackdrop: JSON.stringify({
+            url: data?.attributes.coverImage?.large,
+            width: backdropDimensions?.width,
+            height: backdropDimensions?.height,
+        }),
         duration: data?.attributes.episodeLength,
     };
 }

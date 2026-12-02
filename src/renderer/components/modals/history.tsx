@@ -41,7 +41,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                     />
 
                 ) : (
-                    <PosterFallback />
+                    <PosterFallback type={activity.category} />
                 )}
             </div>
             <div className="min-w-0 flex-1">

@@ -1,5 +1,6 @@
-import { TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBImage, TMDBImages, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
+import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 
 const config = getConfig();
@@ -17,7 +18,7 @@ const queue = createRequestQueue({
 
 });
 
-export async function searchTVShows(query: string, year: number | undefined = undefined): Promise<TMDBTvShowResult[]> {
+export async function searchTvShows(query: string, year: number | undefined = undefined): Promise<TMDBTvShowResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/tv");
 
     url.searchParams.append("query", query);
@@ -48,4 +49,37 @@ export function pickBestMatch(title: string, candidates: TMDBTvShowResult[]): TM
         [candidate.name].some((t) => t && normalizeTitle(t).toLowerCase() === target),
     );
     return (exact ?? candidates[0]);
+}
+
+export async function getTvShowsImages(tmdbId: number): Promise<TMDBImages> {
+    const url = new URL(`https://api.themoviedb.org/3/tv/${tmdbId}/images`);
+
+    const response = await fetch(url,
+        {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        },
+    );
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const images = await response.json() as TMDBImages;
+
+    await writeSafeCache<TMDBImages>("movies-images", tmdbId.toString(), images);
+
+    return images;
+}
+
+export function formatTvShowImages(images: TMDBImage[], type: "poster" | "backdrop"): FormattedTMDBImage[] {
+    return images.map((image) => ({
+        file: image.file_path,
+        language: image.iso_639_1,
+        width: image.width,
+        height: image.height,
+        type: type
+    }));
 }

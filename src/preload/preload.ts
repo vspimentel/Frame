@@ -28,6 +28,7 @@ contextBridge.exposeInMainWorld("electron", {
   // Anime services
   getAnimeList: () => ipcInvoke("getAnimeList"),
   getAnimeDetails: (id: number) => ipcInvoke("getAnimeDetails", { id }),
+  getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -44,6 +45,8 @@ contextBridge.exposeInMainWorld("electron", {
   changeMovie: (movieId: number, tmbdId: number) => ipcInvoke("changeMovie", { movieId, tmbdId }),
   changeMovieImage: (movieId: number, imagePath: string, type: string) => ipcInvoke("changeMovieImage", { movieId, imagePath, type }),
   selectLocalMovieImage: (movieId: number, image: File, type: string) => ipcInvoke("selectLocalMovieImage", { movieId, sourcePath: webUtils.getPathForFile(image), type }),
+  changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
+  selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
   updateMovieFiles: (movieId: number) => ipcInvoke("updateMovieFiles", { movieId }),
   calculateMovieHash: (movieId: number) => ipcInvoke("calculateMovieHash", { movieId: movieId }),
   addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),

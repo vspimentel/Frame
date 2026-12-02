@@ -1,6 +1,6 @@
 import path from "node:path";
 import fs from "fs";
-import { MovieDetails, MovieFolder, MovieImage } from "../../types/movies";
+import { MovieDetails, MovieFolder } from "../../types/movies";
 import pLimit from "p-limit";
 import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -10,7 +10,7 @@ import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as 
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
 import { getReviewsForMedia } from "../../database/services/review-db-service";
-import { TMDBCredits, TMDBDetails, TMDBMovieImages, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBCredits, TMDBDetails, TMDBImages, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage } from "../../utils/common";
@@ -43,15 +43,15 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   const cacheKey = movie.cacheKey;
 
   const [reviews, galleryImages, credits, similarResults] = await Promise.all([
-    (await readSafeCache<TMDBReviews>("movie-reviews", cacheKey))?.results ?? await getMovieReviews(tmdbId, cacheKey),
-    (await readSafeCache<TMDBMovieImages>("movie-images", cacheKey)) ?? await getMovieTMDBImages(tmdbId),
+    (await readSafeCache<TMDBReviews>("movie-reviews", cacheKey)) ?? await getMovieReviews(tmdbId, cacheKey),
+    (await readSafeCache<TMDBImages>("movie-images", cacheKey)) ?? await getMovieTMDBImages(tmdbId),
     (await readSafeCache<TMDBCredits>("movie-credits", cacheKey)) ?? await getMovieCredits(tmdbId, cacheKey),
-    (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey))?.results ?? await getSimilarMovies(tmdbId, cacheKey),
+    (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey)) ?? await getSimilarMovies(tmdbId, cacheKey),
   ]);
 
   const formattedGalleryImages = formatMovieImages(galleryImages?.posters ?? [], "poster");
 
-  const gallery: MovieImage[] = formattedGalleryImages.filter((image) => image.language === null);
+  const gallery: FormattedTMDBImage[] = formattedGalleryImages.filter((image) => image.language === null);
 
   const cast = [...(credits?.cast ?? [])].sort((a, b) => a.order - b.order);
 
@@ -74,7 +74,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     return b.popularity - a.popularity;
   });
 
-  const similar: TMDBMovieResult[] = (similarResults ?? []).map((result) => {
+  const similar: TMDBMovieResult[] = (similarResults.results ?? []).map((result) => {
     const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
@@ -83,7 +83,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   return {
     movie: movie,
     myReviews: myReviews,
-    reviews: reviews ?? [],
+    reviews: reviews.results ?? [],
     gallery: gallery,
     cast: cast,
     crew: crew,
@@ -306,7 +306,8 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 }
 
 
-export async function getMovieImages(tmdbId: number, type: string): Promise<MovieImage[]> {
+
+export async function getMovieImages(tmdbId: number, type: string): Promise<FormattedTMDBImage[]> {
   const images = await getMovieTMDBImages(tmdbId);
-  return formatMovieImages(images[type as keyof typeof images], type as "poster" | "backdrop");
+  return formatMovieImages(images[`${type}s` as keyof typeof images], type as "poster" | "backdrop");
 }

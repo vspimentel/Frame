@@ -14,7 +14,7 @@ import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
 import { ANIME_FORMATS_LABELS } from "#utils/constants";
 
-const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
+const AnimeCard = ({ anime, onChangePoster, layout }: { anime: Anime; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const [openMenu, setOpenMenu] = useState(false);
 
     useEffect(() => {
@@ -23,7 +23,7 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
         return () => window.removeEventListener("scroll", handleScroll, true);
     }, []);
 
-    const { isMovie, progress, episodes, genres } = useMemo(() => {
+    const { isMovie, progress, episodes, episodesShort, genres } = useMemo(() => {
         const isMovie = anime.format && anime.format === "movie";
 
         const progress = anime.episodes && anime.episodes > 0 ? Math.round((1 / anime.episodes) * 100) : 0;
@@ -32,9 +32,13 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
             ? anime.duration ? `${anime.duration} minutes` : "—"
             : anime.episodes ? `${anime.episodes} episodes` : "—";
 
+        const episodesShort = isMovie
+            ? anime.duration ? `${anime.duration} min` : "—"
+            : anime.episodes ? `${anime.episodes} eps` : "—";
+
         const genres: string[] = anime?.genres ? JSON.parse(anime.genres) : [];
 
-        return { isMovie, progress, episodes, genres };
+        return { isMovie, progress, episodes, episodesShort, genres };
     }, [anime]);
 
     const navigate = useNavigate();
@@ -81,11 +85,11 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
             </Link>
             <div className="flex justify-between items-center w-full">
                 <div className="text-[11px] font-light tracking-wide text-white/40">
-                    {episodes}
+                    {episodesShort}
                 </div>
                 <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
                     <CalendarDays size={12} className="inline-block mr-1" />
-                    {anime.season ? `${anime.season}` : ""} {anime.seasonYear ?? "—"}
+                    {anime.seasonYear ?? "—"}
                 </div>
             </div>
         </div>
@@ -224,7 +228,13 @@ const AnimeCard = ({ anime, layout }: { anime: Anime; layout: string }) => {
                 <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
                     Change anime
                 </ContextMenuItem>
-                <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
+                <ContextMenuItem
+                    onClick={() => {
+                        setOpenMenu(false);
+                        onChangePoster(anime);
+                    }}
+                    className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                >
                     Change anime poster
                 </ContextMenuItem>
                 <ContextMenuSeparator className="bg-white/10" />

@@ -17,7 +17,8 @@ import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
-import { getAnimeDetails, getAnimeList } from './services/anime/anime-service';
+import { getAnimeDetails, getAnimeImages, getAnimeList } from './services/anime/anime-service';
+import { changeAnimeImage, selectLocalAnimeImage } from './actions/anime';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -122,6 +123,18 @@ async function createWindow() {
 
   ipcMainHandle("getAnimeDetails", async (args) => {
     return await getAnimeDetails(args.id);
+  });
+
+  ipcMainHandle("getAnimeImages", async (args) => {
+    return await getAnimeImages(args.tmbdId, args.format, args.type);
+  });
+
+  ipcMainHandle("changeAnimeImage", async (args) => {
+    return await changeAnimeImage(args.animeId, args.imagePath, args.type);
+  });
+
+  ipcMainHandle("selectLocalAnimeImage", async (args) => {
+    return await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type);
   });
 
   // Options services

@@ -11,14 +11,6 @@ export type MovieFolder = {
   torrentFiles: string[];
 };
 
-export type MovieImage = {
-  file: string;
-  language: string | null;
-  width: number;
-  height: number;
-  type: "poster" | "backdrop" | "logo";
-}
-
 export type MovieResolution = {
   tag: string;
   width: number;

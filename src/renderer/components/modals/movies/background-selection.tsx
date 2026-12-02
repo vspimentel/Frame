@@ -2,18 +2,18 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#components/u
 import { Button } from "#components/ui/button";
 import { Check, Image, PanelsTopLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useGetMovieImages } from "#hooks/services/movies/useGetMoviePosters";
-import { MovieImage } from "../../../../main/types/movies";
+import { useGetMovieImages } from "#hooks/services/movies/useGetMovieImages";
 import { useChangeImage } from "#hooks/actions/movies/useChangeImage";
 import { showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMovieImage";
+import { FormattedTMDBImage } from "../../../../main/types/tmdb";
 
 
 const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
     const { data, isLoading, error } = useGetMovieImages(movie.tmbdId!, "backdrop");
     const backgrounds = data ?? [];
-    const [selectedBackground, setSelectedBackground] = useState<MovieImage | null>(null);
+    const [selectedBackground, setSelectedBackground] = useState<FormattedTMDBImage | null>(null);
     const localImageInputRef = useRef<HTMLInputElement>(null);
     const isLocalBackdrop = movie.backdropFilename?.startsWith(`${movie.id}-backdrop-`) ?? false;
 
@@ -26,12 +26,12 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
         }
     }, [backgrounds, movie.backdropFilename]);
 
-    const changePoster = useChangeImage();
+    const changeBackground = useChangeImage();
 
     const handleBackgroundPoster = async () => {
         if (!selectedBackground) return
         try {
-            const result = await changePoster.mutateAsync({ movieId: movie.id, imagePath: selectedBackground.file, type: "backdrop" });
+            const result = await changeBackground.mutateAsync({ movieId: movie.id, imagePath: selectedBackground.file, type: "backdrop" });
             showToast({
                 title: "Action successful",
                 message: result.message,
@@ -115,7 +115,7 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
                                             key={background.file}
                                             type="button"
                                             onClick={() => setSelectedBackground(background)}
-                                            className={`group relative overflow-hidden rounded-xl border p-1 text-left transition hover:brightness-110 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/10"}`}
+                                            className={`cursor-pointer group relative overflow-hidden rounded-xl border p-1 text-left transition hover:brightness-110 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/10"}`}
                                         >
                                             <div className="relative aspect-video overflow-hidden rounded-lg bg-black/30">
                                                 <img
@@ -201,6 +201,7 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
                         </Button>
                         <Button
                             type="button" variant="ghost" size="xs"
+                            disabled={changeBackground.isPending}
                             onClick={handleBackgroundPoster}
                             className="rounded-lg border border-white/10 text-white/55 hover:border-white/20 hover:bg-white/10 hover:text-white"
                         >

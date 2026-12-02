@@ -1,21 +1,20 @@
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#components/ui/dialog"
-import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Check, Clapperboard, Image, Languages } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "#components/ui/button";
-import { useGetMovieImages } from "#hooks/services/movies/useGetMoviePosters";
-import { MovieImage } from "../../../../main/types/movies";
+import { useGetMovieImages } from "#hooks/services/movies/useGetMovieImages";
 import { useChangeImage } from "#hooks/actions/movies/useChangeImage";
 import { getLanguageName, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMovieImage";
+import { FormattedTMDBImage } from "../../../../main/types/tmdb";
 
 
 const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
     const { data, isLoading } = useGetMovieImages(movie.tmbdId!, "poster");
 
     const { posterGroups, previewGroup, previewPoster } = useMemo(() => {
-        const posters = (data ?? []) as MovieImage[];
+        const posters = (data ?? []) as FormattedTMDBImage[];
 
         const postersByLanguage = posters.reduce((acc, poster) => {
             const language = poster.language || "nt";
@@ -24,7 +23,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
             acc[language].push(poster);
 
             return acc;
-        }, {} as Record<string, MovieImage[]>);
+        }, {} as Record<string, FormattedTMDBImage[]>);
 
         const groups = Object.entries(postersByLanguage).map(([language, posters]) => ({
             language: language != 'nt' ? getLanguageName(language) : "No Text",
@@ -47,7 +46,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
         };
     }, [data]);
 
-    const [selectedPoster, setSelectedPoster] = useState<MovieImage | null>(null);
+    const [selectedPoster, setSelectedPoster] = useState<FormattedTMDBImage | null>(null);
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
     const localImageInputRef = useRef<HTMLInputElement>(null);
     const isLocalPoster = movie.posterFilename?.startsWith(`${movie.id}-poster-`) ?? false;
@@ -63,7 +62,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
         }
     }, [posterGroups, previewPoster, previewGroup, movie.posterFilename]);
 
-    const handleSelectPoster = (poster: MovieImage, language: string | null) => {
+    const handleSelectPoster = (poster: FormattedTMDBImage, language: string | null) => {
         setSelectedPoster(poster);
         setSelectedLanguage(language);
     };
@@ -162,10 +161,10 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                                         return (
                                             <div
                                                 key={`${group.code}-${index}`}
-                                                className={`group relative overflow-hidden rounded-xl border p-1 text-left transition duration-300 hover:-translate-y-0.5 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/6"}`}
+                                                className={`cursor-pointer group relative overflow-hidden rounded-xl border p-1 text-left transition duration-300 hover:-translate-y-0.5 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/6"}`}
                                                 onClick={() => handleSelectPoster(poster, group.code)}
                                             >
-                                                <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-linear-to-br">
+                                                <div className=" relative aspect-2/3 overflow-hidden rounded-lg bg-linear-to-br">
                                                     <img src={`https://image.tmdb.org/t/p/original${poster.file}`} alt={`${group.language} poster ${index + 1}`} className="h-full w-full object-cover" />
                                                     <span className="absolute inset-x-2 bottom-2 truncate text-center text-[9px] font-medium uppercase tracking-[0.14em] text-white/80">Artwork {group.code} {String(index + 1).padStart(2, "0")}</span>
                                                 </div>
@@ -239,6 +238,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                         </Button>
                         <Button
                             type="button" variant="ghost" size="xs"
+                            disabled={changePoster.isPending}
                             onClick={handleChangePoster}
                             className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                         >

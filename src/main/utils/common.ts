@@ -2,6 +2,7 @@ import { app } from "electron";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { imageSize } from 'image-size'
 import net from "node:net";
 import { getImageCache, writeImageCache } from "../services/cache-service";
 
@@ -89,6 +90,37 @@ export async function getImage(imageUrl: string, cacheDir: string): Promise<stri
   }
 
   return image ? pathToCacheURL(image) : imageUrl;
+}
+
+export async function getImageDimensions(imageUrl: string): Promise<{ width: number; height: number } | undefined> {
+
+  let buffer: Buffer | null = null;
+
+  const response = await fetch(imageUrl);
+
+  if (!response.ok) {
+    throw new Error(`Image request failed for ${imageUrl} (${response.status} ${response.statusText})`);
+  }
+
+  const imageData = await response.arrayBuffer();
+  buffer = Buffer.from(imageData);
+
+  let width: number | undefined;
+  let height: number | undefined;
+
+  if (buffer) {
+    try {
+      const dimensions = imageSize(buffer);
+      width = dimensions.width;
+      height = dimensions.height;
+    } catch (error) {
+      console.warn(`Dimensions for ${imageUrl} could not be read:`, error);
+    }
+  }
+
+  if (width && height) return { width, height };
+  else return undefined;
+
 }
 
 export function wait(ms: number) {

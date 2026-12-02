@@ -2,7 +2,7 @@ import type { ResultResponse } from "./main/types/common";
 import type { LetterboxdReview, LetterboxdImportResult } from "./main/types/letterboxd";
 import type { MovieDetails, MovieImage, PlaybackResult } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
-import type { TMBDResult } from "./main/types/tmdb";
+import type { FormattedTMDBImage, TMBDResult } from "./main/types/tmdb";
 import type { AppConfig, MediaCounts } from "./renderer/types/common";
 import type { Movie } from "./renderer/types/movies";
 import type { AppConfig } from "./main/types/common";
@@ -43,6 +43,7 @@ declare global {
     // Anime services
     getAnimeList: void;
     getAnimeDetails: { id: number };
+    getAnimeImages: { tmbdId: number; format: string; type: string };
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -60,6 +61,8 @@ declare global {
     changeMovie: { movieId: number; tmbdId: number };
     changeMovieImage: { movieId: number; imagePath: string; type: string };
     selectLocalMovieImage: { movieId: number; sourcePath: string; type: string };
+    changeAnimeImage: { animeId: number; imagePath: string; type: "poster" | "backdrop" };
+    selectLocalAnimeImage: { animeId: number; sourcePath: string; type: "poster" | "backdrop" };
     updateMovieFiles: { movieId: number; };
     calculateMovieHash: { movieId: number };
     addMovieManually: { folderPath?: string; tmdbId: number };
@@ -108,12 +111,13 @@ declare global {
     getMovies: Movie[];
     getMovieDetails: MovieDetails | undefined;
     searchMovies: TMBDResult[];
-    getMovieImages: MovieImage[];
+    getMovieImages: FormattedTMDBImage[];
     getTrendingMovies: TMBDResult[];
 
     // Anime services
     getAnimeList: Anime[];
     getAnimeDetails: AnimeDetails | undefined;
+    getAnimeImages: FormattedTMDBImage[];
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -131,6 +135,8 @@ declare global {
     changeMovie: ResultResponse;
     changeMovieImage: ResultResponse;
     selectLocalMovieImage: ResultResponse;
+    changeAnimeImage: ResultResponse;
+    selectLocalAnimeImage: ResultResponse;
     updateMovieFiles: ResultResponse;
     calculateMovieHash: ResultResponse;
     addMovieManually: ResultResponse;
@@ -179,13 +185,14 @@ declare global {
     // Movie services
     getMovieDetails: (id: number) => Promise<MovieDetails | undefined>;
     getMovies: (update: boolean) => Promise<Movie[]>;
-    getMovieImages: (tmbdId: number, type: string) => Promise<MovieImage[]>;
+    getMovieImages: (tmbdId: number, type: string) => Promise<FormattedTMDBImage[]>;
     searchMovies: (title: string) => Promise<TMBDResult[]>;
     getTrendingMovies: () => Promise<TMBDResult[]>;
 
     // Anime services
     getAnimeList: () => Promise<Anime[]>;
     getAnimeDetails: (id: number) => Promise<AnimeDetails | undefined>;
+    getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;
@@ -202,6 +209,8 @@ declare global {
     changeMovie: (movieId: number, tmbdId: number) => Promise<ResultResponse>;
     changeMovieImage: (movieId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     selectLocalMovieImage: (movieId: number, image: File, type: string) => Promise<ResultResponse>;
+    changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => Promise<ResultResponse>;
+    selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => Promise<ResultResponse>;
     updateMovieFiles: (movieId: number) => Promise<ResultResponse>;
     calculateMovieHash: (movieId: number) => Promise<ResultResponse>;
     addMovieManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;

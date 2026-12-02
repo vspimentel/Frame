@@ -1,5 +1,9 @@
 export type Anime = {
     id: number;
+    tmdbId: number | null;
+    tmdbTitle: string | null;
+    kitsuId: number | null;
+    anilistId: number | null;
     folder: string | null;
     root: string | null;
     cacheKey: string;
@@ -13,7 +17,11 @@ export type Anime = {
     genres: string | null;
     episodes: number | null;
     poster: string | null;
+    posterFilename: string | null;
+    originalPoster: string | null;
     backdrop: string | null;
+    originalBackdrop: string | null;
+    backdropFilename: string | null;
     duration: number | null;
 }
 

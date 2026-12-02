@@ -139,7 +139,7 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
                                         <div className="aspect-2/3 w-15 shrink-0 overflow-hidden rounded-lg bg-white/5">
                                             {movie.poster_path
                                                 ? <img src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`} alt={movie.title} className="h-full w-full object-cover" />
-                                                : <PosterFallback />
+                                                : <PosterFallback type="movie" />
                                             }
                                         </div>
                                         <div className="min-w-0 flex-1">

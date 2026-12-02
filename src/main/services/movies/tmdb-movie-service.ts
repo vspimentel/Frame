@@ -1,5 +1,4 @@
-import { MovieImage } from "../../types/movies";
-import { TMDBCredits, TMDBDetails, TMDBExternalSearch, TMDBImage, TMDBMovieImages, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBCredits, TMDBDetails, TMDBExternalSearch, TMDBImage, TMDBImages, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies, TMDBTvShowResult } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle, } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -52,7 +51,7 @@ export function pickBestMatch(title: string, candidates: TMDBMovieResult[]): TMD
     return (exact ?? candidates[0]);
 }
 
-export async function getMovieImages(tmdbId: number): Promise<TMDBMovieImages> {
+export async function getMovieImages(tmdbId: number): Promise<TMDBImages> {
     const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/images`);
 
     const response = await fetch(url,
@@ -68,14 +67,14 @@ export async function getMovieImages(tmdbId: number): Promise<TMDBMovieImages> {
         throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
     }
 
-    const images = await response.json() as TMDBMovieImages;
+    const images = await response.json() as TMDBImages;
 
-    await writeSafeCache<TMDBMovieImages>("movies-images", tmdbId.toString(), images);
+    await writeSafeCache<TMDBImages>("movies-images", tmdbId.toString(), images);
 
     return images;
 }
 
-export function formatMovieImages(images: TMDBImage[], type: "poster" | "backdrop"): MovieImage[] {
+export function formatMovieImages(images: TMDBImage[], type: "poster" | "backdrop"): FormattedTMDBImage[] {
     return images.map((image) => ({
         file: image.file_path,
         language: image.iso_639_1,
@@ -102,7 +101,7 @@ export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TM
     return info;
 }
 
-export async function getMovieReviews(tmdbId: number, cacheKey: string): Promise<TMDBReview[]> {
+export async function getMovieReviews(tmdbId: number, cacheKey: string): Promise<TMDBReviews> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/reviews`;
 
     const response = await fetch(url, {
@@ -120,7 +119,7 @@ export async function getMovieReviews(tmdbId: number, cacheKey: string): Promise
 
     await writeSafeCache<TMDBReviews>("movie-reviews", cacheKey, results);
 
-    return results.results;
+    return results;
 }
 
 export async function getMovieCredits(tmdbId: number, cacheKey: string): Promise<TMDBCredits> {
@@ -144,7 +143,7 @@ export async function getMovieCredits(tmdbId: number, cacheKey: string): Promise
     return credits
 }
 
-export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promise<TMDBMovieResult[]> {
+export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promise<TMDBSimilarMovies> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/recommendations`;
 
     const response = await fetch(url, {
@@ -162,7 +161,7 @@ export async function getSimilarMovies(tmdbId: number, cacheKey: string): Promis
 
     await writeSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey, similar);
 
-    return similar.results;
+    return similar;
 }
 
 export async function getTrendingMovies(): Promise<TMDBMovieResult[]> {
@@ -184,7 +183,7 @@ export async function getTrendingMovies(): Promise<TMDBMovieResult[]> {
     return trending.results;
 }
 
-export async function findByExternalId(externalId: number, source: string): Promise<TMDBMovieResult | null> {
+export async function findByExternalId(externalId: number, source: string): Promise<TMDBMovieResult | TMDBTvShowResult | null> {
     const url = `https://api.themoviedb.org/3/find/${externalId}?external_source=${source}`;
 
     const results = await queue<TMDBExternalSearch>(() =>

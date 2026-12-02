@@ -11,6 +11,7 @@ import { Anime, AnimeListPreferences } from "#types/anime";
 import { normalizeTitle, safeParse } from "#utils/common";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#components/ui/popover";
 import { useAppContext } from "#hooks/common/usePageContext";
+import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
 
 const ANIME_LIST_PREFERENCES_KEY = "anime-library-preferences";
 const ANIME_LIST_SCROLL_KEY = "anime-library-scroll";
@@ -107,185 +108,198 @@ const AnimeListPage = () => {
 
     const { handleScrollToTop } = useScrollToTop(scrollRef, ANIME_LIST_SCROLL_KEY);
 
+    const [animeForPosterChange, setAnimeForPosterChange] = useState<Anime | null>(null);
 
-    return <div className="mx-auto flex h-full w-full max-w-[1800px] gap-6 p-5 text-white md:p-7">
-        <ListSidebar />
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/8 bg-black/15 shadow-2xl backdrop-blur-md">
-            <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/8 px-5 py-5 md:px-7 md:py-6">
-                <div>
-                    <div className="mb-1 text-[10px] font-medium uppercase tracking-[0.22em] text-cyan-100/55">Your collection</div>
-                    <h1 className="text-2xl font-light tracking-tight md:text-3xl">All movies</h1>
-                    <p className="mt-1.5 text-xs text-white/40">Detailed information about your movie library</p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <InputGroup className="flex h-10 w-36 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-white/20 focus-within:ring-0 sm:w-64">
-                        <InputGroupAddon align="inline-start" className="pl-3 text-white/40">
-                            <InputGroupText>
-                                <Search size={15} />
-                            </InputGroupText>
-                        </InputGroupAddon>
-                        <InputGroupInput
-                            placeholder="Search in your library..."
-                            value={preferences.query}
-                            onChange={(event) => setPreferences({ ...preferences, query: event.target.value })}
-                            className="h-full min-w-0 px-0 text-sm text-white placeholder:text-white/35"
-                        />
-                    </InputGroup>
-                    <Popover>
-                        <PopoverTrigger
-                            render={
-                                <Button
-                                    type="button" variant="ghost" size="icon"
-                                    className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
-                                />
-                            }
-                        >
-                            <SlidersHorizontal size={16} />
-                            {activeFilterCount > 0 &&
-                                <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-cyan-100 text-[9px] font-semibold text-zinc-900">
-                                    {activeFilterCount}
-                                </span>
-                            }
-                        </PopoverTrigger>
-                        <PopoverContent align="end" className="w-[min(92vw,360px)] gap-3 rounded-xl border border-white/10 bg-zinc-950 p-4 text-white shadow-2xl">
-                            <div className="flex items-center justify-between">
-                                <PopoverTitle className="text-sm text-white/90">
-                                    Filter movies
-                                </PopoverTitle>
-                                <Button
-                                    type="button" variant="ghost" size="xs"
-                                    className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
-                                >
-                                    <RotateCcw size={12} /> Clear
-                                </Button>
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                    <Button
-                        type="button" variant="ghost" size="icon"
-                        title="Add movie"
-                        aria-label="Add movie"
-                        className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
-                    >
-                        <Plus size={16} />
-                    </Button>
-                    <Button
-                        type="button" variant="ghost" size="icon"
-                        title="Update library"
-                        aria-label="Update library"
-                        className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
-                        disabled={isRefetching}
-                    >
-                        <RefreshCw size={15} className={isRefetching ? "animate-spin" : ""} />
-                    </Button>
-                </div>
-            </header>
-            <div className="relative flex min-h-0 flex-1">
-                <div
-                    ref={scrollRef}
-                    onScroll={(event) => {
-                        sessionStorage.setItem(ANIME_LIST_SCROLL_KEY, String(event.currentTarget.scrollTop));
-                    }}
-                    className="soft-scrollbar min-h-0 flex-1 overflow-y-auto p-5 md:p-7"
-                >
-                    <div className="mb-5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2 text-xs text-white/45">
-                            <span className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-medium tabular-nums text-white/75">{isLoading ? "—" : filteredOrderedAnime.length}</span>
-                            <span>titles in your library</span>
+    return (
+        <>
+            <div className="mx-auto flex h-full w-full max-w-[1800px] gap-6 p-5 text-white md:p-7">
+                <ListSidebar />
+                <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/8 bg-black/15 shadow-2xl backdrop-blur-md">
+                    <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/8 px-5 py-5 md:px-7 md:py-6">
+                        <div>
+                            <div className="mb-1 text-[10px] font-medium uppercase tracking-[0.22em] text-cyan-100/55">Your collection</div>
+                            <h1 className="text-2xl font-light tracking-tight md:text-3xl">All movies</h1>
+                            <p className="mt-1.5 text-xs text-white/40">Detailed information about your movie library</p>
                         </div>
                         <div className="flex items-center gap-2">
-                            <Select
-                                value={preferences.layout}
-                                items={layoutItems}
-                                onValueChange={(value) => setPreferences({ ...preferences, layout: String(value) })}
-                            >
-                                <SelectTrigger className="h-8 w-40 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
-                                    <SelectValue>
-                                        {layoutItems.find((option) => option.value === preferences.layout)?.label.icon}
-                                        {layoutItems.find((option) => option.value === preferences.layout)?.label.text}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {layoutItems.map((option) => (
-                                        <SelectItem key={option.value} value={option.value!} className="flex items-center gap-2 text-white/75">
-                                            {option.label.icon}
-                                            {option.label.text}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <Select
-                                items={sortItems}
-                                value={preferences.sortBy}
-                                onValueChange={(value) => setPreferences({ ...preferences, sortBy: String(value) })}
-                            >
-                                <SelectTrigger className="h-8 w-36 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {sortItems.map((option) => (
-                                        <SelectItem key={option.value} value={option.value!}>{option.label}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <InputGroup className="flex h-10 w-36 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-white/20 focus-within:ring-0 sm:w-64">
+                                <InputGroupAddon align="inline-start" className="pl-3 text-white/40">
+                                    <InputGroupText>
+                                        <Search size={15} />
+                                    </InputGroupText>
+                                </InputGroupAddon>
+                                <InputGroupInput
+                                    placeholder="Search in your library..."
+                                    value={preferences.query}
+                                    onChange={(event) => setPreferences({ ...preferences, query: event.target.value })}
+                                    className="h-full min-w-0 px-0 text-sm text-white placeholder:text-white/35"
+                                />
+                            </InputGroup>
+                            <Popover>
+                                <PopoverTrigger
+                                    render={
+                                        <Button
+                                            type="button" variant="ghost" size="icon"
+                                            className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
+                                        />
+                                    }
+                                >
+                                    <SlidersHorizontal size={16} />
+                                    {activeFilterCount > 0 &&
+                                        <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-cyan-100 text-[9px] font-semibold text-zinc-900">
+                                            {activeFilterCount}
+                                        </span>
+                                    }
+                                </PopoverTrigger>
+                                <PopoverContent align="end" className="w-[min(92vw,360px)] gap-3 rounded-xl border border-white/10 bg-zinc-950 p-4 text-white shadow-2xl">
+                                    <div className="flex items-center justify-between">
+                                        <PopoverTitle className="text-sm text-white/90">
+                                            Filter movies
+                                        </PopoverTitle>
+                                        <Button
+                                            type="button" variant="ghost" size="xs"
+                                            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                                        >
+                                            <RotateCcw size={12} /> Clear
+                                        </Button>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
                             <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
-                                className="cursor-pointer h-9 w-9 border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/10 dark:bg-white/4 hover:text-white"
+                                type="button" variant="ghost" size="icon"
+                                title="Add movie"
+                                aria-label="Add movie"
+                                className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             >
-                                {preferences.sortDirection === "desc"
-                                    ? <ArrowDownWideNarrow size={14} />
-                                    : <ArrowUpWideNarrow size={14} />
-                                }
+                                <Plus size={16} />
+                            </Button>
+                            <Button
+                                type="button" variant="ghost" size="icon"
+                                title="Update library"
+                                aria-label="Update library"
+                                className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
+                                disabled={isRefetching}
+                            >
+                                <RefreshCw size={15} className={isRefetching ? "animate-spin" : ""} />
                             </Button>
                         </div>
-                    </div>
-                    {isLoading && counts?.anime <= 0 && (
-                        <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
-                            <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
-                            <p>
-                                If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
-                            </p>
-                        </div>
-                    )}
-                    <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-5" : "flex flex-col gap-3"}>
-                        {filteredOrderedAnime.map(anime =>
-                            <AnimeCard
-                                key={anime.id}
-                                anime={anime}
-                                layout={preferences.layout}
-                            />
-                        )}
-                        {!isLoading && !error && filteredOrderedAnime.length === 0 && (
-                            <div className="col-span-full flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
-                                <Search size={22} className="mb-3 text-white/25" />
-                                <p className="text-sm text-white/60">No anime match your search</p>
-                                <p className="mt-1 text-xs text-white/35">Try changing your search or filters.</p>
-                            </div>
-                        )}
-                        {isLoading && Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact"
-                            ? (
-                                <div key={index} className="animate-pulse">
-                                    <div className="aspect-2/3 rounded-xl border border-white/6 bg-white/4.5" />
-                                    <div className="mt-3 h-3 w-3/4 rounded bg-white/[0.07]" />
-                                    <div className="mt-2 h-2.5 w-1/2 rounded bg-white/5" />
+                    </header>
+                    <div className="relative flex min-h-0 flex-1">
+                        <div
+                            ref={scrollRef}
+                            onScroll={(event) => {
+                                sessionStorage.setItem(ANIME_LIST_SCROLL_KEY, String(event.currentTarget.scrollTop));
+                            }}
+                            className="soft-scrollbar min-h-0 flex-1 overflow-y-auto p-5 md:p-7"
+                        >
+                            <div className="mb-5 flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-2 text-xs text-white/45">
+                                    <span className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-medium tabular-nums text-white/75">{isLoading ? "—" : filteredOrderedAnime.length}</span>
+                                    <span>titles in your library</span>
                                 </div>
-                            ) : (
-                                <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/6 bg-white/4.5" />
-                            )
-                        )}
-                        {error && (
-                            <div className="col-span-full rounded-xl border border-white/10 bg-white/4 p-6 text-sm text-white/50">Your anime library could not be loaded.</div>
-                        )}
+                                <div className="flex items-center gap-2">
+                                    <Select
+                                        value={preferences.layout}
+                                        items={layoutItems}
+                                        onValueChange={(value) => setPreferences({ ...preferences, layout: String(value) })}
+                                    >
+                                        <SelectTrigger className="h-8 w-40 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
+                                            <SelectValue>
+                                                {layoutItems.find((option) => option.value === preferences.layout)?.label.icon}
+                                                {layoutItems.find((option) => option.value === preferences.layout)?.label.text}
+                                            </SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {layoutItems.map((option) => (
+                                                <SelectItem key={option.value} value={option.value!} className="flex items-center gap-2 text-white/75">
+                                                    {option.label.icon}
+                                                    {option.label.text}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Select
+                                        items={sortItems}
+                                        value={preferences.sortBy}
+                                        onValueChange={(value) => setPreferences({ ...preferences, sortBy: String(value) })}
+                                    >
+                                        <SelectTrigger className="h-8 w-36 rounded-lg border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/8">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {sortItems.map((option) => (
+                                                <SelectItem key={option.value} value={option.value!}>{option.label}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
+                                        className="cursor-pointer h-9 w-9 border-white/8 bg-white/4 px-3 text-xs text-white/75 shadow-none hover:border-white/15 hover:bg-white/10 dark:bg-white/4 hover:text-white"
+                                    >
+                                        {preferences.sortDirection === "desc"
+                                            ? <ArrowDownWideNarrow size={14} />
+                                            : <ArrowUpWideNarrow size={14} />
+                                        }
+                                    </Button>
+                                </div>
+                            </div>
+                            {isLoading && counts?.anime <= 0 && (
+                                <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
+                                    <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
+                                    <p>
+                                        If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
+                                    </p>
+                                </div>
+                            )}
+                            <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-5" : "flex flex-col gap-3"}>
+                                {filteredOrderedAnime.map(anime =>
+                                    <AnimeCard
+                                        key={anime.id}
+                                        anime={anime}
+                                        onChangePoster={setAnimeForPosterChange}
+                                        layout={preferences.layout}
+                                    />
+                                )}
+                                {!isLoading && !error && filteredOrderedAnime.length === 0 && (
+                                    <div className="col-span-full flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
+                                        <Search size={22} className="mb-3 text-white/25" />
+                                        <p className="text-sm text-white/60">No anime match your search</p>
+                                        <p className="mt-1 text-xs text-white/35">Try changing your search or filters.</p>
+                                    </div>
+                                )}
+                                {isLoading && Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact"
+                                    ? (
+                                        <div key={index} className="animate-pulse">
+                                            <div className="aspect-2/3 rounded-xl border border-white/6 bg-white/4.5" />
+                                            <div className="mt-3 h-3 w-3/4 rounded bg-white/[0.07]" />
+                                            <div className="mt-2 h-2.5 w-1/2 rounded bg-white/5" />
+                                        </div>
+                                    ) : (
+                                        <div key={index} className="h-32 animate-pulse rounded-2xl border border-white/6 bg-white/4.5" />
+                                    )
+                                )}
+                                {error && (
+                                    <div className="col-span-full rounded-xl border border-white/10 bg-white/4 p-6 text-sm text-white/50">Your anime library could not be loaded.</div>
+                                )}
+                            </div>
+                        </div>
+                        <Button type="button" variant="ghost" size="icon" title="Go to top" aria-label="Go to top of anime list" onClick={handleScrollToTop} className="absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"><ArrowUp size={16} /></Button>
                     </div>
-                </div>
-                <Button type="button" variant="ghost" size="icon" title="Go to top" aria-label="Go to top of anime list" onClick={handleScrollToTop} className="absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"><ArrowUp size={16} /></Button>
+                </main>
             </div>
-        </main>
-    </div>
-}
-
+            {animeForPosterChange &&
+                <AnimePosterSelectionModal
+                    open={!!animeForPosterChange}
+                    onOpenChange={(open) => { if (!open) setAnimeForPosterChange(null); }}
+                    anime={animeForPosterChange}
+                    onClose={() => setAnimeForPosterChange(null)}
+                />
+            }
+        </>
+    )
+};
 
 export default AnimeListPage;
