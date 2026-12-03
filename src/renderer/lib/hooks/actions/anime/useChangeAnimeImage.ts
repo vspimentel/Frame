@@ -10,7 +10,7 @@ export function useChangeAnimeImage() {
             return result;
         },
         onSuccess: (_result, { animeId }) => {
-            client.invalidateQueries({ queryKey: ["anime"] });
+            client.invalidateQueries({ queryKey: ["animeList"] });
             client.invalidateQueries({ queryKey: ["animeDetails", animeId] });
         },
     });

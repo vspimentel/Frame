@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
 export default function useDebounce(value: string | null, delay: number): string {
-    if (value === null) return "";
-    const [debouncedValue, setDebouncedValue] = useState(value);
+    const normalizedValue = value ?? "";
+    const [debouncedValue, setDebouncedValue] = useState(normalizedValue);
 
     useEffect(() => {
-        const handler = setTimeout(() => setDebouncedValue(value), delay);
+        const handler = setTimeout(() => setDebouncedValue(normalizedValue), delay);
         return () => clearTimeout(handler);
-    }, [value, delay]);
+    }, [normalizedValue, delay]);
 
     return debouncedValue;
 }

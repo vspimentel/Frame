@@ -1,5 +1,5 @@
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "#components/ui/dialog"
-import { Check, Clapperboard, Image, Languages, Link2 } from "lucide-react"
+import { Check, Image, Languages, Link2 } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "#components/ui/button";
 import { useChangeAnimeImage } from "#hooks/actions/anime/useChangeAnimeImage";
@@ -8,10 +8,17 @@ import { useSelectLocalAnimeImage } from "#hooks/actions/anime/useSelectLocalAni
 import { Anime } from "#types/anime";
 import { FormattedTMDBImage } from "../../../../main/types/tmdb";
 import { useGetAnimeImages } from "#hooks/services/anime/useGetAnimeImages";
+import TMDBSelectionModal from "./tmdb-selection";
 
 
 const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { open: boolean; anime: Anime; onOpenChange: (open: boolean) => void; onClose: () => void }) => {
-    const { data, isLoading } = useGetAnimeImages(anime.tmdbId, anime.format, "poster");
+    const [tmdbMatch, setTmdbMatch] = useState({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
+
+    useEffect(() => {
+        setTmdbMatch({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
+    }, [anime.id, anime.tmdbId, anime.tmdbTitle]);
+
+    const { data, isLoading } = useGetAnimeImages(tmdbMatch.tmdbId, anime.format, "poster");
 
     const { posterGroups, previewGroup, previewPoster } = useMemo(() => {
         const posters = (data ?? []) as FormattedTMDBImage[];
@@ -25,14 +32,13 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
             return acc;
         }, {} as Record<string, FormattedTMDBImage[]>);
 
-        const originalPoster = anime.originalPoster ? JSON.parse(anime.originalPoster) as { url?: string; file?: string; width?: number; height?: number; } : null;
-        const originalPosterUrl = originalPoster?.url || originalPoster?.file;
+        const originalPoster = anime.originalPoster ? JSON.parse(anime.originalPoster) as { url?: string; width?: number; height?: number; } : null;
 
-        const originalGroups = originalPosterUrl ? [{
+        const originalGroups = originalPoster?.url ? [{
             language: "Original",
             code: "OG",
             posters: [{
-                file: originalPosterUrl,
+                file: originalPoster.url,
                 language: "og",
                 width: originalPoster?.width || 0,
                 height: originalPoster?.height || 0,
@@ -128,6 +134,8 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
         }
     };
 
+    const [openTMDBSelection, setOpenTMDBSelection] = useState(false);
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
@@ -135,7 +143,7 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
             >
                 <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                     <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45">
-                        <Clapperboard size={15} /> Poster artwork
+                        <Image size={15} /> Poster artwork
                     </div>
                     <div className="flex flex-wrap items-end justify-between gap-3 pr-8">
                         <div>
@@ -143,9 +151,20 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                             <p className="mt-1.5 text-sm text-white/50">
                                 Browse artwork for <span className="text-white/80">{anime.title}</span>
                             </p>
-                            {anime.tmdbId && (
+                            {tmdbMatch.tmdbId && (
                                 <p className="mt-1 text-xs text-white/40">
-                                    TMDB images for <span className="text-white/70">{anime.tmdbTitle}</span>
+                                    TMDB images for{" "}
+                                    <span className="text-white/70 pr-1">{tmdbMatch.tmdbTitle}</span>
+                                    <span>·</span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="xs"
+                                        onClick={() => setOpenTMDBSelection(true)}
+                                        className="h-auto rounded-sm px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100"
+                                    >
+                                        Choose another TMDB entry
+                                    </Button>
                                 </p>
                             )}
                         </div>
@@ -164,7 +183,7 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                                     ))}
                                 </div>
                             </section>
-                        ) : !anime.tmdbId ? (
+                        ) : !tmdbMatch.tmdbId ? (
                             <div className="flex min-h-full flex-col items-center justify-center px-6 py-12 text-center">
                                 <div className="mb-4 flex size-11 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/45">
                                     <Link2 size={19} />
@@ -177,6 +196,7 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                                     type="button"
                                     variant="ghost"
                                     size="sm"
+                                    onClick={() => setOpenTMDBSelection(true)}
                                     className="mt-4 rounded-lg border border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white"
                                 >
                                     Assign TMDB ID
@@ -210,7 +230,13 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                                                 onClick={() => handleSelectPoster(poster, group.code)}
                                             >
                                                 <div className="relative aspect-2/3 overflow-hidden rounded-lg bg-linear-to-br">
-                                                    <img src={poster.language === "og" ? poster.file : `https://image.tmdb.org/t/p/original${poster.file}`} alt={`${group.language} poster ${index + 1}`} className="h-full w-full object-cover" />
+                                                    <img
+                                                        src={poster.language === "og"
+                                                            ? poster.file
+                                                            : `https://image.tmdb.org/t/p/original${poster.file}`
+                                                        }
+                                                        className="h-full w-full object-cover"
+                                                    />
                                                     <span className="absolute inset-x-2 bottom-2 truncate text-center text-[9px] font-medium uppercase tracking-[0.14em] text-white/80">Artwork {group.code} {String(index + 1).padStart(2, "0")}</span>
                                                 </div>
                                                 {selected && <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full border border-cyan-100/30 bg-cyan-200 text-zinc-950"><Check size={12} strokeWidth={2.5} /></span>}
@@ -251,7 +277,7 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">Poster information</div>
                             <div className="mt-2 flex flex-nowrap items-center gap-2 whitespace-nowrap text-[10px] text-white/70">
                                 <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">
-                                    {isLocalPoster && !selectedPoster ? "LOCAL" : selectedLanguage?.toUpperCase()}
+                                    {isLocalPoster && !selectedPoster ? "N/A" : (selectedLanguage?.toUpperCase() || "N/A")}
                                 </span>
                                 <span>{selectedPoster ? `Dimensions: ${selectedPoster.width} × ${selectedPoster.height} px` : "Dimensions unavailable"}</span>
                             </div>
@@ -292,6 +318,15 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                     </div>
                 </DialogFooter>
             </DialogContent>
+            {openTMDBSelection && (
+                <TMDBSelectionModal
+                    open={openTMDBSelection}
+                    onOpenChange={setOpenTMDBSelection}
+                    onClose={() => setOpenTMDBSelection(false)}
+                    anime={anime}
+                    onAnimeSelected={(tmdbId, tmdbTitle) => setTmdbMatch({ tmdbId, tmdbTitle })}
+                />
+            )}
         </Dialog>
     )
 }

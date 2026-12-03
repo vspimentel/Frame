@@ -149,10 +149,12 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
   };
 }
 
-export async function getMovieInfo(folderName: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBDetails }> {
+export async function getMovieInfo(folderName?: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBDetails }> {
   const cacheKey = (folderName || tmdbId?.toString() || "unknown").trim().toLowerCase();
 
   let movieInfo = await readSafeCache<TMDBDetails>("movies", cacheKey);
+
+  if (movieInfo) console.log(`Cache hit for movie info with cacheKey: ${cacheKey}`);
 
   if (tmdbId && movieInfo && movieInfo.id !== tmdbId) movieInfo = undefined;
 
@@ -304,8 +306,6 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   return saveMovie(movieDataWithMetadata);
 }
-
-
 
 export async function getMovieImages(tmdbId: number, type: string): Promise<FormattedTMDBImage[]> {
   const images = await getMovieTMDBImages(tmdbId);

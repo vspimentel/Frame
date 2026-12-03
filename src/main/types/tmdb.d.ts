@@ -42,7 +42,7 @@ export type TMDBTvShowSearch = {
 export type TMDBTvShowResult = {
     id: number;
     name: string;
-    release_date: string;
+    first_air_date: string;
     poster_path: string | null;
     backdrop_path: string | null;
     overview: string;

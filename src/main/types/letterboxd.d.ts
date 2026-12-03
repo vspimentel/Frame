@@ -42,6 +42,14 @@ export type LetterboxdReview = {
     tags: string;
 };
 
+type LetterboxdSavePayload = {
+    rating?: number;
+    like?: boolean;
+    tags?: string[];
+    review?: string | { text?: string; containsSpoilers?: boolean };
+    diaryDetails?: { diaryDate?: string; rewatch?: boolean };
+};
+
 export type LetterboxdImportResult = {
     importedRatings: number;
     importedActivities: number;

@@ -212,52 +212,19 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
 }
 
 export async function changeMovie(movieId: number, tmbdId: number): Promise<ResultResponse> {
-    const movieInfo = await getMovieTMDBInfo(tmbdId, movieId.toString());
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) return { success: false, message: "Movie not found" };
+
+    const { cacheKey, movieInfo } = await getMovieInfo(undefined, tmbdId);
 
     if (!movieInfo) return { success: false, message: `Failed to retrieve movie info for ID ${tmbdId}` };
 
-    let duration = "00h 00m";
-    let poster = "";
-    let backdrop = "";
+    const movieData = await formatMovieInfo(movieInfo);
 
-    if (movieInfo.poster_path) {
-        try {
-            poster = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.poster_path}`, "movies"));
-        } catch (error) {
-            console.warn(`Failed to fetch poster for movie with ID ${tmbdId}:`, error);
-        }
-    }
+    const updatedMovie = updateMovie(movieId, { ...movieData, cacheKey });
 
-    if (movieInfo.backdrop_path) {
-        try {
-            backdrop = (await getImage(`https://image.tmdb.org/t/p/original${movieInfo.backdrop_path}`, "movies"));
-        } catch (error) {
-            console.warn(`Failed to fetch backdrop for movie with ID ${tmbdId}:`, error);
-        }
-    }
-
-    if (movieInfo.runtime) {
-        const hours = Math.floor(movieInfo.runtime / 60);
-        const minutes = movieInfo.runtime % 60;
-        duration = `${hours.toString().padStart(2, "0")}h ${minutes.toString().padStart(2, "0")}m`;
-    }
-
-    updateMovie(movieId, {
-        tmbdId: movieInfo.id,
-        title: movieInfo.title,
-        originalTitle: movieInfo.original_title,
-        originalLanguage: movieInfo.original_language,
-        tagline: movieInfo.tagline,
-        overview: movieInfo.overview,
-        releaseDate: movieInfo.release_date,
-        duration,
-        voteAverage: movieInfo.vote_average,
-        voteCount: movieInfo.vote_count,
-        poster,
-        genres: JSON.stringify(movieInfo.genres),
-        countries: JSON.stringify(movieInfo.origin_country),
-        backdrop
-    });
+    if (!updatedMovie) return { success: false, message: "Failed to update movie" };
 
     return { success: true, message: "Movie updated successfully" };
 }

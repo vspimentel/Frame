@@ -1,4 +1,4 @@
-import { useGetConfig } from '#hooks/services/general/useGetConfig';
+import { useGetConfig } from '#hooks/services/config/useGetConfig';
 import { useGetMediaCounts } from '#hooks/services/general/useGetMediaCounts';
 import { AppConfig, MediaCounts } from '#types/common';
 import { createContext, ReactNode, useState } from 'react';

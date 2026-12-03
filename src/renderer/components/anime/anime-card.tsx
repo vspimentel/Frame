@@ -14,7 +14,7 @@ import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
 import { ANIME_FORMATS_LABELS } from "#utils/constants";
 
-const AnimeCard = ({ anime, onChangePoster, layout }: { anime: Anime; onChangePoster: (anime: Anime) => void; layout: string }) => {
+const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const [openMenu, setOpenMenu] = useState(false);
 
     useEffect(() => {
@@ -225,7 +225,13 @@ const AnimeCard = ({ anime, onChangePoster, layout }: { anime: Anime; onChangePo
                     {anime.folder ? "Select folder" : "Change folder"}
                 </ContextMenuItem>
                 <ContextMenuSeparator className="bg-white/10" />
-                <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
+                <ContextMenuItem
+                    onClick={() => {
+                        setOpenMenu(false);
+                        onChangeMovie(anime);
+                    }}
+                    className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                >
                     Change anime
                 </ContextMenuItem>
                 <ContextMenuItem

@@ -8,6 +8,7 @@ import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { ResultResponse } from "../types/common";
+import { formatAnimeInfo, getAnimeInfo } from "../services/anime/anime-service";
 
 type AnimeImageType = "poster" | "backdrop";
 
@@ -31,6 +32,36 @@ export async function changeAnimeImage(animeId: number, imagePath: string, type:
     } catch (error) {
         return { success: false, message: `Failed to update anime ${type}: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
+}
+
+export async function changeAnime(animeId: number, kitsuId: number): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    const { cacheKey, animeInfo } = await getAnimeInfo(undefined, kitsuId);
+
+    if (!animeInfo) return { success: false, message: `Failed to retrieve anime info for ID ${kitsuId}` };
+
+    const animeData = await formatAnimeInfo(anime?.folder || undefined, animeInfo);
+
+    const updatedAnime = updateAnime(animeId, { ...animeData, cacheKey });
+
+    if (!updatedAnime) return { success: false, message: "Failed to update anime" };
+
+    return { success: true, message: "Anime updated successfully" };
+}
+
+export async function changeAnimeTMDBId(animeId: number, tmdbId: number, title: string): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    const updatedAnime = updateAnime(animeId, { tmdbId, tmdbTitle: title });
+
+    if (!updatedAnime) return { success: false, message: "Failed to update anime TMDB ID" };
+
+    return { success: true, message: "Anime updated successfully" };
 }
 
 export async function selectLocalAnimeImage(animeId: number, sourcePath: string, type: AnimeImageType): Promise<ResultResponse> {

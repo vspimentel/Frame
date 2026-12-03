@@ -206,7 +206,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">Poster information</div>
                             <div className="mt-2 flex flex-nowrap items-center gap-2 whitespace-nowrap text-[10px] text-white/70">
                                 <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">
-                                    {isLocalPoster && !selectedPoster ? "LOCAL" : selectedLanguage?.toUpperCase()}
+                                    {isLocalPoster && !selectedPoster ? "N/A" : (selectedLanguage?.toUpperCase() || "N/A")}
                                 </span>
                                 <span>{selectedPoster ? `Dimensions: ${selectedPoster.width} × ${selectedPoster.height} px` : "Dimensions unavailable"}</span>
                             </div>

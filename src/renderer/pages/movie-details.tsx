@@ -1,7 +1,7 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, Images, Languages, Link2, LoaderCircle, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -84,6 +84,13 @@ const MovieDetailsPage = () => {
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
     const [lastPlaytime, setLastPlaytime] = useState<number | null>(null);
+    const durationInSeconds = useMemo(() => {
+        const match = movie?.duration?.match(/(\d+)h\s*(\d+)m/i);
+        return match ? (Number(match[1]) * 60 + Number(match[2])) * 60 : 0;
+    }, [movie?.duration]);
+    const playbackProgress = durationInSeconds > 0 && lastPlaytime
+        ? Math.min(100, Math.round((lastPlaytime / durationInSeconds) * 100))
+        : 0;
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
     const [continuePlayingAlertOpen, setContinuePlayingAlertOpen] = useState<boolean>(false);
@@ -430,6 +437,13 @@ const MovieDetailsPage = () => {
         );
     }
 
+    const movieMetadataRows: [LucideIcon, string, string][] = [
+        [HardDrive, "File", movie.filesize ? `${prettyBytes(movie.filesize)} · ${extension.toLocaleUpperCase()}` : "No video file"],
+        [Video, "Resolution", resolution.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No video file"],
+        [MonitorPlay, "Codecs", (!movie.videoCodec && audioCodecs.length === 0) ? "No codecs" : `${movie.videoCodec || "No video codec"} - ${audioCodecs.length > 0 ? audioCodecs.join(", ") : "No audio codec"}`],
+        [Subtitles, "Local subtitle file", subtitleFile?.split(/[\\/]/).pop() || "No subtitle file selected"],
+    ];
+
     return (
         <div ref={scrollRef} className="soft-scrollbar mx-auto flex h-full w-full max-w-[1800px] flex-col overflow-y-auto p-4 text-white md:p-7">
             <ContextMenu open={openBackdropMenu} onOpenChange={setOpenBackdropMenu}>
@@ -583,182 +597,179 @@ const MovieDetailsPage = () => {
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
-            <div className="grid gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <section className="flex flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl shadow-black/10 md:p-6">
+            <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:auto-rows-min">
+
+
+                <section className="flex h-full min-h-140 flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1">
                     <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/8 pb-4">
                         <div>
-                            <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/55"><Film size={14} className="text-cyan-100/70" />
-                                Video metadata
+                            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
+                                <Film size={15} className="text-cyan-100/70" /> Feature film
+                            </h2>
+                            <p className="mt-1 text-[11px] text-white/35">Playback information</p>
+                        </div>
+                    </div>
+                    <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                        {movie.backdrop ? (
+                            <img src={movie.backdrop} className="absolute inset-0 size-full object-cover" />
+                        ) : movie.poster ? (
+                            <img src={movie.poster} className="absolute inset-0 size-full object-cover" />
+                        ) : (
+                            <div className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-cyan-100/10 via-zinc-900 to-black">
+                                <Film size={52} className="text-white/15" />
                             </div>
-                            <p className="mt-1 text-[11px] text-white/35">
-                                Technical specs & track preferences
-                            </p>
-                        </div>
-                        {movie.videoFile && (
-                            <span className="rounded border border-cyan-200/10 bg-cyan-200/5 px-2 py-1 text-[9px] uppercase tracking-wider text-cyan-100/55">
-                                Video file
-                            </span>
                         )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 p-3.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-[9px] font-semibold tracking-wide text-cyan-100/70">
-                                FILE
-                            </span>
-                            <span className="min-w-0">
-                                <span className="block truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
-                                    File Size
-                                </span>
-                                <span className="mt-1 block text-sm font-medium tabular-nums text-white/80">
-                                    {movie.filesize ? `${prettyBytes(movie.filesize)} (${extension.toLocaleUpperCase()})` : '—'}
-                                </span>
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 p-3.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-[9px] font-semibold tracking-wide text-cyan-100/70">
-                                RES
-                            </span>
-                            <span className="min-w-0"><span className="block truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
-                                Resolution
-                            </span>
-                                <span className="mt-1 block text-sm font-medium tabular-nums text-white/80">
-                                    {resolution.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : '—'}
-                                </span>
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 p-3.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-[9px] font-semibold tracking-wide text-cyan-100/70">
-                                VID
-                            </span>
-                            <span className="min-w-0"><span className="block truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
-                                Video codec
-                            </span>
-                                <span className="mt-1 block text-sm font-medium tabular-nums text-white/80">
-                                    {movie.videoCodec || '—'}
-                                </span>
-                            </span>
-                        </div>
-                        <div className="flex items-center gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 p-3.5">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-[9px] font-semibold tracking-wide text-cyan-100/70">
-                                AUD
-                            </span>
-                            <span className="min-w-0"><span className="block truncate text-[9px] uppercase tracking-[0.12em] text-white/35">
-                                Audio codec
-                            </span>
-                                <span className="mt-1 block text-sm font-medium tabular-nums text-white/80">
-                                    {audioCodecs.length > 0 ? audioCodecs.join(', ') : '—'}
-                                </span>
+                        <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/15 to-black/25" />
+                        <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
+                            Feature film
+                        </span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleContinuePlaying}
+                            disabled={!movie.videoFile || playingMovie}
+                            className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white disabled:opacity-50"
+                        >
+                            {playingMovie
+                                ? <LoaderCircle size={21} className="animate-spin" />
+                                : <Play size={22} fill="currentColor" />
+                            }
+                        </Button>
+                        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
+                            <div className="min-w-0">
+                                <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/70">Movie file</p>
+                                <h3 className="truncate text-lg font-medium text-white/90 md:text-xl">{movie.title}</h3>
+                                <p className="mt-1 text-xs text-white/55">{movie.videoFile?.split(/[\\/]/).pop() || "Main feature"}</p>
+                            </div>
+                            <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
+                                <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{movie.duration || "Runtime unavailable"}
                             </span>
                         </div>
                     </div>
-                    <div className="flex flex-col gap-2.5 pt-2.5">
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 px-3.5 py-3">
-                            <span className="flex min-w-0 items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-white/50">
-                                <Languages size={13} className="shrink-0 text-cyan-100/65" />
-                                <span>Audio language</span>
-                                <span className="rounded-md border border-white/8 bg-black/15 px-1.5 py-0.5 text-[9px] tracking-normal text-white/35">
-                                    {audioLanguagesItems.length > 0
-                                        ? `${audioLanguagesItems.length} ${audioLanguagesItems.length === 1 ? 'TRACK' : 'TRACKS'}`
-                                        : 'NO TRACKS FOUND'
-                                    }
-                                </span>
+                    <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-4 md:px-5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
+                                <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
+                            </h3>
+                            <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
+                                {movieFinished ? "Completed" : lastPlaytime ? "Resume available" : "Not started"}
                             </span>
-                            <Select
-                                disabled={audioLanguagesItems.length === 0}
-                                value={audioLanguage || null}
-                                onValueChange={(value) => setAudioLanguage(value ?? "")}
-                                items={audioLanguagesItems}
-                            >
-                                <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
-                                    <SelectValue placeholder="Unknown" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {audioLanguagesItems.map((item) =>
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    )}
-                                </SelectContent>
-                            </Select>
                         </div>
-                        <div className="flex items-center justify-between gap-3 rounded-xl border border-white/8 bg-linear-to-br from-white/5.5 to-white/1.5 px-3.5 py-3">
-                            <span className="flex min-w-0 items-center gap-2 text-[10px] uppercase tracking-[0.12em] text-white/50">
-                                <Subtitles size={13} className="shrink-0 text-cyan-100/65" />
-                                <span>Subtitle language</span>
-                                <span className="rounded-md border border-white/8 bg-black/15 px-1.5 py-0.5 text-[9px] tracking-normal text-white/35">
-                                    {subtitleLanguagesItems.length > 1
-                                        ? `${subtitleLanguagesItems.length - 1} ${subtitleLanguagesItems.length === 2 ? 'SUBTITLE' : 'SUBTITLES'}`
-                                        : 'NO SUBTITLES FOUND'
-                                    }
-                                </span>
-                            </span>
-                            <Select
-                                value={subtitleLanguage}
-                                onValueChange={(value) => handleSubtitleChange(String(value))}
-                                disabled={!movie.videoFile || subtitleLanguagesItems.length <= 1}
-                                items={subtitleLanguagesItems}
-                            >
-                                <SelectTrigger className="min-w-40 rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {subtitleLanguagesItems.map((item) =>
-                                        <SelectItem key={item.value} value={item.value}>
-                                            {item.label}
-                                        </SelectItem>
-                                    )}
-                                </SelectContent>
-                            </Select>
+                        <div className="mt-4 flex items-center justify-between gap-3 text-xs">
+                            <span className="font-medium tabular-nums text-white/75">{movieFinished ? 100 : playbackProgress}% watched</span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                            <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
+                        </div>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
+                            <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(lastPlaytime || 0)}</span></span>
+                            {durationInSeconds > 0 && (
+                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(durationInSeconds - (lastPlaytime || 0), 0))}</span> remaining</span>
+                            )}
                         </div>
                     </div>
                 </section>
-
-                <aside className="rounded-2xl flex flex-col justify-between border border-white/8 bg-black/20 p-5 md:p-6">
-                    <div className="mb-4 flex items-center justify-between">
-                        <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/50">
-                            <Folder size={14} className="text-cyan-100/60" /> Local files
+                <aside className="rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 md:p-6 lg:col-start-2 lg:row-start-1">
+                    <div>
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                            <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                                <HardDrive size={14} className="text-cyan-100/70" /> Video metadata
+                            </h3>
+                            {movie.folder && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    onClick={handleUpdateFiles}
+                                    className="h-7 gap-1.5 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
+                                >
+                                    <RefreshCcw size={11} /> Update
+                                </Button>
+                            )}
                         </div>
-                        {movie.folder &&
-                            <Button
-                                onClick={handleUpdateFiles}
-                                size="xs" type="button"
-                                className="border-white/15 bg-white/5 text-white/75 hover:bg-white/10 hover:text-white"
-                            >
-                                <RefreshCcw size={12} />
-                                Update
-                            </Button>
-                        }
-
+                        {movieMetadataRows.map(([Icon, label, value]) => (
+                            <div key={label} className="mb-2 flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                    <Icon size={15} />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-[9px] uppercase tracking-wider text-white/35">{label}</span>
+                                    {label === "Movie file" && movie.videoFile ? (
+                                        <button
+                                            type="button"
+                                            title={movie.videoFile}
+                                            onClick={() => handleOpenLocalFile(movie.videoFile)}
+                                            className="mt-1 block w-full truncate text-left text-xs text-white/75 hover:text-white hover:underline"
+                                        >
+                                            {value}
+                                        </button>
+                                    ) : label === "Local subtitle file" && subtitleFile ? (
+                                        <button
+                                            type="button"
+                                            title={subtitleFile}
+                                            onClick={() => handleOpenLocalFile(subtitleFile)}
+                                            className="mt-1 block w-full truncate text-left text-xs text-white/75 hover:text-white hover:underline"
+                                        >
+                                            {value}
+                                        </button>
+                                    ) : (
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={value}>{value}</span>
+                                    )}
+                                </span>
+                            </div>
+                        ))}
                     </div>
-                    <div className="space-y-2.5">
-                        <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
-                            <div className="flex justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
-                                <span>Movie file</span>
-                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${movie.videoFile ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
-                                    {!movie.videoFile ? "NO VIDEO" : 'VIDEO'}
-                                </span>
+                    <div className="mt-4 border-t border-white/8 pt-4">
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                            <Languages size={13} className="text-cyan-100/70" />Preferred tracks
+                        </h3>
+                        <div>
+                            <div className="space-y-1.5">
+                                <div className="flex items-end justify-between">
+                                    <div className="text-[10px] uppercase tracking-wider text-white/40">Audio</div>
+                                    <div className="text-[8px] uppercase tracking-wider text-white/30">
+                                        {audioLanguagesItems.length} {audioLanguagesItems.length === 1 ? "track" : "tracks"}
+                                    </div>
+                                </div>
+                                <Select
+                                    disabled={audioLanguagesItems.length === 0}
+                                    value={audioLanguage || null}
+                                    onValueChange={(value) => setAudioLanguage(value ?? "")}
+                                    items={audioLanguagesItems}
+                                >
+                                    <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
+                                        <SelectValue placeholder="Unknown" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {audioLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
                             </div>
-                            <div
-                                className={`truncate text-xs text-white/75 ${movie.videoFile ? "hover:text-white/90 hover:underline cursor-pointer" : ""}`}
-                                onClick={() => handleOpenLocalFile(movie.videoFile)}
-                            >
-                                {!movie.videoFile ? 'No video file added' : movie.videoFile}
+                            <div className="mt-2.5 space-y-1.5">
+                                <div className="flex items-end justify-between">
+                                    <div className="text-[10px] uppercase tracking-wider text-white/40">Subtitle</div>
+                                    <div className="text-[8px] uppercase tracking-wider text-white/30">
+                                        {subtitleLanguagesItems.length > 1
+                                            ? `${subtitleLanguagesItems.length - 1} ${subtitleLanguagesItems.length === 2 ? "subtitle" : "subtitles"}`
+                                            : "no subtitles"}
+                                    </div>
+                                </div>
+                                <Select
+                                    value={subtitleLanguage}
+                                    onValueChange={(value) => handleSubtitleChange(String(value))}
+                                    disabled={!movie.videoFile || subtitleLanguagesItems.length <= 1}
+                                    items={subtitleLanguagesItems}
+                                >
+                                    <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {subtitleLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
                             </div>
-                        </div>
-                        <div className="rounded-xl flex flex-col gap-2 border border-white/7 bg-white/2.5 p-3">
-                            <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
-                                <span>Subtitle file</span>
-                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${subtitleFiles.length ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
-                                    {subtitleFiles.length > 0 ? `${subtitleFiles.length} ${subtitleFiles.length === 1 ? 'FILE' : 'FILES'}` : 'NO FILES'}
-                                </span>
-                            </div>
-                            <div
-                                className={`truncate text-xs text-white/75 ${subtitleFile ? "hover:text-white/90 hover:underline cursor-pointer" : ""}`}
-                                onClick={() => subtitleFile && handleOpenLocalFile(subtitleFile)}
-                            >
-                                {subtitleFile ? subtitleFile : 'No subtitle file selected'}
-                            </div>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="mt-2.5 grid grid-cols-2 gap-2">
                                 <input
                                     ref={subtitleInputRef}
                                     type="file"
@@ -770,53 +781,54 @@ const MovieDetailsPage = () => {
                                     }}
                                 />
                                 <Button
-                                    type="button" variant="ghost" size="sm"
-                                    className="cursor-pointer h-8 w-full justify-start gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => subtitleInputRef.current?.click()}
                                     disabled={!movie.videoFile}
                                 >
-                                    <FilePlus2 size={13} />
-                                    Add file
+                                    <FilePlus2 size={13} /> Add file
                                 </Button>
-                                <Button
-                                    onClick={handleOpenSubtitleSearch}
-                                    type="button" variant="ghost" size="sm"
-                                    disabled={!movie.videoFile || isCalculatingHash}
-                                    className="cursor-pointer h-8 justify-start gap-1.5 rounded-lg border border-cyan-200/10 bg-cyan-200/5 px-2 text-[11px] text-cyan-100/70"
-                                >
-                                    {isCalculatingHash
-                                        ? (<><LoaderCircle size={13} className="animate-spin" /> Hashing...</>)
-                                        : (<><Search size={13} /> Find online</>)
-                                    }
-                                </Button>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-2 rounded-xl border border-white/7 bg-white/2.5 p-3">
-                            <div className="flex items-center justify-between text-[10px] font-medium uppercase tracking-[0.14em] text-white/35">
-                                <span>Download sources</span>
-                                <span className={`rounded border text-[9px] px-1.5 py-0.5 ${torrents.length + links.length > 0 ? "border-cyan-200/10 bg-cyan-200/5 text-cyan-100/70" : "border-white/8 bg-white/5"}`}>
-                                    {torrents.length > 0 || links.length > 0 ? `${torrents.length + links.length} ${torrents.length + links.length === 1 ? 'SOURCE' : 'SOURCES'}` : 'NO SOURCES'}
-                                </span>
-                            </div>
-                            <div className="truncate text-xs text-white/75">
-                                {torrents.length > 0 || links.length > 0
-                                    ? `Torrent files (${torrents.length}) - Download links (${links.length})`
-                                    : 'No download sources available'
-                                }
-                            </div>
-                            <div className="gap-2">
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    className="cursor-pointer h-8 w-full gap-1.5 flex justify-center rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                                    onClick={() => setOpenSourcesList(true)}
+                                    className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                    onClick={handleOpenSubtitleSearch}
+                                    disabled={!movie.videoFile || isCalculatingHash}
                                 >
-                                    <Link2 size={13} />
-                                    Manage sources list
+                                    {isCalculatingHash
+                                        ? <LoaderCircle size={13} className="animate-spin" />
+                                        : <Search size={13} />}
+                                    {isCalculatingHash ? "Hashing..." : "Find online"}
                                 </Button>
                             </div>
                         </div>
+                    </div>
+                    <div className="mt-4 border-t border-white/8 pt-4">
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                            <Link2 size={13} className="text-cyan-100/70" />Source list
+                        </h3>
+                        <div className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
+                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                <Link2 size={15} />
+                            </span>
+                            <span className="min-w-0">
+                                <span className="block text-[9px] uppercase tracking-wider text-white/35">Sources</span>
+                                <span className="mt-1 block truncate text-xs text-white/75">
+                                    {torrents.length + links.length} {torrents.length + links.length === 1 ? "source" : "sources"} added
+                                </span>
+                            </span>
+                        </div>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => setOpenSourcesList(true)}
+                            className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                        >
+                            <Link2 size={13} />Manage sources list
+                        </Button>
                     </div>
                 </aside>
             </div>

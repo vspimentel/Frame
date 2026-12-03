@@ -5,14 +5,14 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "#components/ui/inp
 import { CalendarDays, Clapperboard, Globe, Search } from "lucide-react"
 import { useState } from "react";
 import useDebounce from "#hooks/common/useDebounce";
-import { useSearchMovies } from "#hooks/services/movies/useSearchMovies";
 import { useChangeMovie } from "#hooks/actions/movies/useChangeMovie";
 import { getLanguageName, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
+import { useSearchMovies } from "#hooks/services/movies/useSearchMovies";
 
 
 const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
-    const [query, setQuery] = useState(movie.folder);
+    const [query, setQuery] = useState(movie.folder || movie.title || "");
 
     const debouncedQuery = useDebounce(query, 500);
 
@@ -35,8 +35,10 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
     };
 
     const changeMovie = useChangeMovie();
+    const [selectedMovieId, setSelectedMovieId] = useState<number | null>(null);
 
     const handleSelectMovie = async (tmdbId: number) => {
+        setSelectedMovieId(tmdbId);
         try {
             const result = await changeMovie.mutateAsync({ movieId: movie.id, tmdbId });
 
@@ -126,9 +128,10 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
                                 variant="ghost"
                                 size="sm"
                                 className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                                disabled={changeMovie.isPending}
                                 onClick={() => handleSelectMovie(movie.id)}
                             >
-                                Select
+                                {changeMovie.isPending && movie.id === selectedMovieId ? "Changing..." : "Select"}
                             </Button>
                         </div>
                     ))}

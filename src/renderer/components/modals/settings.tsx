@@ -10,9 +10,9 @@ import { Field, FieldLabel } from "#components/ui/field";
 import { Clapperboard, Folder, Gamepad2, Images, KeyRound, Link2, LogIn, Plus, RefreshCw, Settings2, Sparkles, Star, Tv, Video, X } from "lucide-react";
 import { ChangeEvent, useRef, useState } from "react";
 import { COMMON_LANGUAGES } from "#utils/constants";
-import { useGetConfig } from "#hooks/services/general/useGetConfig";
+import { useGetConfig } from "#hooks/services/config/useGetConfig";
 import { AppConfig } from "#types/common";
-import { useSetConfig } from "#hooks/services/general/useSetConfig";
+import { useSetConfig } from "#hooks/services/config/useSetConfig";
 
 const LanguagePreference = ({ title, languages, onChange }: { title: string; languages: string[]; onChange: (languages: string[]) => void }) => {
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);

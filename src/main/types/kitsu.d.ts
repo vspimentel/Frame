@@ -7,12 +7,20 @@ export type KitsuResult = {
     titles: {
         en_jp?: string;
         en?: string;
+        en_cn?: string;
         en_us?: string;
         ja_jp?: string;
     }
     abbreviatedTitles: string[];
     canonicalTitle: string;
-
+    subtype: string;
+    description: {
+        en?: string;
+    }
+    posterImage?: {
+        large: string;
+    }
+    startDate: string;
 }
 
 export type KitsuDetails = {

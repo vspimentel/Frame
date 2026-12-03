@@ -12,6 +12,7 @@ import { normalizeTitle, safeParse } from "#utils/common";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "#components/ui/popover";
 import { useAppContext } from "#hooks/common/usePageContext";
 import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
+import AnimeSelectionModal from "#components/modals/anime/anime-selection";
 
 const ANIME_LIST_PREFERENCES_KEY = "anime-library-preferences";
 const ANIME_LIST_SCROLL_KEY = "anime-library-scroll";
@@ -108,6 +109,7 @@ const AnimeListPage = () => {
 
     const { handleScrollToTop } = useScrollToTop(scrollRef, ANIME_LIST_SCROLL_KEY);
 
+    const [animeForChange, setAnimeForChange] = useState<Anime | null>(null);
     const [animeForPosterChange, setAnimeForPosterChange] = useState<Anime | null>(null);
 
     return (
@@ -259,6 +261,7 @@ const AnimeListPage = () => {
                                     <AnimeCard
                                         key={anime.id}
                                         anime={anime}
+                                        onChangeMovie={setAnimeForChange}
                                         onChangePoster={setAnimeForPosterChange}
                                         layout={preferences.layout}
                                     />
@@ -290,6 +293,14 @@ const AnimeListPage = () => {
                     </div>
                 </main>
             </div>
+            {animeForChange &&
+                <AnimeSelectionModal
+                    open={!!animeForChange}
+                    onOpenChange={(open) => { if (!open) setAnimeForChange(null); }}
+                    anime={animeForChange}
+                    onClose={() => setAnimeForChange(null)}
+                />
+            }
             {animeForPosterChange &&
                 <AnimePosterSelectionModal
                     open={!!animeForPosterChange}

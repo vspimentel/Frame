@@ -135,7 +135,7 @@ export async function addAnilistInfo(ids: number[]): Promise<void> {
         }
     }
 }
-export async function getAnimeInfo(folderName: string, kitsuId?: number): Promise<{ cacheKey: string; animeInfo?: KitsuDetails }> {
+export async function getAnimeInfo(folderName?: string, kitsuId?: number): Promise<{ cacheKey: string; animeInfo?: KitsuDetails }> {
     const cacheKey = (folderName || kitsuId?.toString() || "unknown").trim().toLowerCase();
 
     let animeInfo = await readSafeCache<KitsuDetails>("anime", cacheKey);
@@ -197,7 +197,7 @@ function normalizeSeasons(value: string): string {
 
     return result || original;
 }
-export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDetails): Promise<Partial<Anime>> {
+export async function formatAnimeInfo(folder?: string, animeInfo?: KitsuDetails): Promise<Partial<Anime>> {
     const data = animeInfo?.data;
     const included = animeInfo?.included || [];
 
@@ -253,7 +253,7 @@ export async function formatAnimeInfo(folder?: AnimeFolder, animeInfo?: KitsuDet
             data.attributes.titles.en_us,
             data.attributes.titles.en_jp,
             data.attributes.titles.en_cn,
-            folder?.name,
+            folder,
         ].filter((title): title is string => Boolean(title?.trim())))];
 
         for (const title of titles) {
@@ -339,6 +339,21 @@ export async function getAnimeMetadata(folder: AnimeFolder): Promise<Partial<Ani
     };
 }
 
+export async function addAnimeEpisodes(anime: Anime, folder: AnimeFolder): Promise<void> {
+    const episodes = folder.videoFiles.map((videoFile) => ({
+        mediaId: anime.id,
+        type: "anime",
+        filename: videoFile,
+        title: videoFile.replace(/\.[^.]+$/, "").replace(/^\s*\d+\.\s*/, "").trim()
+    }));
+
+    try {
+        saveEpisodes(episodes);
+    } catch (error) {
+        console.error("Error saving episodes:", error);
+    }
+}
+
 async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
     let root: string | undefined;
     let folderName: string | undefined;
@@ -364,7 +379,7 @@ async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
 
     const { cacheKey, animeInfo } = await getAnimeInfo(folder?.name || "", kitsuId);
 
-    const animeData = await formatAnimeInfo(folder, animeInfo);
+    const animeData = await formatAnimeInfo(folder?.name, animeInfo);
 
     const sameMovie = animeInfo?.data.id ? getAnimeListDB(eq(Anime.kitsuId, Number(animeInfo.data.id))) : [];
 
@@ -388,18 +403,8 @@ async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
 
     const anime = saveAnime(animeDataWithMetadata);
 
-    const episodes = folder.videoFiles.map((videoFile) => ({
-        mediaId: anime.id,
-        type: "anime",
-        filename: videoFile,
-        title: videoFile.replace(/\.[^.]+$/, "").replace(/^\s*\d+\.\s*/, "").trim()
-    }));
-
-    try {
-        saveEpisodes(episodes);
-    } catch (error) {
-        console.error("Error saving episodes:", error);
-    }
+    await addAnimeEpisodes(anime, folder);
 
     return anime;
 }
+

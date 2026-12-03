@@ -18,7 +18,9 @@ import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
 import { getAnimeDetails, getAnimeImages, getAnimeList } from './services/anime/anime-service';
-import { changeAnimeImage, selectLocalAnimeImage } from './actions/anime';
+import { changeAnime, changeAnimeImage, changeAnimeTMDBId, selectLocalAnimeImage } from './actions/anime';
+import { searchAnime } from './services/anime/kitsu-service';
+import { searchTvShows } from './services/tv/tmdb-tv-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -41,6 +43,10 @@ async function createWindow() {
     await win.loadFile(path.join(__dirname, "../../dist-renderer/index.html"));
   }
 
+
+
+
+
   // Window controls
   ipcMainHandle("windowMinimize", () => {
     win.minimize();
@@ -62,15 +68,11 @@ async function createWindow() {
     return win.isMaximized();
   });
 
+
+
+
+
   // General services
-  ipcMainHandle("getConfig", async () => {
-    return getConfig();
-  });
-
-  ipcMainHandle("setConfig", async (args) => {
-    return setConfig(args.config);
-  });
-
   ipcMainHandle("openLocalFile", async (args) => {
     return await openLocalFile(args.library, args.folder, args.filename, args.root);
   });
@@ -95,6 +97,10 @@ async function createWindow() {
     return await getMediaCounts();
   });
 
+
+
+
+
   // Movie services
   ipcMainHandle("getMovies", async (args) => {
     return await getMovies(args.update);
@@ -105,7 +111,7 @@ async function createWindow() {
   });
 
   ipcMainHandle("searchMovies", async (args) => {
-    return await searchMovies(args.title);
+    return await searchMovies(args.query);
   });
 
   ipcMainHandle("getMovieImages", async (args) => {
@@ -115,6 +121,10 @@ async function createWindow() {
   ipcMainHandle("getTrendingMovies", async () => {
     return await getTrendingMovies();
   });
+
+
+
+
 
   // Anime services
   ipcMainHandle("getAnimeList", async () => {
@@ -129,15 +139,39 @@ async function createWindow() {
     return await getAnimeImages(args.tmbdId, args.format, args.type);
   });
 
-  ipcMainHandle("changeAnimeImage", async (args) => {
-    return await changeAnimeImage(args.animeId, args.imagePath, args.type);
+  ipcMainHandle("searchAnime", async (args) => {
+    return await searchAnime(args.query);
   });
 
-  ipcMainHandle("selectLocalAnimeImage", async (args) => {
-    return await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type);
+
+
+
+  // TV Shows services
+  ipcMainHandle("searchTvShows", async (args) => {
+    return await searchTvShows(args.query);
   });
+
+
+
+
+  // Subtitles services
+  ipcMainHandle("searchSubtitles", async (args) => {
+    return await searchSubtitles(args.movieId, args.language);
+  });
+
+
+
+
 
   // Options services
+  ipcMainHandle("getConfig", async () => {
+    return getConfig();
+  });
+
+  ipcMainHandle("setConfig", async (args) => {
+    return setConfig(args.config);
+  });
+
   ipcMainHandle("isLoggedInToLetterboxd", async () => {
     return await isLoggedInToLetterboxd();
   });
@@ -158,10 +192,18 @@ async function createWindow() {
     return await makeReviewOnLetterboxd(win, args.movieId);
   });
 
+
+
+
+
   // Activity services
   ipcMainHandle("getActivities", async (args) => {
     return await getActivities(args.page, args.pageSize, args.filters);
   })
+
+
+
+
 
   // Movie actions
   ipcMainHandle("playMovie", async (args) => {
@@ -200,11 +242,32 @@ async function createWindow() {
     return await removeMovieEntry(args.movieId);
   });
 
-  // Subtitles actions
-  ipcMainHandle("searchSubtitles", async (args) => {
-    return await searchSubtitles(args.movieId, args.language);
+
+
+
+
+  // Anime actions
+  ipcMainHandle("changeAnimeImage", async (args) => {
+    return await changeAnimeImage(args.animeId, args.imagePath, args.type);
   });
 
+  ipcMainHandle("selectLocalAnimeImage", async (args) => {
+    return await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type);
+  });
+
+  ipcMainHandle("changeAnime", async (args) => {
+    return await changeAnime(args.animeId, args.kitsuId);
+  });
+
+  ipcMainHandle("changeAnimeTMDBId", async (args) => {
+    return await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title);
+  });
+
+
+
+
+
+  // Subtitles actions
   ipcMainHandle("addSubtitleFile", async (args) => {
     return await addSubtitleFile(args.movieId, args.sourcePath);
   });
@@ -216,6 +279,10 @@ async function createWindow() {
   ipcMainHandle("saveSubtitleFile", async (args) => {
     return await saveSubtitleFile(args.movieId, args.subtitleFileId, args.subtitleFileName);
   });
+
+
+
+
 
   // Source actions
   ipcMainHandle("addTorrentFile", async (args) => {
@@ -229,6 +296,10 @@ async function createWindow() {
   ipcMainHandle("deleteSource", async (args) => {
     return await deleteSource(args.movieId, args.sourceType, args.sourceValue);
   });
+
+
+
+
 
   // Activity actions
   ipcMainHandle("makeLocalReview", async (args) => {

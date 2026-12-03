@@ -148,18 +148,23 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
 
                         <div className="flex w-full items-center justify-center rounded-2xl border border-cyan-200/20 bg-cyan-200/4 p-1.5 shadow-xl shadow-black/30">
                             <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black/25">
-                                {!selectedBackground && isLocalBackdrop && movie.backdrop ? (
-                                    <img src={movie.backdrop} className="absolute inset-0 h-full w-full object-cover" />
-                                ) : selectedBackground ? (
-                                    <img src={`https://image.tmdb.org/t/p/original${selectedBackground.file}`} className="absolute inset-0 h-full w-full object-cover" />
-                                ) : movie.backdrop ? (
-                                    <img src={movie.backdrop} className="absolute inset-0 h-full w-full object-cover" />
-                                ) : (
-                                    <div className="absolute inset-0 flex items-center justify-center">
-                                        <Image size={24} className="text-white/25" />
-                                    </div>
+                                {isLoading && (
+                                    <div className="absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-black/10" />
                                 )}
-                                <div className="absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-black/10" />
+                                {selectedBackground && (
+                                    <img
+                                        src={selectedBackground.language === "og" ? selectedBackground.file : `https://image.tmdb.org/t/p/original${selectedBackground.file}`}
+                                        className="absolute inset-0 h-full w-full object-cover"
+                                        onError={(event) => { event.currentTarget.style.display = "none"; }}
+                                    />
+                                )}
+                                {!selectedBackground && movie.backdrop && (
+                                    <img
+                                        src={movie.backdrop}
+                                        className="absolute inset-0 h-full w-full object-cover"
+                                        onError={(event) => { event.currentTarget.style.display = "none"; }}
+                                    />
+                                )}
                             </div>
                         </div>
 
@@ -167,7 +172,7 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
                             <div className="text-[10px] font-medium uppercase tracking-[0.16em] text-white/35">Background information</div>
                             <div className="mt-2 flex items-center gap-2 whitespace-nowrap text-[10px] text-white/70">
                                 <span className="rounded border border-white/10 px-1.5 py-0.5 text-[9px] text-white/45">
-                                    {selectedBackground ? `#${backgrounds.findIndex((image) => image.file === selectedBackground.file) + 1}` : "—"}
+                                    {selectedBackground ? `#${backgrounds.findIndex((image) => image.file === selectedBackground.file) + 1}` : "#0"}
                                 </span>
                                 <span>
                                     {selectedBackground ? `Dimensions: ${selectedBackground.width} × ${selectedBackground.height} px` : "Dimensions unavailable"}

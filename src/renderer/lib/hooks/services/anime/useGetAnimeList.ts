@@ -6,7 +6,7 @@ export function useGetAnimeList() {
     const queryClient = useQueryClient();
 
     const query = useQuery({
-        queryKey: ["anime"],
+        queryKey: ["animeList"],
         queryFn: async () => {
             const anime = await window.electron.getAnimeList();
             queryClient.invalidateQueries({ queryKey: ["counts"] });

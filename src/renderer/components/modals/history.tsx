@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#
 import { Activity, ActivityFilters, Review } from "#types/history";
 import { activityIcon, activityLabel, activityTone, categoryLabel, createDescription, dateHeading } from "#utils/history";
 import { calculateRating, formatTime, showToast } from "#utils/common";
-import { useGetActivities } from "#hooks/services/history/useGetActivities";
+import { useGetActivities } from "#hooks/services/activity/useGetActivities";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";

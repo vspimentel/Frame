@@ -6,7 +6,7 @@ import { parse } from "csv-parse/sync";
 import { normalizeTitle } from "../../utils/common";
 import { getMovie, getMovies, updateMovie } from "../../database/services/movie-db-service";
 import { ResultResponse } from "../../types/common";
-import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
+import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSavePayload, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
 import { deleteReview, getReview, getReviewsForMedia, saveReview, updateReview } from "../../database/services/review-db-service";
 import { Review } from "../../database/schema/review";
 import { deleteActivity, getActivities, saveActivity, updateActivity } from "../../database/services/activity-db-service";
@@ -434,6 +434,38 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
     });
 }
 
+const LOAD_TIMEOUT_MS = 30_000;
+
+function navigate(win: BrowserWindow, url: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const contents = win.webContents;
+
+        const done = (error?: Error) => {
+            clearTimeout(timer);
+            if (!win.isDestroyed()) {
+                contents.removeListener("dom-ready", onReady);
+                contents.removeListener("did-fail-load", onFail);
+            }
+            win.removeListener("closed", onClosed);
+            if (error) reject(error);
+            else resolve();
+        };
+
+        const onReady = () => done();
+        const onClosed = () => done(new Error("Window closed while loading"));
+        const onFail = (_e: Electron.Event, code: number, description: string, _url: string, isMainFrame: boolean) => {
+            if (isMainFrame && code !== -3) done(new Error(`${description} (${code})`));
+        };
+        const timer = setTimeout(() => done(new Error(`Timed out loading ${url}`)), LOAD_TIMEOUT_MS);
+
+        contents.on("dom-ready", onReady);
+        contents.on("did-fail-load", onFail);
+        win.once("closed", onClosed);
+
+        contents.loadURL(url).catch(() => { });
+    });
+}
+
 async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<boolean> {
     const movie = getMovie(eq(Movie.id, movieId));
     if (!movie?.tmbdId) return false;
@@ -441,37 +473,32 @@ async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<bo
     console.log(`Opening Letterboxd review window for movie: ${movie.title} (TMDB ID: ${movie.tmbdId})`);
 
     try {
-        await win.loadURL(`https://letterboxd.com/tmdb/${movie.tmbdId}/`);
+        await navigate(win, `https://letterboxd.com/tmdb/${movie.tmbdId}/`);
     } catch (error) {
         console.error("Error loading Letterboxd TMDB page:", error);
         return false;
     }
 
-    if (win.isDestroyed()) {
-        console.error("Error: Review window is destroyed");
-        return false;
-    }
+    if (win.isDestroyed()) return false;
 
     const filmUrl = new URL(win.webContents.getURL());
-    console.log(`Loaded Letterboxd TMDB page: ${filmUrl.href}`);
+    console.log(`Loaded Letterboxd film page: ${filmUrl.href}`);
     if (!filmUrl.pathname.startsWith("/film/")) return false;
-    const reviewUrl = `${filmUrl.origin}${filmUrl.pathname}review/`;
+
+    const reviewUrl = `${filmUrl.origin}${filmUrl.pathname.replace(/\/?$/, "/")}review/`;
 
     try {
         console.log(`Loading Letterboxd review page: ${reviewUrl}`);
-        await win.loadURL(reviewUrl);
+        await navigate(win, reviewUrl);
     } catch (error) {
         console.error("Error loading Letterboxd review page:", error);
         return false;
     }
 
-    if (win.isDestroyed()) {
-        console.error("Error: Review window is destroyed");
-        return false;
-    }
+    if (win.isDestroyed()) return false;
 
-    console.log(`Loaded Letterboxd review page: ${win.webContents.getURL()}`);
     win.show();
+    win.focus();
     return true;
 }
 
@@ -480,6 +507,29 @@ function getLogId(body: string): string | null {
         const json = JSON.parse(body) as LetterboxdSaveResponse;
         return json.logEntry.id || null;
     } catch {
+        return null;
+    }
+}
+
+function parseSavePayload(raw: string | undefined): LetterboxdReview | null {
+    if (!raw) return null;
+
+    try {
+        const payload = JSON.parse(raw) as LetterboxdSavePayload;
+        const review = payload.review;
+
+        return {
+            rating: Number(payload.rating) || 0,
+            review: typeof review === "string" ? review : review?.text ?? "",
+            liked: !!payload.like,
+            rewatch: !!payload.diaryDetails?.rewatch,
+            containsSpoilers: typeof review === "object" ? !!review?.containsSpoilers : false,
+            addToDiary: !!payload.diaryDetails,
+            watchedDate: payload.diaryDetails?.diaryDate ?? "",
+            tags: (payload.tags ?? []).join(", "),
+        };
+    } catch (error) {
+        console.error("Failed to parse the Letterboxd save payload:", error);
         return null;
     }
 }
@@ -496,26 +546,18 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
                 contextIsolation: true,
                 nodeIntegration: false,
                 sandbox: true,
-                preload: path.join(__dirname, "../../preload/preload-review.js"),
             }
         });
 
         const dbg = win.webContents.debugger;
         const posts = new Set<string>();
         const statuses = new Map<string, number>();
+        const requestBodies = new Map<string, string | undefined>();
         let finished = false;
-        let pending: LetterboxdReview | null = null;
-
-        const onReviewSubmitted = (e: IpcMainEvent, review: LetterboxdReview) => {
-            if (e.sender !== win.webContents) return;
-            pending = review;
-        };
-        ipcMain.on("letterboxdReviewSubmitted", onReviewSubmitted);
 
         const finish = (data: LetterboxdReview | null) => {
             if (finished) return;
             finished = true;
-            ipcMain.removeListener("letterboxdReviewSubmitted", onReviewSubmitted);
             if (!win.isDestroyed() && dbg.isAttached()) dbg.detach();
 
             let result: ResultResponse = { success: false, message: "Failed to submit the review." };
@@ -562,7 +604,6 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
             }
 
             resolve(result);
-            // Antes, el return anticipado dentro del try dejaba la ventana abierta
             if (!win.isDestroyed()) win.close();
         };
 
@@ -571,40 +612,54 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
             dbg.sendCommand("Network.enable").catch((e) => console.error("Failed to enable Network domain:", e));
         } catch (error) {
             console.error("Failed to attach the debugger:", error);
-            finish(null); // sin depurador no se puede detectar el guardado
+            finish(null);
             return;
         }
 
         dbg.on("message", async (_e, method, params) => {
             if (method === "Network.requestWillBeSent" && params.request.method === "POST" && params.request.url.includes(SAVE_PATH)) {
                 posts.add(params.requestId);
+                requestBodies.set(params.requestId, params.request.postData);
             }
             if (method === "Network.responseReceived" && posts.has(params.requestId)) {
                 statuses.set(params.requestId, params.response.status);
             }
             if (method === "Network.loadingFinished" && statuses.has(params.requestId)) {
-                const status = statuses.get(params.requestId)!;
-                statuses.delete(params.requestId);
-                posts.delete(params.requestId);
+                const requestId: string = params.requestId;
+                const status = statuses.get(requestId)!;
+                statuses.delete(requestId);
+                posts.delete(requestId);
+                const postData = requestBodies.get(requestId);
+                requestBodies.delete(requestId);
+
                 if (status >= 400) return finish(null);
 
-                let body = "";
+                let responseBody = "";
                 try {
-                    const res = await dbg.sendCommand("Network.getResponseBody", { requestId: params.requestId });
-                    body = res.base64Encoded ? Buffer.from(res.body, "base64").toString("utf8") : res.body;
+                    const res = await dbg.sendCommand("Network.getResponseBody", { requestId });
+                    responseBody = res.base64Encoded ? Buffer.from(res.body, "base64").toString("utf8") : res.body;
                 } catch (error) {
                     console.error("Failed to read the response body:", error);
                 }
 
-                const logId = getLogId(body);
-                finish(pending ? { ...pending, id: logId || undefined } : null);
+                let requestBody = postData;
+                if (!requestBody) {
+                    try {
+                        const res = await dbg.sendCommand("Network.getRequestPostData", { requestId });
+                        requestBody = res.postData;
+                    } catch (error) {
+                        console.error("Failed to read the request body:", error);
+                    }
+                }
+
+                const data = parseSavePayload(requestBody);
+                finish(data ? { ...data, id: getLogId(responseBody) || undefined } : null);
             }
         });
 
         win.on("closed", () => finish(null));
 
         openReviewWindow(win, movieId).then((opened) => {
-            console.log(`Review window opened: ${opened}`);
             if (!opened) finish(null);
         }).catch((error) => {
             console.error("Error opening review window:", error);
