@@ -4,10 +4,18 @@ import { MovieUnlisted } from "../database/schema/movies-unlisted";
 import { getMovie, updateMovie } from "../database/services/movie-db-service";
 import { deleteMovieUnlisted, getMovieUnlisted, saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
 import { getReviewsForMedia } from "../database/services/review-db-service";
+import { Anime } from "../database/schema/anime";
+import { getAnime, updateAnime } from "../database/services/anime-db-service";
+import { deleteAnimeUnlisted, getAnimeUnlisted, saveAnimeUnlisted } from "../database/services/anime-unlisted-db-service";
+import { AnimeUnlisted } from "../database/schema/anime-unlisted";
 
 type ResolvedMovie =
     | { source: "listed"; media: Movie }
     | { source: "unlisted"; media: MovieUnlisted };
+
+type ResolvedAnime =
+    | { source: "listed"; media: Anime }
+    | { source: "unlisted"; media: AnimeUnlisted };
 
 function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
@@ -82,6 +90,80 @@ function onActivityDeletedMovie(mediaId: number, mediaApiId: number | null) {
     }
 }
 
+function resolveAnime(mediaId: number, mediaApiId: number | null): ResolvedAnime | undefined {
+    const listed = getAnime(and(
+        eq(Anime.id, mediaId),
+        mediaApiId ? eq(Anime.anilistId, mediaApiId) : undefined
+    ));
+
+    if (listed) return { source: "listed", media: listed };
+
+    const unlisted = getAnimeUnlisted(and(
+        eq(AnimeUnlisted.id, mediaId),
+        mediaApiId ? eq(AnimeUnlisted.anilistId, mediaApiId) : undefined
+    ));
+
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return undefined;
+}
+
+function findOrCreateAnime(anilistId: number, title: string, poster_path?: string | null): ResolvedAnime {
+    const listed = getAnime(eq(Anime.anilistId, anilistId));
+    if (listed) return { source: "listed", media: listed };
+
+
+    const unlisted = getAnimeUnlisted(eq(AnimeUnlisted.anilistId, anilistId));
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return {
+        source: "unlisted",
+        media: saveAnimeUnlisted({
+            anilistId: anilistId,
+            title: title,
+            poster: poster_path,
+        }),
+    };
+}
+
+function findAnime(where: (table: typeof Anime) => SQL | undefined) {
+    const anime = getAnime(where(Anime));
+    if (!anime) return getAnimeUnlisted(where(Anime));
+    return anime;
+}
+
+function onReviewSavedAnime(mediaId: number, mediaApiId: number | null, rating: number | null) {
+    const r = resolveAnime(mediaId, mediaApiId);
+    if (r?.source === "listed") updateAnime(r.media.id, { rating });
+}
+
+function onReviewDeletedAnime(mediaId: number, mediaApiId: number | null) {
+    const r = resolveAnime(mediaId, mediaApiId);
+    if (r?.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateAnime(r.media.id, { rating: null })
+        } else {
+            updateAnime(r.media.id, { rating: reviews[0].rating || null })
+        }
+    };
+}
+
+function onActivityDeletedAnime(mediaId: number, mediaApiId: number | null) {
+    const r = resolveAnime(mediaId, mediaApiId);
+    if (!r) return;
+    if (r.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateAnime(r.media.id, { rating: null })
+        } else {
+            updateAnime(r.media.id, { rating: reviews[0].rating || null })
+        }
+    } else {
+        deleteAnimeUnlisted(r.media.id);
+    }
+}
+
 export const mediaHandlers = {
     movie: {
         find: findMovie,
@@ -91,4 +173,12 @@ export const mediaHandlers = {
         onReviewDeleted: onReviewDeletedMovie,
         onActivityDeleted: onActivityDeletedMovie,
     },
+    anime: {
+        find: findAnime,
+        resolve: resolveAnime,
+        findOrCreate: findOrCreateAnime,
+        onReviewSaved: onReviewSavedAnime,
+        onReviewDeleted: onReviewDeletedAnime,
+        onActivityDeleted: onActivityDeletedAnime,
+    }
 } as const;

@@ -21,12 +21,12 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
     const { config } = useAppContext();
 
     const [reviewForm, setReviewForm] = useState({
-        rating: review ? Number(calculateRating((review.rating || 0), config.preferences.ratingSystem)) : 0,
+        rating: review ? Number(calculateRating((review.rating || 0), config.moviePreferences.ratingSystem)) : 0,
         date: review ? new Date(review.date) || new Date() : new Date(),
         review: review ? review.review || "" : "",
     });
 
-    const ratingSystem = config.preferences.ratingSystem || "over5";
+    const ratingSystem = config.moviePreferences.ratingSystem || "over5";
     const maxRating = MAX_RATING_VALUES[ratingSystem] || 5;
     const ratingStep = ratingSystem === "over100" ? 1 : 0.5;
 

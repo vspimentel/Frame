@@ -11,6 +11,7 @@ export function useLetterboxdReview() {
         onSuccess: (_result, { movieId }) => {
             queryClient.invalidateQueries({ queryKey: ["movies"] });
             queryClient.invalidateQueries({ queryKey: ["movieDetails", movieId] });
+            queryClient.invalidateQueries({ queryKey: ["activities"] });
         }
     })
 

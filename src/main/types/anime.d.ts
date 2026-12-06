@@ -7,8 +7,24 @@ export type AnimeFolder = {
     videoFiles: string[];
 };
 
-
 export type AnimeDetails = {
     anime: Anime;
-    episodes: AnimeEpisode[];
+}
+
+export type AnimeRawMapping = {
+    type: string,
+    anilist_id?: number,
+    themoviedb_id?: {
+        tv?: number,
+        movie?: number[],
+    }
+    season: {
+        tmdb?: number,
+    }
+}
+
+export type AnimeMapping = {
+    type: string | null;
+    tmdbId: number | null;
+    season: number | null;
 }

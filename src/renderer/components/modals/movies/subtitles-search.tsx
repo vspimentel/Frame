@@ -13,7 +13,7 @@ import { useAppContext } from "#hooks/common/usePageContext";
 const SubtitlesSearchModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
     const { config } = useAppContext();
 
-    const preferences = config?.preferences.subtitleLanguage || ["en"];
+    const preferences = config?.moviePreferences.subtitleLanguage || ["en"];
 
     const languageItems = useMemo<SelectItem[]>(() => {
         const languageItems: SelectItem[] = preferences

@@ -14,6 +14,7 @@ export type Movie = {
   selectedAudioLanguage: string | null;
   selectedSubtitleLanguage: string | null;
   lastPlaytime: number | null;
+  lastWatched: string | null;
   ohash: string | null;
   rating: number | null;
   cacheKey: string;
@@ -25,8 +26,6 @@ export type Movie = {
   overview: string | null;
   releaseDate: string | null;
   duration: string | null;
-  voteAverage: number | null;
-  voteCount: number | null;
   poster: string | null;
   posterFilename: string | null;
   backdrop: string | null;

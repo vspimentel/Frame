@@ -1,5 +1,6 @@
 import { Review } from "./common";
 import { Movie, MovieUnlisted } from "./movies";
+import { Anime, AnimeUnlisted } from "./anime";
 
 export type ActivityKind =
     | "movie-watched"
@@ -11,18 +12,31 @@ export type ActivityKind =
     | "game-finished"
     | "game-completed";
 
+export type Media =
+    | Movie
+    | MovieUnlisted
+    | Anime
+    | AnimeUnlisted
+
+export type ActivityEpisode = {
+    id: string;
+    number: string;
+    title: string;
+}
+
 export type Activity = {
     id: number;
-    media: Movie | MovieUnlisted;
+    media: Media;
     mediaApiId: number | null;
     kind: ActivityKind;
     category: "movie" | "series" | "anime" | "game";
     title: string;
     timestamp: string;
     letterboxdId: string | null;
+    anilistId: number | null;
     duration: number | null;
     review?: Review;
-    // episodes?: { number: string; name: string }[];
+    episodes?: ActivityEpisode[];
 };
 
 export type ActivityFilters = {

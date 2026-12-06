@@ -13,6 +13,7 @@ import { COMMON_LANGUAGES } from "#utils/constants";
 import { useGetConfig } from "#hooks/services/config/useGetConfig";
 import { AppConfig } from "#types/common";
 import { useSetConfig } from "#hooks/services/config/useSetConfig";
+import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
 
 const LanguagePreference = ({ title, languages, onChange }: { title: string; languages: string[]; onChange: (languages: string[]) => void }) => {
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
@@ -126,19 +127,31 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
         tmdbApiKey: currentConfig?.tmdbApiKey ?? "",
         openSubtitlesApiKey: currentConfig?.openSubtitlesApiKey ?? "",
         moviesFolder: currentConfig?.moviesFolder ?? "",
+        animeFolder: currentConfig?.animeFolder ?? "",
         VLCPath: currentConfig?.VLCPath ?? "",
-        preferences: {
-            reviewWith: currentConfig?.preferences.reviewWith ?? "letterboxd",
-            ratingSystem: currentConfig?.preferences.ratingSystem ?? "over5",
-            audioLanguage: currentConfig?.preferences.audioLanguage ?? [],
-            subtitleLanguage: currentConfig?.preferences.subtitleLanguage ?? [],
+        moviePreferences: {
+            reviewWith: currentConfig?.moviePreferences.reviewWith ?? "letterboxd",
+            ratingSystem: currentConfig?.moviePreferences.ratingSystem ?? "over5",
+            audioLanguage: currentConfig?.moviePreferences.audioLanguage ?? [],
+            subtitleLanguage: currentConfig?.moviePreferences.subtitleLanguage ?? [],
+        },
+        animePreferences: {
+            reviewWith: currentConfig?.animePreferences.reviewWith ?? "anilist",
+            ratingSystem: currentConfig?.animePreferences.ratingSystem ?? "over5",
+            audioLanguage: currentConfig?.animePreferences.audioLanguage ?? [],
+            subtitleLanguage: currentConfig?.animePreferences.subtitleLanguage ?? [],
         }
     });
 
     const browseVLCPathRef = useRef<HTMLInputElement>(null);
 
-    const reviewWithItems: SelectItem[] = [
+    const reviewMovieWithItems: SelectItem[] = [
         { value: "letterboxd", label: "Letterboxd" },
+        { value: "local", label: "Local" }
+    ];
+
+    const reviewAnimeWithItems: SelectItem[] = [
+        { value: "anilist", label: "Anilist" },
         { value: "local", label: "Local" }
     ];
 
@@ -148,13 +161,13 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
         { value: "over100", label: "Over 100 (100/100)" },
     ];
 
-    const { username, isLoading, login, logout } = useLetterboxdSession();
+    const { username: letterboxdUsername, isLoading: isLetterboxdLoading, login: loginLetterboxd, logout: logoutLetterboxd } = useLetterboxdSession();
 
     const handleLetterboxdLogin = async () => {
-        if (!username && !isLoading) {
-            await login.mutateAsync();
-        } else if (username) {
-            await logout.mutateAsync();
+        if (!letterboxdUsername && !isLetterboxdLoading) {
+            await loginLetterboxd.mutateAsync();
+        } else if (letterboxdUsername) {
+            await logoutLetterboxd.mutateAsync();
         }
     }
 
@@ -162,7 +175,7 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
 
     const handleImportRatings = async () => {
         try {
-            if (!username || isLoading) return;
+            if (!letterboxdUsername || isLetterboxdLoading) return;
             const imported = await importRatings();
             if (imported && (imported.importedActivities > 0 || imported.importedRatings > 0)) {
                 showToast({
@@ -183,6 +196,16 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                 message: "An error occurred while importing ratings from Letterboxd.",
                 type: "error"
             });
+        }
+    }
+
+    const { username: anilistUsername, isLoading: isAnilistLoading, login: loginAnilist, logout: logoutAnilist } = useAnilistSession();
+
+    const handleAnilistLogin = async () => {
+        if (!anilistUsername && !isAnilistLoading) {
+            await loginAnilist.mutateAsync();
+        } else if (anilistUsername) {
+            await logoutAnilist.mutateAsync();
         }
     }
 
@@ -226,7 +249,6 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                     {settingsTabs.map((tab) => (
                         <Button
                             key={tab.id}
-                            type="button"
                             title={tab.label}
                             onClick={() => setActiveTab(tab.id)}
                             variant="ghost"
@@ -242,7 +264,6 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                     {settingsTabs.map((tab) => (
                         <div
                             key={tab.id}
-                            role="tabpanel"
                             hidden={activeTab !== tab.id}
                         >
                             {tab.id === "movies" &&
@@ -376,18 +397,18 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     Review with
                                                 </FieldLabel>
                                                 <Select
-                                                    value={config.preferences.reviewWith}
-                                                    onValueChange={(value) => setConfig({ ...config, preferences: { ...config.preferences, reviewWith: value! } })}
-                                                    items={reviewWithItems}
+                                                    value={config.moviePreferences.reviewWith}
+                                                    onValueChange={(value) => setConfig({ ...config, moviePreferences: { ...config.moviePreferences, reviewWith: value! } })}
+                                                    items={reviewMovieWithItems}
                                                 >
                                                     <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
                                                         <SelectValue>
                                                             <Star size={14} className="mr-2 text-white/35" />
-                                                            {reviewWithItems.find((item) => item.value === config.preferences.reviewWith)?.label ?? config.preferences.reviewWith}
+                                                            {reviewMovieWithItems.find((item) => item.value === config.moviePreferences.reviewWith)?.label ?? config.moviePreferences.reviewWith}
                                                         </SelectValue>
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        {reviewWithItems.map((item) => (
+                                                        {reviewMovieWithItems.map((item) => (
                                                             <SelectItem key={item.value} value={item.value} className="text-xs text-white/75">
                                                                 <Star size={14} className="mr-2 text-white/35 invisible" />
                                                                 {item.label}
@@ -401,14 +422,14 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     Rating system
                                                 </FieldLabel>
                                                 <Select
-                                                    value={config.preferences.ratingSystem}
-                                                    onValueChange={(value) => setConfig({ ...config, preferences: { ...config.preferences, ratingSystem: value! } })}
+                                                    value={config.moviePreferences.ratingSystem}
+                                                    onValueChange={(value) => setConfig({ ...config, moviePreferences: { ...config.moviePreferences, ratingSystem: value! } })}
                                                     items={ratingSystemItems}
                                                 >
                                                     <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
                                                         <SelectValue>
                                                             <Star size={14} className="mr-2 text-white/35" />
-                                                            {ratingSystemItems.find((item) => item.value === config.preferences.ratingSystem)?.label ?? config.preferences.ratingSystem}
+                                                            {ratingSystemItems.find((item) => item.value === config.moviePreferences.ratingSystem)?.label ?? config.moviePreferences.ratingSystem}
                                                         </SelectValue>
                                                     </SelectTrigger>
                                                     <SelectContent>
@@ -423,13 +444,13 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                             </Field>
                                             <LanguagePreference
                                                 title="Preferred audio"
-                                                languages={config.preferences.audioLanguage}
-                                                onChange={(newLanguages) => setConfig({ ...config, preferences: { ...config.preferences, audioLanguage: newLanguages } })}
+                                                languages={config.moviePreferences.audioLanguage}
+                                                onChange={(newLanguages) => setConfig({ ...config, moviePreferences: { ...config.moviePreferences, audioLanguage: newLanguages } })}
                                             />
                                             <LanguagePreference
                                                 title="Preferred subtitles"
-                                                languages={config.preferences.subtitleLanguage}
-                                                onChange={(newLanguages) => setConfig({ ...config, preferences: { ...config.preferences, subtitleLanguage: newLanguages } })}
+                                                languages={config.moviePreferences.subtitleLanguage}
+                                                onChange={(newLanguages) => setConfig({ ...config, moviePreferences: { ...config.moviePreferences, subtitleLanguage: newLanguages } })}
                                             />
                                         </div>
                                     </section>
@@ -450,9 +471,9 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     <div className="min-w-0">
                                                         <h4 className="text-sm font-medium text-white/80">Letterboxd</h4>
                                                         <p className="mt-1 text-[11px] leading-relaxed text-white/40">
-                                                            {username
+                                                            {letterboxdUsername
                                                                 ? <>
-                                                                    You're already signed in to Letterboxd as: <span className="font-medium text-white/80">{username}</span>
+                                                                    You're already signed in to Letterboxd as: <span className="font-medium text-white/80">{letterboxdUsername}</span>
                                                                 </>
                                                                 : "Sign in to save your session cookies in the app's private browser partition"
                                                             }
@@ -464,7 +485,7 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     type="button" variant="ghost"
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
-                                                    <Link2 className="size-4" /> {username ? "Log out from Letterboxd" : "Sign in to Letterboxd"}
+                                                    <Link2 className="size-4" /> {letterboxdUsername ? "Log out from Letterboxd" : "Sign in to Letterboxd"}
                                                 </Button>
                                             </div>
                                             <div className="flex min-h-32 flex-col rounded-xl border border-white/8 bg-white/2.5 p-4">
@@ -478,12 +499,224 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                 <Button
                                                     onClick={handleImportRatings}
                                                     type="button" variant="ghost"
-                                                    disabled={!username || isImportingData}
+                                                    disabled={!letterboxdUsername || isImportingData}
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
                                                     {isImportingData
                                                         ? (<><RefreshCw className="size-3 animate-spin" /> Syncing data...</>)
-                                                        : (<><RefreshCw className="size-3" /> {username ? "Sync now" : "You need to sign in first"}</>)
+                                                        : (<><RefreshCw className="size-3" /> {letterboxdUsername ? "Sync now" : "You need to sign in first"}</>)
+                                                    }
+
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </div>
+                            }
+                            {tab.id === "anime" &&
+                                <div className="space-y-6">
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                                Storage & API keys
+                                            </h3>
+                                            <p className="mt-1 text-[11px] text-white/40">
+                                                Library locations and service credentials.
+                                            </p>
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <Field>
+                                                <FieldLabel>
+                                                    Anime folder
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Folder size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="Anime folder"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.animeFolder}
+                                                        onChange={(e) => setConfig({ ...config, animeFolder: e.target.value })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={async () => {
+                                                                const folder = await window.electron.selectDirectory();
+                                                                setConfig({ ...config, animeFolder: folder });
+                                                            }}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    VLC executable path
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Video size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="VLC executable path"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.VLCPath}
+                                                        onChange={(e) => setConfig({ ...config, VLCPath: e.target.value })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <input
+                                                            type="file"
+                                                            accept=".exe,.app,.sh,.bin"
+                                                            ref={browseVLCPathRef}
+                                                            className="hidden"
+                                                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                                                const file = event.target.files?.[0];
+                                                                if (file) {
+                                                                    setConfig({ ...config, VLCPath: await window.electron.getFilePath(file) });
+                                                                }
+                                                            }}
+                                                        />
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={() => browseVLCPathRef.current?.click()}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                        </div>
+                                    </section>
+
+                                    <div className="h-px bg-white/8" />
+
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 id="settings-preferences-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                                Preferences
+                                            </h3>
+                                            <p className="mt-1 text-[11px] text-white/40">
+                                                Choose review, audio, and subtitle behavior.
+                                            </p>
+                                        </div>
+                                        <div className="grid gap-3 grid-cols-2 items-end">
+                                            <Field>
+                                                <FieldLabel>
+                                                    Review with
+                                                </FieldLabel>
+                                                <Select
+                                                    value={config.animePreferences.reviewWith}
+                                                    onValueChange={(value) => setConfig({ ...config, animePreferences: { ...config.animePreferences, reviewWith: value! } })}
+                                                    items={reviewAnimeWithItems}
+                                                >
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                                        <SelectValue>
+                                                            <Star size={14} className="mr-2 text-white/35" />
+                                                            {reviewAnimeWithItems.find((item) => item.value === config.animePreferences.reviewWith)?.label ?? config.animePreferences.reviewWith}
+                                                        </SelectValue>
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {reviewAnimeWithItems.map((item) => (
+                                                            <SelectItem key={item.value} value={item.value} className="text-xs text-white/75">
+                                                                <Star size={14} className="mr-2 text-white/35 invisible" />
+                                                                {item.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    Rating system
+                                                </FieldLabel>
+                                                <Select
+                                                    value={config.animePreferences.ratingSystem}
+                                                    onValueChange={(value) => setConfig({ ...config, animePreferences: { ...config.animePreferences, ratingSystem: value! } })}
+                                                    items={ratingSystemItems}
+                                                >
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                                        <SelectValue>
+                                                            <Star size={14} className="mr-2 text-white/35" />
+                                                            {ratingSystemItems.find((item) => item.value === config.animePreferences.ratingSystem)?.label ?? config.animePreferences.ratingSystem}
+                                                        </SelectValue>
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ratingSystemItems.map((item) => (
+                                                            <SelectItem key={item.value} value={item.value} className="text-xs text-white/75">
+                                                                <Star size={14} className="mr-2 text-white/35 invisible" />
+                                                                {item.label}
+                                                            </SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </Field>
+                                            <LanguagePreference
+                                                title="Preferred audio"
+                                                languages={config.animePreferences.audioLanguage}
+                                                onChange={(newLanguages) => setConfig({ ...config, animePreferences: { ...config.animePreferences, audioLanguage: newLanguages } })}
+                                            />
+                                            <LanguagePreference
+                                                title="Preferred subtitles"
+                                                languages={config.animePreferences.subtitleLanguage}
+                                                onChange={(newLanguages) => setConfig({ ...config, animePreferences: { ...config.animePreferences, subtitleLanguage: newLanguages } })}
+                                            />
+                                        </div>
+                                    </section>
+
+                                    <div className="h-px bg-white/8" />
+
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 id="settings-integrations-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">Integrations</h3>
+                                            <p className="mt-1 text-[11px] text-white/40">Connect services and keep your libraries in sync.</p>
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="flex min-h-32 flex-col rounded-xl border border-white/8 bg-white/2.5 p-4">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/65">
+                                                        <LogIn size={16} />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <h4 className="text-sm font-medium text-white/80">Anilist</h4>
+                                                        <p className="mt-1 text-[11px] leading-relaxed text-white/40">
+                                                            {anilistUsername
+                                                                ? <>
+                                                                    You're already signed in to Anilist as: <span className="font-medium text-white/80">{anilistUsername}</span>
+                                                                </>
+                                                                : "Sign in to Anilist to enable sync functions with your account"
+                                                            }
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    onClick={handleAnilistLogin}
+                                                    type="button" variant="ghost"
+                                                    className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
+                                                >
+                                                    <Link2 className="size-4" /> {anilistUsername ? "Log out from Anilist" : "Sign in to Anilist"}
+                                                </Button>
+                                            </div>
+                                            <div className="flex min-h-32 flex-col rounded-xl border border-white/8 bg-white/2.5 p-4">
+                                                <div className="flex items-start gap-3">
+                                                    <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60"><RefreshCw size={16} /></div>
+                                                    <div className="min-w-0">
+                                                        <h4 className="text-sm font-medium text-white/80">Library sync</h4>
+                                                        <p className="mt-1 text-[11px] leading-relaxed text-white/40">Fetch the ratings and activity from your Anilist account.</p>
+                                                    </div>
+                                                </div>
+                                                <Button
+                                                    type="button" variant="ghost"
+                                                    disabled={true}
+                                                    className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
+                                                >
+                                                    {isImportingData
+                                                        ? (<><RefreshCw className="size-3 animate-spin" /> Syncing data...</>)
+                                                        : (<><RefreshCw className="size-3" /> {false ? "Sync now" : "You need to sign in first"}</>)
                                                     }
 
                                                 </Button>

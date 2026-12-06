@@ -97,24 +97,16 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                             <div className="h-8 w-16 shrink-0 rounded-lg bg-white/[0.07]" />
                         </div>
                     )) : animeList && animeList.map((anime) => {
-                        const season = anime.startDate ? dateToSeason(new Date(anime.startDate)) : "Unknown";
-                        const seasonYear = anime.startDate ? getReleaseYear(anime.startDate) : "Unknown";
-                        const title = anime.titles.en_jp
-                            || anime.titles.en
-                            || anime.titles.en_cn
-                            || anime.titles.en_us
-                            || anime.titles.ja_jp
-                            || "Unknown";
+                        const title = anime.title?.romaji || anime.title?.english || anime.title?.native || "Unknown Title";
                         return (
                             <div
                                 key={anime.id}
                                 className="flex w-full items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3"
                             >
                                 <div className="*:aspect-2/3 w-15 shrink-0 overflow-hidden rounded-lg bg-white/5">
-                                    {anime.posterImage?.large ? (
+                                    {anime.coverImage?.extraLarge ? (
                                         <img
-                                            src={anime.posterImage.large}
-                                            alt={`${title} poster`}
+                                            src={anime.coverImage.extraLarge}
                                             className="h-full w-full rounded-lg object-cover border-white/10 bg-gradient-to-"
                                         />
 
@@ -126,13 +118,13 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                                     <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{title}</div>
                                     <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
                                         <CalendarDays size={13} />
-                                        {season} {seasonYear}
+                                        {anime.season} {anime.seasonYear}
                                         <span className="px-0.5">·</span>
                                         <Play size={13} />
-                                        {ANIME_FORMATS_LABELS[anime.subtype] || "Unknown"}
+                                        {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
                                     </div>
                                     <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
-                                        {anime.description.en || "No description available."}
+                                        {anime.description || "No description available."}
                                     </div>
                                 </div>
                                 <Button

@@ -2,23 +2,27 @@ import { Anime } from "../../database/schema/anime";
 import { getConfig } from "../config-service";
 import fs from "fs";
 import { getAnime as getAnimeDB, getAnimeList as getAnimeListDB, saveAnime, updateAnime as updateAnimeDB } from "../../database/services/anime-db-service";
-import { and, eq } from "drizzle-orm";
+import { getEpisodes as getEpisodesDB, updateEpisodes } from "../../database/services/episode-db-service";
+import { eq } from "drizzle-orm";
 import path from "node:path";
 import { AnimeDetails, AnimeFolder } from "../../types/anime";
 import { VIDEO_EXTENSIONS } from "../../utils/constants";
-import { getEpisodes, saveEpisodes } from "../../database/services/episode-db-service";
-import { Episode } from "../../database/schema/episodes";
-import { getImage, getImageDimensions, normalizeTitle } from "../../utils/common";
-import pLimit from "p-limit";
-import { readSafeCache } from "../cache-service";
-import { KitsuDetails, KitsuMapping } from "../../types/kitsu";
-import { getAnimeInfo as getAnimeKitsuInfo, pickBestMatch, searchAnime } from "./kitsu-service";
-import { findByExternalId, formatMovieImages, getMovieImages, pickBestMatch as pickBestMatchMoviesTMDB, searchMovies } from "../movies/tmdb-movie-service";
-import { getTvShowsImages, pickBestMatch as pickBestMatchTvShowsTMDB } from "../tv/tmdb-tv-service";
-import { searchTvShows } from "../tv/tmdb-tv-service";
+import { saveEpisode, saveEpisodes } from "../../database/services/episode-db-service";
+import { Episode, NewEpisode } from "../../database/schema/episodes";
+import { getImage, getImageDimensions, getMostFrequent, normalizeTitle } from "../../utils/common";
+import { formatMovieImages, getMovieImages, getMovieInfo } from "../movies/tmdb-movie-service";
+import { getTvShowEpisodes, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
 import console from "node:console";
-import { FormattedTMDBImage, TMDBMovieResult, TMDBTvShowResult } from "../../types/tmdb";
-import { getAnilistDetails } from "./anilist-service";
+import { FormattedTMDBImage, TMDBMultiResult } from "../../types/tmdb";
+import { getAnilistDetails, searchAnimeIds } from "./anilist-service";
+import { buildEpisodeIndex, findEpisodeFile } from "../tv/episode-service";
+import { VideoMetadata } from "../../types/common";
+import { getVideoMetadata } from "../metadata-service";
+import { AnilistMedia } from "../../types/anilist";
+import { getAnimeMapping } from "./mapping-service";
+import { pickBestMatch, searchMedia } from "./tmdb-multi-service";
+import { EpisodeIndex } from "../../types/episodes";
+import { AnimeEpisode } from "#types/anime";
 
 const config = getConfig();
 
@@ -32,42 +36,55 @@ export async function getAnimeList(update = false): Promise<Anime[]> {
 export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefined> {
     const anime = getAnimeDB(eq(Anime.id, id));
 
-    const episodes = getEpisodes(and(eq(Episode.mediaId, id), eq(Episode.type, "anime")));
-
     if (!anime) return undefined;
     return {
         anime: anime,
-        episodes: episodes,
     };
 }
 
 async function getAnimeFromFolder(): Promise<Anime[]> {
-    const animeFolders = await getAnimeFolders();
-    const limit = pLimit(5);
-    let newEntries: Anime[] = [];
+    const folders = await getAnimeFolders();
+    const animeList: Anime[] = [];
+    const notFound: string[] = [];
 
-    await Promise.all(
-        animeFolders.map((folder) =>
-            limit(async () => {
-                try {
-                    if (!getAnimeDB(eq(Anime.folder, folder))) {
-                        newEntries.push(await addAnime(folder));
-                    }
-                } catch (error) {
-                    console.error(`Failed to process anime folder "${folder}":`, error);
-                }
-            }),
-        ),
-    );
+    for (const folder of folders) {
+        const anime = getAnimeDB(eq(Anime.folder, folder));
+        if (anime) animeList.push(anime);
+        else notFound.push(folder);
+    }
 
-    const anilistIds = newEntries.map((anime) => anime.anilistId).filter(Boolean) as number[];
+    if (notFound.length === 0) return animeList;
 
-    await addAnilistInfo(anilistIds);
+    const searchResults = await searchAnimeIds(notFound);
 
-    const animeList = getAnimeListDB();
+    const ids = [...searchResults.values()].filter((id): id is number => id !== null);
+    const details = await getAnilistDetails(ids);
+
+    for (const folder of notFound) {
+        if (!searchResults.has(folder)) continue;
+
+        const id = searchResults.get(folder);
+        if (!id) {
+            try {
+                animeList.push(await addAnime(folder));
+            } catch (error) {
+                console.error(`Failed to add anime for folder "${folder}": ${error}`);
+            }
+            continue;
+        }
+
+        const media = details.get(id);
+
+        try {
+            animeList.push(await addAnime(folder, media));
+        } catch (error) {
+            console.error(`Failed to add anime for folder "${folder}", Anilist ID "${id}": ${error}`);
+        }
+    }
 
     return animeList;
 }
+
 async function getAnimeFolders(): Promise<string[]> {
     if (!ANIME_FOLDER) return [];
 
@@ -99,79 +116,9 @@ export function formatAnimeFolder(folder: string, root?: string | null): AnimeFo
     };
 }
 
-
-export async function addAnilistInfo(ids: number[]): Promise<void> {
-
-    const details = await getAnilistDetails(ids);
-
-    for (const id of ids) {
-        const anime = getAnimeDB(eq(Anime.anilistId, Number(id)));
-
-        if (!anime) {
-            console.warn(`Anime with AniList ID ${id} not found in database`);
-            continue;
-        }
-
-        const info = details.get(id);
-
-        if (!info) {
-            console.warn(`AniList details for ID ${id} not found`);
-            continue;
-        }
-
-        try {
-            const description = anime.description ?? info.description ?? "";
-            const episodes = anime.episodes ?? info.episodes ?? 0;
-            const duration = anime.duration ?? info.duration ?? 0;
-            updateAnimeDB(anime!.id, {
-                genres: JSON.stringify(info.genres ?? []),
-                studios: JSON.stringify(info.studios?.nodes?.map((studio) => studio.name) || []),
-                description: description,
-                episodes: episodes,
-                duration: duration,
-            });
-        } catch (error) {
-            console.error(`Failed to update anime "${anime?.title}"`);
-        }
-    }
-}
-export async function getAnimeInfo(folderName?: string, kitsuId?: number): Promise<{ cacheKey: string; animeInfo?: KitsuDetails }> {
-    const cacheKey = (folderName || kitsuId?.toString() || "unknown").trim().toLowerCase();
-
-    let animeInfo = await readSafeCache<KitsuDetails>("anime", cacheKey);
-
-    if (kitsuId && animeInfo && Number(animeInfo.data.id) !== kitsuId) animeInfo = undefined;
-
-    if (!animeInfo) {
-        if (kitsuId) {
-            animeInfo = await getAnimeKitsuInfo(kitsuId, cacheKey);
-        } else if (folderName) {
-            const results = await searchAnime(normalizeTitle(folderName));
-            const pick = pickBestMatch(folderName, results);
-            if (results.length > 0) animeInfo = await getAnimeKitsuInfo(Number(pick), cacheKey);
-        }
-    }
-
-    return { cacheKey, animeInfo };
-}
-
 export async function getAnimeImages(tmdbId: number, format: string, type: string): Promise<FormattedTMDBImage[]> {
-    const images = format === "movie" ? await getMovieImages(tmdbId) : await getTvShowsImages(tmdbId);
+    const images = format === "MOVIE" ? await getMovieImages(tmdbId) : await getTvShowsImages(tmdbId);
     return formatMovieImages(images[`${type}s` as keyof typeof images], type as "poster" | "backdrop");
-}
-
-
-function dateToSeason(date: Date): string {
-    const month = date.getMonth() + 1;
-    if (month >= 3 && month <= 5) {
-        return "Spring";
-    } else if (month >= 6 && month <= 8) {
-        return "Summer";
-    } else if (month >= 9 && month <= 11) {
-        return "Fall";
-    } else {
-        return "Winter";
-    }
 }
 
 const SEASON_MARKERS = [
@@ -197,155 +144,167 @@ function normalizeSeasons(value: string): string {
 
     return result || original;
 }
-export async function formatAnimeInfo(folder?: string, animeInfo?: KitsuDetails): Promise<Partial<Anime>> {
-    const data = animeInfo?.data;
-    const included = animeInfo?.included || [];
-
+export async function formatAnimeInfo(anilistData: AnilistMedia, folder?: string): Promise<Partial<Anime>> {
     let poster: string | undefined;
     let posterDimensions: { width: number; height: number } | undefined;
     let backdrop: string | undefined;
     let backdropDimensions: { width: number; height: number } | undefined;
 
-    if (data?.attributes.posterImage?.large) {
+    if (anilistData?.coverImage?.extraLarge) {
         try {
-            poster = (await getImage(data?.attributes.posterImage.large, "anime"));
-            posterDimensions = await getImageDimensions(data?.attributes.posterImage.large);
+            poster = (await getImage(anilistData?.coverImage?.extraLarge, "anime"));
+            posterDimensions = await getImageDimensions(anilistData?.coverImage?.extraLarge);
         }
         catch (error) { console.warn("Failed to fetch anime poster:", error); }
     }
 
-    if (data?.attributes.coverImage?.large) {
+    if (anilistData?.bannerImage) {
         try {
-            backdrop = (await getImage(data?.attributes.coverImage.large, "anime"));
-            backdropDimensions = await getImageDimensions(data?.attributes.coverImage.large);
+            backdrop = (await getImage(anilistData?.bannerImage, "anime"));
+            backdropDimensions = await getImageDimensions(anilistData?.bannerImage);
         }
         catch (error) { console.warn("Failed to fetch anime backdrop:", error); }
     }
 
-    const mappings = included.filter((item) => item.type === "mappings").map((mapping) => {
-        const attributes = mapping.attributes as KitsuMapping;
-        return {
-            externalSite: attributes.externalSite,
-            externalId: attributes.externalId,
-        };
-    }) || [];
+    const mapping = await getAnimeMapping(anilistData.id);
 
-    const anilistId = mappings.find((mapping) => mapping.externalSite === "anilist/anime")?.externalId;
-    const theTVDBId = mappings.find((mapping) => mapping.externalSite === "thetvdb")?.externalId;
+    let tmdbId = mapping?.tmdbId ?? null;
+    let seasonNumber = anilistData?.format !== "MOVIE" && mapping?.type !== "MOVIE" ? mapping?.season ?? null : null;
+    let format = mapping?.type !== "MOVIE" ? anilistData?.format ?? null : "MOVIE";
 
-    let tmdbId: number | undefined;
     let tmdbTitle: string | undefined;
-    if (theTVDBId) {
-        const formatted = theTVDBId.replace(/\/.*$/, "");
-        const result = await findByExternalId(Number(formatted), "tvdb_id");
-        if (result) {
-            tmdbId = result.id;
-            tmdbTitle = "title" in result ? result.title : result.name;
+
+    if (tmdbId) {
+        const cacheKey = `anime-${anilistData.id}`;
+
+        if (mapping?.type === "MOVIE") {
+            tmdbTitle = (await getMovieInfo(tmdbId, cacheKey)).title
+        } else {
+            tmdbTitle = (await getTVShowInfo(tmdbId, cacheKey)).name
         }
-    }
-
-    let tmdbPoster: string | undefined;
-    let tmdbBackdrop: string | undefined;
-
-    if (!tmdbId && data) {
+    } else {
         const titles = [...new Set([
-            data.attributes.titles.en,
-            data.attributes.titles.en_us,
-            data.attributes.titles.en_jp,
-            data.attributes.titles.en_cn,
+            anilistData?.title?.romaji,
+            anilistData?.title?.english,
+            anilistData?.title?.native,
             folder,
         ].filter((title): title is string => Boolean(title?.trim())))];
 
         for (const title of titles) {
             const query = normalizeTitle(title);
-            let resultType: "movie" | "tv" | undefined;
-            let results: TMDBMovieResult[] | TMDBTvShowResult[] = [];
+            let results: TMDBMultiResult[] = [];
 
-            if (data.attributes.subtype === "movie") {
-                results = await searchMovies(query);
-                if (results.length > 0) resultType = "movie";
-            }
+            results = await searchMedia(normalizeSeasons(query));
 
-            if (results.length === 0 && data.attributes.subtype !== "movie") {
-                results = await searchTvShows(normalizeSeasons(query));
-                if (results.length > 0) resultType = "tv";
-            }
+            if (results.length <= 0) continue;
 
-            if (results.length === 0 || !resultType) continue;
-
-            const pick = resultType === "movie"
-                ? pickBestMatchMoviesTMDB(title, results as TMDBMovieResult[])
-                : pickBestMatchTvShowsTMDB(title, results as TMDBTvShowResult[]);
+            const pick = pickBestMatch(query, results);
 
             if (pick) {
-                tmdbTitle = resultType === "movie"
-                    ? (pick as TMDBMovieResult).title
-                    : (pick as TMDBTvShowResult).name;
+                tmdbTitle = pick.title
                 tmdbId = pick.id;
-            }
-            if (pick && !poster && pick.poster_path) {
-                tmdbPoster = pick.poster_path;
-                try { poster = (await getImage(`https://image.tmdb.org/t/p/original${pick.poster_path}`, "anime")); }
-                catch (error) { console.warn("Failed to fetch anime poster:", error); }
-            }
-            if (pick && !backdrop && pick.backdrop_path) {
-                tmdbBackdrop = pick.backdrop_path;
-                try { backdrop = (await getImage(`https://image.tmdb.org/t/p/original${pick.backdrop_path}`, "anime")); }
-                catch (error) { console.warn("Failed to fetch anime backdrop:", error); }
             }
             break;
         }
     }
 
-    const startDate = data ? new Date(data?.attributes.startDate) : undefined;
-    const year = startDate ? startDate.getFullYear() : undefined;
-    const season = startDate ? dateToSeason(startDate) : undefined;
-    const title = data?.attributes.titles.en_jp || data?.attributes.titles.en_us || data?.attributes.titles.en || data?.attributes.titles.en_cn || "";
-
     return {
-        kitsuId: Number(animeInfo?.data.id),
         tmdbId: tmdbId,
         tmdbTitle: tmdbTitle,
-        anilistId: Number(anilistId),
-        title: title,
-        originalTitle: data?.attributes.titles.ja_jp,
-        format: data?.attributes.subtype,
-        season: season,
-        seasonYear: year,
-        description: data?.attributes.description,
-        episodes: data?.attributes.episodeCount,
+        anilistId: anilistData?.id,
+        title: anilistData?.title?.romaji || anilistData?.title?.english,
+        originalTitle: anilistData?.title?.native,
+        format: format,
+        season: anilistData?.season,
+        seasonYear: anilistData?.seasonYear,
+        seasonNumber: seasonNumber,
+        description: anilistData?.description,
+        episodes: anilistData?.episodes,
+        genres: JSON.stringify(anilistData?.genres ?? []),
+        studios: JSON.stringify(anilistData?.studios?.nodes?.map((studio) => studio.name) || []),
         poster: poster,
         originalPoster: JSON.stringify({
-            url: data?.attributes.posterImage?.large,
+            url: anilistData?.coverImage?.extraLarge,
             width: posterDimensions?.width,
             height: posterDimensions?.height,
         }),
-        posterFilename: tmdbPoster ? tmdbPoster : data?.attributes.posterImage?.large,
+        posterFilename: anilistData?.coverImage?.extraLarge,
         backdrop: backdrop,
-        backdropFilename: tmdbBackdrop ? tmdbBackdrop : data?.attributes.coverImage?.large,
+        backdropFilename: anilistData?.bannerImage,
         originalBackdrop: JSON.stringify({
-            url: data?.attributes.coverImage?.large,
+            url: anilistData?.bannerImage,
             width: backdropDimensions?.width,
             height: backdropDimensions?.height,
         }),
-        duration: data?.attributes.episodeLength,
+        duration: anilistData?.duration,
     };
 }
 
-export async function getAnimeMetadata(folder: AnimeFolder): Promise<Partial<Anime>> {
-    return {
-        folder: folder.name,
-        root: folder.root,
-    };
-}
+const chooseLanguage = (available: string[], preferred: string[]): string => {
+    for (let preferredLanguage of preferred) {
+        if (preferredLanguage === "original") preferredLanguage = 'ja';
+        const match = available.find((language) => language.split("-")[0] === preferredLanguage);
+        if (match) return match;
+    }
+    return available[0] || "";
+};
 
-export async function addAnimeEpisodes(anime: Anime, folder: AnimeFolder): Promise<void> {
-    const episodes = folder.videoFiles.map((videoFile) => ({
-        mediaId: anime.id,
-        type: "anime",
-        filename: videoFile,
-        title: videoFile.replace(/\.[^.]+$/, "").replace(/^\s*\d+\.\s*/, "").trim()
-    }));
+export async function addAnimeEpisodes(anime: Anime): Promise<void> {
+    let folder: AnimeFolder | undefined;
+    if (anime.folder && anime.root) {
+        folder = formatAnimeFolder(anime.folder, anime.root);
+        if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
+    }
+
+    if (!anime.tmdbId || anime.seasonNumber === null || !anime.cacheKey) {
+        console.error(`Cannot add episodes for anime "${anime.title || anime.folder}" because it is missing required TMDB ID or season number.`);
+        return;
+    }
+
+    let episodeFiles: EpisodeIndex | undefined;
+    if (folder) {
+        episodeFiles = buildEpisodeIndex(folder.videoFiles);
+    }
+
+    const tmdbEpisodes = await getTvShowEpisodes(anime.tmdbId, anime.seasonNumber, anime.cacheKey);
+
+    let episodes: NewEpisode[] = [];
+
+    if (tmdbEpisodes.length > 0) {
+        episodes = await Promise.all(tmdbEpisodes.map(async (episode) => {
+            let episodeFile: string | undefined;
+
+            if (episode.episode_number && episodeFiles) {
+                episodeFile = findEpisodeFile(episodeFiles, episode.episode_number);
+            }
+
+            let thumbnail: string | undefined;
+            if (episode.still_path) {
+                try { thumbnail = (await getImage(`https://image.tmdb.org/t/p/w500${episode.still_path}`, "anime")); }
+                catch (error) { console.warn("Failed to fetch anime thumbnail:", error); }
+            }
+
+            return {
+                mediaId: anime.id,
+                type: "anime",
+                filename: episodeFile,
+                title: episode.name,
+                number: episode.episode_number,
+                duration: episode.runtime,
+                description: episode.overview,
+                airDate: episode.air_date,
+                thumbnail: thumbnail,
+            }
+        }))
+    } else if (episodeFiles) {
+        episodes = Array.from(episodeFiles.byNumber, ([number, files]) => ({
+            mediaId: anime.id,
+            type: "anime",
+            filename: files[0],
+            number: number,
+            title: files[0],
+        }));
+    }
 
     try {
         saveEpisodes(episodes);
@@ -354,7 +313,48 @@ export async function addAnimeEpisodes(anime: Anime, folder: AnimeFolder): Promi
     }
 }
 
-async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
+export async function addAnimeMovie(anime: Anime): Promise<void> {
+    let folder: AnimeFolder | undefined;
+
+    if (anime.folder && anime.root) {
+        folder = formatAnimeFolder(anime.folder, anime.root);
+        if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
+    }
+
+    let metadata: VideoMetadata | undefined;
+
+    if (folder) {
+        try {
+            metadata = await getVideoMetadata(folder.path, folder.videoFiles[0]);
+        } catch (error) {
+            console.error(`Failed to get metadata for anime movie "${folder.name}":`, error);
+        }
+    }
+
+    const audioLanguages = metadata?.audioLanguages || [];
+    const subtitleLanguages = metadata?.subtitleLanguages || [];
+
+    saveEpisode({
+        mediaId: anime.id,
+        type: "anime",
+        filename: folder ? folder.videoFiles[0] : undefined,
+        title: anime.title,
+        number: 1,
+        filesize: metadata?.filesize,
+        resolution: JSON.stringify(metadata?.resolution || {}),
+        videoCodec: metadata?.videoCodec,
+        audioCodecs: JSON.stringify(metadata?.audioCodecs || []),
+        audioLanguages: JSON.stringify(metadata?.audioLanguages || []),
+        subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
+        ohash: metadata?.ohash,
+    });
+
+    updateAnimeDB(anime.id, {
+        selectedAudioLanguage: chooseLanguage(audioLanguages, config.animePreferences.audioLanguage),
+        selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, config.animePreferences.subtitleLanguage),
+    });
+}
+async function addAnime(folderPath?: string, anilistData?: AnilistMedia): Promise<Anime> {
     let root: string | undefined;
     let folderName: string | undefined;
 
@@ -373,18 +373,18 @@ async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
         if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
     }
 
-    if (!folder && !kitsuId) {
-        throw new Error("Invalid folder path or Kitsu data was not found.");
+    if (!folder && !anilistData) {
+        throw new Error("Invalid folder path or Anilist data was not found.");
     }
 
-    const { cacheKey, animeInfo } = await getAnimeInfo(folder?.name || "", kitsuId);
+    const cacheKey = (folderName || anilistData?.id?.toString() || "unknown").trim().toLowerCase();
 
-    const animeData = await formatAnimeInfo(folder?.name, animeInfo);
+    const animeData = anilistData ? await formatAnimeInfo(anilistData, folder?.name) : {};
 
-    const sameMovie = animeInfo?.data.id ? getAnimeListDB(eq(Anime.kitsuId, Number(animeInfo.data.id))) : [];
+    const sameAnime = animeData.id ? getAnimeDB(eq(Anime.anilistId, animeData.id)) : undefined;
 
     if (!folder) {
-        if (sameMovie.length > 0) throw new Error("This anime is already in your library.");
+        if (sameAnime) throw new Error("This anime is already in your library.");
 
         return saveAnime({
             ...animeData,
@@ -392,19 +392,89 @@ async function addAnime(folderPath?: string, kitsuId?: number): Promise<Anime> {
         });
     }
 
-    const metadata = await getAnimeMetadata(folder);
-    const animeDataWithMetadata = { ...animeData, ...metadata, cacheKey };
+    const animeDataWithPath = {
+        ...animeData,
+        cacheKey,
+        folder: folder.name,
+        root: folder.root
+    };
 
-    const existingUnlisted = sameMovie.find((existing) => !existing.folder);
-    if (existingUnlisted) {
-        const updated = updateAnimeDB(existingUnlisted.id, animeDataWithMetadata);
+    if (sameAnime) {
+        const updated = updateAnimeDB(sameAnime.id, animeDataWithPath);
         if (updated) return updated;
     }
 
-    const anime = saveAnime(animeDataWithMetadata);
+    const anime = saveAnime(animeDataWithPath);
 
-    await addAnimeEpisodes(anime, folder);
-
+    if (anime.format === "MOVIE") {
+        await addAnimeMovie(anime);
+    } else {
+        await addAnimeEpisodes(anime);
+    }
     return anime;
 }
 
+export async function getAnimeEpisodes(animeId: number): Promise<AnimeEpisode[]> {
+    const anime = getAnimeDB(eq(Anime.id, animeId));
+
+    if (!anime) throw new Error(`Anime with ID ${animeId} not found.`);
+
+    let episodes = getEpisodesDB(eq(Episode.mediaId, anime.id));
+
+    if (
+        anime.episodes
+        && episodes.length === anime.episodes
+        && anime.format !== "MOVIE"
+        && !anime.metadataRead
+    ) {
+        episodes = await readEpisodesMetadata(anime, episodes);
+    }
+
+    return episodes;
+}
+
+async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<Episode[]> {
+    const updatedEpisodes: Partial<NewEpisode>[] = [];
+
+    if (!anime.folder || !anime.root) {
+        throw new Error(`Cannot read metadata for anime "${anime.title || anime.folder}" because it is missing folder or root path.`);
+    }
+
+    const folder = path.join(anime.root, anime.folder);
+
+    for (const episode of episodes) {
+        if (!episode.filename) continue;
+
+        try {
+            const metadata = await getVideoMetadata(folder, episode.filename);
+
+            updatedEpisodes.push({
+                id: episode.id,
+                filesize: metadata.filesize,
+                resolution: JSON.stringify(metadata.resolution || {}),
+                videoCodec: metadata.videoCodec,
+                audioCodecs: JSON.stringify(metadata.audioCodecs || []),
+                audioLanguages: JSON.stringify(metadata.audioLanguages || []),
+                subtitleLanguages: JSON.stringify(metadata.subtitleLanguages || []),
+                ohash: metadata.ohash,
+            });
+        } catch (error) {
+            console.error(`Failed to read metadata for episode "${episode.title || episode.filename}" of anime "${anime.title || anime.folder}":`, error);
+        }
+    }
+
+    updateEpisodes(updatedEpisodes);
+
+    const episodesWithMetadata = getEpisodesDB(eq(Episode.mediaId, anime.id));
+
+    const audioLanguages = JSON.parse(getMostFrequent(episodesWithMetadata.map((ep) => ep.audioLanguages || "[]")) || "[]");
+    const subtitleLanguages = JSON.parse(getMostFrequent(episodesWithMetadata.map((ep) => ep.subtitleLanguages || "[]")) || "[]");
+
+    updateAnimeDB(anime.id, {
+        metadataRead: 1,
+        selectedAudioLanguage: chooseLanguage(audioLanguages, config.animePreferences.audioLanguage),
+        selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, config.animePreferences.subtitleLanguage),
+    });
+
+    return episodesWithMetadata;
+}

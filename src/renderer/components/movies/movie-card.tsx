@@ -104,7 +104,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         return { audioTracksAvailable, resolution, subtitlesAvailable, genres };
     }, [movie])
 
-    const ratingMax = MAX_RATING_VALUES[config?.preferences.ratingSystem || "over5"];
+    const ratingMax = MAX_RATING_VALUES[config?.moviePreferences.ratingSystem || "over5"];
 
     return (
         <>
@@ -122,7 +122,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
                                     {movie.rating && (
                                         <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
-                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
+                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
                                     {movie.folder && (
@@ -166,7 +166,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                         <div className="min-w-0 max-w-full truncate text-base font-medium tracking-tight text-white/90 transition hover:text-cyan-100 sm:text-lg">{movie.title}</div>
                                         {movie.rating && (
                                             <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
+                                                <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                             </span>
                                         )}
                                     </div>
@@ -212,7 +212,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                     </div>
                                                     {movie.rating && (
                                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
+                                                            <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                                         </span>
                                                     )}
                                                 </div>

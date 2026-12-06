@@ -10,7 +10,7 @@ import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as 
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
 import { getReviewsForMedia } from "../../database/services/review-db-service";
-import { FormattedTMDBImage, TMDBCredits, TMDBDetails, TMDBImages, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBCredits, TMDBImages, TMDBMovieDetails, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage } from "../../utils/common";
@@ -18,8 +18,8 @@ import { getImage } from "../../utils/common";
 const config = getConfig();
 
 const MOVIES_FOLDER = config.moviesFolder;
-const preferredAudioLanguages = config.preferences.audioLanguage || ["eng"];
-const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
+const preferredAudioLanguages = config.moviePreferences.audioLanguage || ["eng"];
+const preferredSubtitleLanguages = config.moviePreferences.subtitleLanguage || ["eng"];
 
 export async function getMovies(update: boolean): Promise<Movie[]> {
   const movies = getMoviesDB();
@@ -49,7 +49,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey)) ?? await getSimilarMovies(tmdbId, cacheKey),
   ]);
 
-  const formattedGalleryImages = formatMovieImages(galleryImages?.posters ?? [], "poster");
+  const formattedGalleryImages = formatMovieImages(galleryImages.backdrops ?? [], "backdrop");
 
   const gallery: FormattedTMDBImage[] = formattedGalleryImages.filter((image) => image.language === null);
 
@@ -149,10 +149,10 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
   };
 }
 
-export async function getMovieInfo(folderName?: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBDetails }> {
+export async function getMovieInfo(folderName?: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBMovieDetails }> {
   const cacheKey = (folderName || tmdbId?.toString() || "unknown").trim().toLowerCase();
 
-  let movieInfo = await readSafeCache<TMDBDetails>("movies", cacheKey);
+  let movieInfo = await readSafeCache<TMDBMovieDetails>("movies", cacheKey);
 
   if (movieInfo) console.log(`Cache hit for movie info with cacheKey: ${cacheKey}`);
 
@@ -171,7 +171,7 @@ export async function getMovieInfo(folderName?: string, tmdbId?: number): Promis
   return { cacheKey, movieInfo };
 }
 
-export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
+export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Partial<Movie>> {
   let poster = "";
   let backdrop = "";
 
@@ -197,8 +197,6 @@ export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<
     overview: movieInfo?.overview,
     releaseDate: movieInfo?.release_date,
     duration,
-    voteAverage: movieInfo?.vote_average,
-    voteCount: movieInfo?.vote_count,
     poster,
     posterFilename: movieInfo?.poster_path,
     backdrop,
@@ -208,7 +206,7 @@ export async function formatMovieInfo(movieInfo?: TMDBDetails): Promise<Partial<
   };
 }
 
-export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBDetails): Promise<Partial<Movie>> {
+export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBMovieDetails): Promise<Partial<Movie>> {
   let metadata: VideoMetadata | undefined;
 
   try {

@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 
-export function useGetAnimeDetails(id: number) {
+export function useGetAnimeDetails(animeId: number) {
     return useQuery({
-        queryKey: ["animeDetails", id],
-        queryFn: () => window.electron.getAnimeDetails(id),
+        queryKey: ["animeDetails", animeId],
+        queryFn: () => window.electron.getAnimeDetails(animeId),
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         refetchOnMount: "always",
         refetchOnWindowFocus: false,
-        enabled: !!id,
+        enabled: !!animeId,
     });
 }

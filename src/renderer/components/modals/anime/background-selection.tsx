@@ -21,7 +21,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
 
     const backgrounds = useMemo(() => {
         const original = anime.originalBackdrop ? JSON.parse(anime.originalBackdrop) as { url?: string; width?: number; height?: number; } : null;
-        const formattedOriginal = original ? {
+        const formattedOriginal = original?.url ? {
             file: original.url || "",
             language: "og",
             width: original.width || 0,
@@ -171,7 +171,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                                     <Check size={12} strokeWidth={2.5} />
                                                 </span>
                                             }
-                                            {index == 0 &&
+                                            {background.language === "og" &&
                                                 <span className="absolute bottom-2 right-3 text-[10px] font-medium text-white/75 uppercase bg-black/30 px-1 py-0.5 rounded">
                                                     Original
                                                 </span>

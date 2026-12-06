@@ -1,6 +1,7 @@
 import { AnilistDetailsResponse, AnilistMedia, AnilistResponse, AnilistSearchResponse } from "../../types/anilist";
-import { createRequestQueue, normalizeTitle, pathToCacheURL, wait } from "../../utils/common";
-import { getImageCache, readSafeCache, writeImageCache, writeSafeCache } from "../cache-service";
+import { createRequestQueue, normalizeTitle } from "../../utils/common";
+import { readSafeCache, writeSafeCache } from "../cache-service";
+import { getAnilistToken, logoutFromAnilist } from "./anilist-auth-service";
 
 
 const SEARCH_BATCH_SIZE = 30;
@@ -9,13 +10,18 @@ const ANIME_PAGE_SIZE = 50;
 type AnimeSearchResult = { id: number | null };
 
 const queue = createRequestQueue({
-    onFailure: (error, delay, attempt, maxRetries) =>
-        console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error),
+    onFailure: (error, delay, attempt, maxRetries) => {
+        console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error)
+    },
     onLimitReached: (response, delay, attempt, maxRetries) => {
         const rateLimited = response.status === 429;
         console.warn(`AniList ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`);
     },
-    onError: (response, body) => {
+    onError: async (response, body) => {
+        if (response.status === 401) {
+            await logoutFromAnilist();
+            throw new Error(`AniList request failed (${response.status} ${response.statusText}): Unauthorized. Token may have expired or been revoked.`);
+        }
         const detail = (body as AnilistResponse<unknown> | undefined)?.errors?.map((error) => error.message).join("; ");
         return new Error(
             `AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`,
@@ -23,13 +29,16 @@ const queue = createRequestQueue({
     },
 });
 
-export async function requestAniList<T>(query: string, variables: Record<string, any>): Promise<T> {
+export async function requestAniList<T>(query: string, variables?: Record<string, any>): Promise<T> {
+    const token = await getAnilistToken();
+
     const body = await queue<AnilistResponse<T>>(() =>
         fetch("https://graphql.anilist.co", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
                 Accept: "application/json",
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },
             body: JSON.stringify({ query, variables }),
         }),
@@ -92,13 +101,22 @@ export async function searchAnimeIds(folders: string[]): Promise<Map<string, num
     return result;
 }
 
+export async function searchAnime(query: string): Promise<AnilistMedia[]> {
+    const variables = { title0: query };
+    const graphQuery = makeSearchQuery([query]);
+
+    const result = await requestAniList<AnilistSearchResponse>(graphQuery, variables);
+
+    return result.s0?.media ?? [];
+}
+
 export async function getAnilistDetails(ids: number[]): Promise<Map<number, AnilistMedia>> {
     const uniqueIds = [...new Set(ids)];
     const details = new Map<number, AnilistMedia>();
     const missing: number[] = [];
 
     await Promise.all(uniqueIds.map(async (id) => {
-        const cached = await readSafeCache<AnilistMedia>("anilist-details", String(id));
+        const cached = await readSafeCache<AnilistMedia>("anilist", String(id));
         if (cached) details.set(id, cached);
         else missing.push(id);
     }));
@@ -113,7 +131,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
 
             await Promise.all(media.map(async (item) => {
                 details.set(item.id, item);
-                await writeSafeCache<AnilistMedia>("anilist-details", String(item.id), item);
+                await writeSafeCache<AnilistMedia>("anilist", String(item.id), item);
             }));
         } catch (error) {
             console.error("Error getting AniList details:", error);
@@ -130,24 +148,26 @@ export function makeSearchQuery(prompts: string[]): string {
 
     const queries = prompts
         .map((_, index) => `
-      s${index}: Page(perPage: 3) {
-        media(search: $title${index}, type: ANIME) {
-          id
-          title { romaji english }
-          seasonYear
-          format
-        }
-      }
-    `)
-        .join("\n");
+            s${index}: Page(perPage: 3) {
+                media(search: $title${index}, type: ANIME) {
+                    id
+                    title { romaji english }
+                    seasonYear
+                    description(asHtml: false)
+                    format
+                    coverImage {
+                        extraLarge
+                    }
+                }
+            }
+        `).join("\n");
 
     return `
-    query BatchSearch(
-      ${parameters}
-    ) {
-      ${queries}
-    }
-  `;
+        query BatchSearch(
+            ${parameters}
+        ) {
+            ${queries}
+        }`;
 }
 
 export function makeDetailsQuery(ids: number[]): string {
@@ -168,11 +188,16 @@ export function makeDetailsQuery(ids: number[]): string {
                         romaji
                         native
                     }
+                    format
                     season
                     seasonYear
                     episodes
                     genres
                     description(asHtml: false)
+                    coverImage {
+                        extraLarge
+                    }
+                    bannerImage
                     duration
                     studios(isMain: true) {
                         nodes {

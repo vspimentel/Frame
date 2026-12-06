@@ -1,28 +1,42 @@
 export type Anime = {
-    id: number;
-    tmdbId: number | null;
-    tmdbTitle: string | null;
-    kitsuId: number | null;
-    anilistId: number | null;
-    folder: string | null;
-    root: string | null;
-    cacheKey: string;
-    title: string | null;
-    format: string | null;
-    season: string | null;
-    seasonYear: number | null;
-    originalTitle: string | null;
-    description: string | null;
-    studios: string | null;
-    genres: string | null;
-    episodes: number | null;
-    poster: string | null;
-    posterFilename: string | null;
-    originalPoster: string | null;
-    backdrop: string | null;
-    originalBackdrop: string | null;
-    backdropFilename: string | null;
-    duration: number | null;
+    id: number,
+    anilistId: number | null,
+    tmdbId: number | null,
+    tmdbTitle: string | null,
+    folder: string | null,
+    root: string | null,
+    cacheKey: string,
+    rating: number | null,
+    title: string | null,
+    format: string | null,
+    season: string | null,
+    rating: number | null,
+    seasonYear: number | null,
+    sources: string | null,
+    seasonNumber: number | null,
+    originalTitle: string | null,
+    selectedAudioLanguage: string | null,
+    selectedSubtitleLanguage: string | null,
+    description: string | null,
+    genres: string | null,
+    episodes: number | null,
+    episodesWatched: number,
+    lastWatched: string | null,
+    poster: string | null,
+    originalPoster: string | null,
+    posterFilename: string | null,
+    studios: string | null,
+    backdrop: string | null,
+    originalBackdrop: string | null,
+    backdropFilename: string | null,
+    duration: number | null,
+}
+
+export type AnimeUnlisted = {
+    id: number,
+    anilistId: number | null,
+    title: string | null,
+    poster: string | null,
 }
 
 export type AnimeListPreferences = {
@@ -35,10 +49,22 @@ export type AnimeListPreferences = {
 export type AnimeEpisode = {
     id: number;
     mediaId: number;
-    type: string;
-    filename: string | null;
-    number: number | null;
-    title: string | null;
-    duration: number | null;
-    thumbnail: string | null;
+    type: string,
+    filename: string | null,
+    filesize: number | null,
+    resolution: string | null,
+    videoCodec: string | null,
+    audioCodecs: string | null,
+    audioLanguages: string | null,
+    subtitleLanguages: string | null,
+    subtitleFiles: string | null,
+    ohash: string | null,
+    lastPlaytime: number | null,
+    lastWatched: string | null,
+    number: number | null,
+    description: string | null,
+    airDate: string | null,
+    title: string | null,
+    duration: number | null,
+    thumbnail: string | null,
 }

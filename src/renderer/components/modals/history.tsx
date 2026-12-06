@@ -23,13 +23,16 @@ import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();
 
-    const ratingSystem = config.preferences.ratingSystem || "over5";
+    const ratingSystem = config.moviePreferences.ratingSystem || "over5";
     const maxRating = MAX_RATING_VALUES[ratingSystem || "over5"];
 
     const useTime = activity.timestamp.split("T")[1] !== "00:00:00.000Z";
 
     const Icon = activityIcon(activity);
     const tone = activityTone(activity);
+
+    const reviewSiteId = activity.category === "movie" ? activity.letterboxdId :
+        activity.category === "anime" ? activity.anilistId : undefined;
 
     return (
         <article className="flex gap-3 rounded-xl border border-white/8 bg-white/2.5 p-3 sm:gap-4 sm:p-3.5">
@@ -54,7 +57,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                         <div className="text-[10px] text-white/35 h-7 mr-1 flex items-center whitespace-nowrap">
                             {dateHeading(activity.timestamp)} {useTime && `· ${formatTime(activity.timestamp)}`}
                         </div>
-                        {!activity.letterboxdId && (
+                        {!reviewSiteId && (
                             <>
                                 <Button
                                     type="button" variant="ghost" size="icon-xs"
@@ -82,15 +85,22 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                 </div>
                 <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title!}>{activity.media.title}</h3>
                 <p className="mt-1 text-[11px] text-white/45">{createDescription(activity)}</p>
-                {/* {activity.kind === "episodes-watched" && activity.episodes && (
-                    <div className="mt-1.5 space-y-1">
-                        {activity.episodes.map((episode) => (
-                            <p key={episode.number} className="truncate text-xs text-white/50" title={`${episode.number} · ${episode.name}`}>
-                                <span className="mr-1.5 font-medium text-white/65">{episode.number}</span>{episode.name}
-                            </p>
+                {activity.kind === "episodes-watched" && activity.episodes && (
+                    <ol aria-label="Watched episodes" className="mt-2 ml-0.5">
+                        {activity.episodes.map((episode, index) => (
+                            <li key={episode.id} className="relative min-h-6 pb-1 pl-4 last:pb-0">
+                                {index < activity.episodes!.length - 1 && (
+                                    <span aria-hidden="true" className="absolute -bottom-2 left-[2.5px] top-2.75 w-px bg-cyan-100/20" />
+                                )}
+                                <span aria-hidden="true" className="absolute left-0 top-1.25 size-1.5 rounded-full bg-cyan-100/70 ring-2 ring-zinc-900" />
+                                <p className="flex min-w-0 items-baseline gap-1.5 truncate text-[11px] leading-4">
+                                    <span className="shrink-0 font-medium tabular-nums text-white/65">{episode.number}</span>
+                                    <span className="truncate text-white/50" title={episode.title}>{episode.title}</span>
+                                </p>
+                            </li>
                         ))}
-                    </div>
-                )} */}
+                    </ol>
+                )}
                 {activity.duration &&
                     <p className="mt-1.5 text-xs text-white/50">
                         Session duration <span className="text-white/75">{activity.duration}</span>

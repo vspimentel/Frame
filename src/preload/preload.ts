@@ -20,14 +20,15 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Movie services
   getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
-  getMovieDetails: (id: number) => ipcInvoke("getMovieDetails", { id }),
+  getMovieDetails: (movieId: number) => ipcInvoke("getMovieDetails", { movieId }),
   searchMovies: (query: string) => ipcInvoke("searchMovies", { query }),
   getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
   getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
 
   // Anime services
   getAnimeList: () => ipcInvoke("getAnimeList"),
-  getAnimeDetails: (id: number) => ipcInvoke("getAnimeDetails", { id }),
+  getAnimeDetails: (animeId: number) => ipcInvoke("getAnimeDetails", { animeId }),
+  getAnimeEpisodes: (animeId: number) => ipcInvoke("getAnimeEpisodes", { animeId }),
   getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
 
@@ -39,7 +40,9 @@ contextBridge.exposeInMainWorld("electron", {
   loginToLetterboxd: () => ipcInvoke("loginToLetterboxd"),
   logoutFromLetterboxd: () => ipcInvoke("logoutFromLetterboxd"),
   importDataFromLetterboxd: () => ipcInvoke("importDataFromLetterboxd"),
-  makeReviewOnLetterboxd: (movieId: number) => ipcInvoke("makeReviewOnLetterboxd", { movieId }),
+  isLoggedInToAnilist: () => ipcInvoke("isLoggedInToAnilist"),
+  loginToAnilist: () => ipcInvoke("loginToAnilist"),
+  logoutFromAnilist: () => ipcInvoke("logoutFromAnilist"),
 
   // Activity services
   getActivities: (page: number, pageSize: number, filters: string) => ipcInvoke("getActivities", { page, pageSize, filters }),
@@ -54,12 +57,15 @@ contextBridge.exposeInMainWorld("electron", {
   addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),
   addFolder: (movieId: number, folderPath: string) => ipcInvoke("addFolder", { movieId, folderPath }),
   removeMovieEntry: (movieId: number) => ipcInvoke("removeMovieEntry", { movieId }),
+  makeReviewOnLetterboxd: (movieId: number) => ipcInvoke("makeReviewOnLetterboxd", { movieId }),
 
   // Anime actions
   changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
   selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
   changeAnime: (animeId: number, kitsuId: number) => ipcInvoke("changeAnime", { animeId, kitsuId }),
   changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title }),
+  playAnimeEpisode: (animeId: number, episodeId: number) => ipcInvoke("playAnimeEpisode", { animeId, episodeId }),
+  markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId }),
 
   // Subtitles actions
   searchSubtitles: (movieId: number, language: string) => ipcInvoke("searchSubtitles", { movieId, language }),
@@ -80,6 +86,7 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Movie events
   movieClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("movieClosed", (payload: PlaybackResult) => callback(payload)),
+  animeEpisodeClosed: (callback: (payload: PlaybackResult & { animeId: number; episodeId: number }) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult & { animeId: number; episodeId: number }) => callback(payload)),
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

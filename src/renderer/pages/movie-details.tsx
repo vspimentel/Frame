@@ -1,19 +1,19 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, Folder, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, FolderOpen, Globe2, HardDrive, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
-import { calculateRating, formatDate, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
+import { calculateRating, formatDate, formatDateShort, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import MovieBackgroundSelectionModal from "#components/modals/movies/background-selection";
 import { Genre } from "#types/movies";
-import { useLetterboxdReview } from "#hooks/services/movies/useLetterboxdReview";
+import { useLetterboxdReview } from "#hooks/actions/movies/useLetterboxdReview";
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
 import { useCalculateHash } from "#hooks/actions/movies/useCalculateHash";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
@@ -84,15 +84,8 @@ const MovieDetailsPage = () => {
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
     const [lastPlaytime, setLastPlaytime] = useState<number | null>(null);
-    const durationInSeconds = useMemo(() => {
-        const match = movie?.duration?.match(/(\d+)h\s*(\d+)m/i);
-        return match ? (Number(match[1]) * 60 + Number(match[2])) * 60 : 0;
-    }, [movie?.duration]);
-    const playbackProgress = durationInSeconds > 0 && lastPlaytime
-        ? Math.min(100, Math.round((lastPlaytime / durationInSeconds) * 100))
-        : 0;
-    const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
+    const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
     const [continuePlayingAlertOpen, setContinuePlayingAlertOpen] = useState<boolean>(false);
 
     const reviewButtonRef = useRef<HTMLButtonElement>(null);
@@ -253,6 +246,16 @@ const MovieDetailsPage = () => {
         }
         setOpenBackgroundSelection(true);
     };
+
+    const durationInSeconds = useMemo(() => {
+        const match = movie?.duration?.match(/(\d+)h\s*(\d+)m/i);
+        return match ? (Number(match[1]) * 60 + Number(match[2])) * 60 : 0;
+    }, [movie?.duration]);
+
+    const playbackProgress = durationInSeconds > 0 && lastPlaytime
+        ? Math.min(100, Math.round((lastPlaytime / durationInSeconds) * 100))
+        : 0;
+
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
     const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
@@ -550,7 +553,7 @@ const MovieDetailsPage = () => {
                                         {movie?.rating ? (
                                             <div className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
                                                 <Star size={14} fill="currentColor" className="text-amber-100/80" />
-                                                <span className="text-sm font-medium tabular-nums text-white/80">{calculateRating(movie.rating, config?.preferences.ratingSystem || "over5")}</span>
+                                                <span className="text-sm font-medium tabular-nums text-white/80">{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}</span>
                                                 <span className="text-[9px] uppercase tracking-[0.12em] text-white/35">Your rating</span>
                                             </div>
                                         ) : (
@@ -559,7 +562,7 @@ const MovieDetailsPage = () => {
                                                 <span className="text-xs font-medium text-white/45">Not rated</span>
                                             </div>
                                         )}
-                                        {config?.preferences.reviewWith === "local" ? (
+                                        {config?.moviePreferences.reviewWith === "local" ? (
                                             <Button
                                                 ref={reviewButtonRef}
                                                 onClick={handleOpenLocalReview}
@@ -653,11 +656,12 @@ const MovieDetailsPage = () => {
                                 <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
                             </h3>
                             <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
-                                {movieFinished ? "Completed" : lastPlaytime ? "Resume available" : "Not started"}
+                                {movieFinished || !!movie.lastWatched ? "Completed" : lastPlaytime ? "Resume available" : "Not started"}
                             </span>
                         </div>
                         <div className="mt-4 flex items-center justify-between gap-3 text-xs">
                             <span className="font-medium tabular-nums text-white/75">{movieFinished ? 100 : playbackProgress}% watched</span>
+                            <span className="text-white/35">Last watched · {movie.lastWatched ? formatDateShort(movie.lastWatched) : "Never"}</span>
                         </div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
                             <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
@@ -733,7 +737,7 @@ const MovieDetailsPage = () => {
                                     </div>
                                 </div>
                                 <Select
-                                    disabled={audioLanguagesItems.length === 0}
+                                    disabled={!movie.folder || audioLanguagesItems.length === 0}
                                     value={audioLanguage || null}
                                     onValueChange={(value) => setAudioLanguage(value ?? "")}
                                     items={audioLanguagesItems}
@@ -758,7 +762,7 @@ const MovieDetailsPage = () => {
                                 <Select
                                     value={subtitleLanguage}
                                     onValueChange={(value) => handleSubtitleChange(String(value))}
-                                    disabled={!movie.videoFile || subtitleLanguagesItems.length <= 1}
+                                    disabled={!movie.folder || subtitleLanguagesItems.length <= 1}
                                     items={subtitleLanguagesItems}
                                 >
                                     <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
@@ -944,7 +948,7 @@ const MovieDetailsPage = () => {
                                     <div className="flex shrink-0 items-center gap-1.5">
                                         {review.rating != null && (
                                             <span className="rounded-lg border border-amber-100/15 bg-amber-100/10 px-2.5 py-1.5 text-xs font-medium tabular-nums text-amber-50">
-                                                ★ {calculateRating(review.rating, config?.preferences.ratingSystem || "over5")}
+                                                ★ {calculateRating(review.rating, config?.moviePreferences.ratingSystem || "over5")}
                                             </span>
                                         )}
                                         {!review.letterboxdId && (

@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { NewReview } from "../../../../../main/database/schema/review";
 import { Review } from "#types/history";
 
 /**
@@ -10,7 +9,7 @@ export function useUpdateLocalReview() {
 
     return useMutation({
         mutationFn: async ({ review }: { review: Review }) => {
-            const reviewInput = JSON.stringify({ ...review } as NewReview);
+            const reviewInput = JSON.stringify(review);
 
             const result = await window.electron.updateLocalReview(reviewInput);
 

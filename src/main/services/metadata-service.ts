@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { ChildProcess, execFile } from "node:child_process";
 import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
@@ -8,11 +8,11 @@ import path from "node:path";
 import { franc } from "franc";
 import langs from "langs";
 import { getConfig } from "./config-service";
-import { VideoMetadata } from "../types/common";
+import { PlaybackResult, VideoMetadata } from "../types/common";
 
 const config = getConfig();
 
-const preferredSubtitleLanguages = config.preferences.subtitleLanguage || ["eng"];
+const preferredSubtitleLanguages = config.moviePreferences.subtitleLanguage || ["eng"];
 const execFileAsync = promisify(execFile);
 const CHUNK_SIZE = 65536;
 
@@ -29,7 +29,10 @@ export async function getVideoMetadata(folder: string, videoFile: string): Promi
             "-show_streams",
             "-of", "json",
             filePath
-        ], { encoding: "utf-8", maxBuffer: 10 * 1024 * 1024 }),
+        ], {
+            encoding: "utf-8",
+            maxBuffer: 10 * 1024 * 1024
+        }),
         fs.stat(filePath)
     ]);
 
@@ -92,12 +95,6 @@ export async function getVideoMetadata(folder: string, videoFile: string): Promi
     }
 }
 
-/**
- * Determines the language of a subtitle file based on its content.
- * @param {string} folder - The path to the folder containing the subtitle file.
- * @param {string} subtitleFile - The name of the subtitle file.
- * @returns {string} The ISO 639-1 language code of the subtitle file, or "und" if the language cannot be determined.
- */
 export function getSubtitleLanguage(folder: string, subtitleFile: string): string {
     const ext = path.extname(subtitleFile).toLowerCase();
     const content = fsSync.readFileSync(path.join(folder, subtitleFile), "utf-8");
@@ -135,11 +132,6 @@ export function getSubtitleLanguage(folder: string, subtitleFile: string): strin
     return langs.where("3", guess)?.["1"] || "und";
 }
 
-/**
- * Determines the resolution tag based on the height of the video.
- * @param {number} height - The height of the video in pixels.
- * @returns {string} The resolution tag (e.g., "1080p", "720p", "SD").
- */
 function getResolutionTag(height: number): string {
     if (height >= 4100) return "8K";
     if (height >= 2050) return "4K";
@@ -178,4 +170,49 @@ export function ohash(filepath: string): string {
 
     fsSync.closeSync(fd);
     return hash.toString(16).padStart(16, '0');
+}
+
+
+export function trackVLC(child: ChildProcess, port: number, password: string, start: number, onProgress: (time: number, length: number) => void): Promise<PlaybackResult> {
+    let lastTime = start;
+    let length = 0;
+    let closed = false;
+    let timer: NodeJS.Timeout | undefined;
+    const auth = "Basic " + Buffer.from(`:${password}`).toString("base64");
+
+    const poll = async () => {
+        if (closed) return;
+        try {
+            const response = await fetch(`http://127.0.0.1:${port}/requests/status.json`, {
+                headers: { Authorization: auth },
+                signal: AbortSignal.timeout(1500),
+            });
+            if (!response.ok) throw new Error(response.status.toString());
+            const status = await response.json();
+            if (closed) return;
+            if (status.length) length = status.length;
+            if (status.time !== undefined) {
+                lastTime = status.time;
+                onProgress(lastTime, length);
+            }
+        } catch (error) {
+            if (!closed) console.warn("Failed to fetch VLC status:", (error as Error).message);
+        } finally {
+            if (!closed) timer = setTimeout(poll, 1000);
+        }
+    };
+
+    timer = setTimeout(poll, 1000);
+
+    return new Promise((resolve) => {
+        const done = () => {
+            if (closed) return;
+            closed = true;
+            clearTimeout(timer);
+            const finished = (length - lastTime) <= Math.max(300, length * 0.06);
+            resolve({ lastTime, length, finished });
+        };
+        child.once("exit", done);
+        child.once("error", done);
+    });
 }

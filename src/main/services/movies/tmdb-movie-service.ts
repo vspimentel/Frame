@@ -1,4 +1,4 @@
-import { FormattedTMDBImage, TMDBCredits, TMDBDetails, TMDBExternalSearch, TMDBImage, TMDBImages, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies, TMDBTvShowResult } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBCredits, TMDBExternalSearch, TMDBImage, TMDBImages, TMDBMovieDetails, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies, TMDBTvShowResult } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle, } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -84,10 +84,10 @@ export function formatMovieImages(images: TMDBImage[], type: "poster" | "backdro
     }));
 }
 
-export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TMDBDetails> {
+export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TMDBMovieDetails> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}`;
 
-    const info = await queue<TMDBDetails>(() =>
+    const info = await queue<TMDBMovieDetails>(() =>
         fetch(url, {
             headers: {
                 accept: "application/json",
@@ -96,7 +96,7 @@ export async function getMovieInfo(tmdbId: number, cacheKey: string): Promise<TM
         })
     );
 
-    await writeSafeCache<TMDBDetails>("movies", cacheKey, info);
+    await writeSafeCache<TMDBMovieDetails>("movies", cacheKey, info);
 
     return info;
 }

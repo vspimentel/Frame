@@ -25,11 +25,17 @@ export function getConfig(): AppConfig {
     moviesFolder: config.moviesFolder ? config.moviesFolder : "",
     animeFolder: config.animeFolder ? config.animeFolder : "",
     VLCPath: config.VLCPath ? config.VLCPath : "",
-    preferences: {
-      reviewWith: config.preferences?.reviewWith ? config.preferences.reviewWith : "letterboxd",
-      ratingSystem: config.preferences?.ratingSystem ? config.preferences.ratingSystem : "over5",
-      audioLanguage: config.preferences?.audioLanguage ? config.preferences.audioLanguage : [],
-      subtitleLanguage: config.preferences?.subtitleLanguage ? config.preferences.subtitleLanguage : [],
+    moviePreferences: {
+      reviewWith: config.moviePreferences?.reviewWith ? config.moviePreferences.reviewWith : "letterboxd",
+      ratingSystem: config.moviePreferences?.ratingSystem ? config.moviePreferences.ratingSystem : "over5",
+      audioLanguage: config.moviePreferences?.audioLanguage ? config.moviePreferences.audioLanguage : [],
+      subtitleLanguage: config.moviePreferences?.subtitleLanguage ? config.moviePreferences.subtitleLanguage : [],
+    },
+    animePreferences: {
+      reviewWith: config.animePreferences?.reviewWith ? config.animePreferences.reviewWith : "anilist",
+      ratingSystem: config.animePreferences?.ratingSystem ? config.animePreferences.ratingSystem : "over5",
+      audioLanguage: config.animePreferences?.audioLanguage ? config.animePreferences.audioLanguage : [],
+      subtitleLanguage: config.animePreferences?.subtitleLanguage ? config.animePreferences.subtitleLanguage : [],
     }
   };
 }
@@ -57,11 +63,17 @@ export function setConfig(newConfig: string): ResultResponse {
     moviesFolder: parsedConfig.moviesFolder ? parsedConfig.moviesFolder : config.moviesFolder,
     animeFolder: parsedConfig.animeFolder ? parsedConfig.animeFolder : config.animeFolder,
     VLCPath: parsedConfig.VLCPath ? parsedConfig.VLCPath : config.VLCPath,
-    preferences: {
-      reviewWith: parsedConfig.preferences?.reviewWith ? parsedConfig.preferences.reviewWith : config.preferences.reviewWith,
-      ratingSystem: parsedConfig.preferences?.ratingSystem ? parsedConfig.preferences.ratingSystem : config.preferences.ratingSystem,
-      audioLanguage: parsedConfig.preferences?.audioLanguage ? parsedConfig.preferences.audioLanguage : config.preferences.audioLanguage,
-      subtitleLanguage: parsedConfig.preferences?.subtitleLanguage ? parsedConfig.preferences.subtitleLanguage : config.preferences.subtitleLanguage,
+    moviePreferences: {
+      reviewWith: parsedConfig.moviePreferences?.reviewWith ? parsedConfig.moviePreferences.reviewWith : config.moviePreferences.reviewWith,
+      ratingSystem: parsedConfig.moviePreferences?.ratingSystem ? parsedConfig.moviePreferences.ratingSystem : config.moviePreferences.ratingSystem,
+      audioLanguage: parsedConfig.moviePreferences?.audioLanguage ? parsedConfig.moviePreferences.audioLanguage : config.moviePreferences.audioLanguage,
+      subtitleLanguage: parsedConfig.moviePreferences?.subtitleLanguage ? parsedConfig.moviePreferences.subtitleLanguage : config.moviePreferences.subtitleLanguage,
+    },
+    animePreferences: {
+      reviewWith: parsedConfig.animePreferences?.reviewWith ? parsedConfig.animePreferences.reviewWith : config.animePreferences.reviewWith,
+      ratingSystem: parsedConfig.animePreferences?.ratingSystem ? parsedConfig.animePreferences.ratingSystem : config.animePreferences.ratingSystem,
+      audioLanguage: parsedConfig.animePreferences?.audioLanguage ? parsedConfig.animePreferences.audioLanguage : config.animePreferences.audioLanguage,
+      subtitleLanguage: parsedConfig.animePreferences?.subtitleLanguage ? parsedConfig.animePreferences.subtitleLanguage : config.animePreferences.subtitleLanguage,
     }
   };
 

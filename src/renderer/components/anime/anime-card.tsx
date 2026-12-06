@@ -12,7 +12,8 @@ import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
 import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
-import { ANIME_FORMATS_LABELS } from "#utils/constants";
+import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS } from "#utils/constants";
+import { showToast } from "#utils/common";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const [openMenu, setOpenMenu] = useState(false);
@@ -23,10 +24,20 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
         return () => window.removeEventListener("scroll", handleScroll, true);
     }, []);
 
-    const { isMovie, progress, episodes, episodesShort, genres } = useMemo(() => {
-        const isMovie = anime.format && anime.format === "movie";
+    const handleOpenMovieFolder = async () => {
+        if (!anime || !anime.folder) return;
+        const result = await window.electron.openFolder("movies", anime.folder, (anime.root || undefined));
+        if (!result.success) showToast({
+            title: "Error opening movie folder",
+            message: result.message,
+            type: "error",
+        });
+    }
 
-        const progress = anime.episodes && anime.episodes > 0 ? Math.round((1 / anime.episodes) * 100) : 0;
+    const { isMovie, progress, episodes, episodesShort, genres } = useMemo(() => {
+        const isMovie = anime.format && anime.format === "MOVIE";
+
+        const progress = anime.episodes && anime.episodes > 0 ? Math.round((anime.episodesWatched / anime.episodes) * 100) : 0;
 
         const episodes = isMovie
             ? anime.duration ? `${anime.duration} minutes` : "—"
@@ -55,12 +66,14 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
             }
             <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
-            <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
-                <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
-            </span>
+            {anime.rating && (
+                <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
+                    <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                </span>
+            )}
             {anime.title && !isMovie && (
                 <span className="absolute bottom-2 right-2 z-10 rounded-md border border-white/15 bg-black/65 px-1.5 py-1 text-[10px] font-medium tabular-nums text-white/80 shadow-sm backdrop-blur-md">
-                    {1}/{anime.episodes ?? "—"}
+                    {anime.episodesWatched}/{anime.episodes ?? "—"}
                 </span>
             )}
             {anime.folder && (
@@ -101,7 +114,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                 <div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${progress}%` }} />
             </div>
             <p className="mt-1 text-[10px] text-white/30">
-                Episode 1 of {anime.episodes ?? "—"}
+                Episode {anime.episodesWatched} of {anime.episodes ?? "—"}
             </p>
         </div>
     );
@@ -127,9 +140,11 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 <span className="min-w-0 truncate text-base font-medium tracking-tight text-white/90 transition group-hover:text-cyan-100 sm:text-lg">
                                     {anime.title || anime.folder || "Untitled anime"}
                                 </span>
-                                <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                    <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
-                                </span>
+                                {anime.rating && (
+                                    <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                        <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                                    </span>
+                                )}
                             </div>
                             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/45">
                                 <span className="flex items-center gap-1.5">
@@ -140,9 +155,8 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 </span>
 
                                 <span className="flex items-center gap-1.5">
-                                    <CalendarDays size={14} /> {anime.season ? `${anime.season}` : "Unknown"} {anime.seasonYear ?? ""}
+                                    <CalendarDays size={14} /> {anime.season ? `${ANIME_SEASONS_LABELS[anime.season]}` : "Unknown"} {anime.seasonYear ?? ""}
                                 </span>
-
                             </div>
                             <div className="review-content mt-3 line-clamp-2 text-xs leading-relaxed text-white/35">
                                 <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
@@ -176,9 +190,11 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                             <span className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
                                                 {anime.title || anime.folder || "Untitled anime"}
                                             </span>
-                                            <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
-                                            </span>
+                                            {anime.rating && (
+                                                <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                                    <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                     {anime.folder &&
@@ -199,7 +215,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                     {[
                                         ["Format", anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"],
-                                        ["Season", `${anime.season ? anime.season : "Unknown"} ${anime.seasonYear ?? ""}`],
+                                        ["Season", `${anime.season ? ANIME_SEASONS_LABELS[anime.season] : "Unknown"} ${anime.seasonYear ?? ""}`],
                                         [`${isMovie ? "Duration" : "Episodes"}`, episodes !== "—" ? episodes : "Unknown"],
                                         ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
                                     ].map(([label, value]) => (
@@ -217,7 +233,10 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
             </ContextMenuTrigger>
             <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                 {anime.folder &&
-                    <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
+                    <ContextMenuItem
+                        onClick={handleOpenMovieFolder}
+                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                    >
                         Open folder
                     </ContextMenuItem>
                 }

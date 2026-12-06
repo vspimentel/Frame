@@ -1,7 +1,5 @@
 
-import { Activity, ActivityFilters } from "../../renderer/types/history";
-import { Movie } from "../database/schema/movie";
-import { MovieUnlisted } from "../database/schema/movies-unlisted";
+import { Activity, ActivityEpisode, ActivityFilters, ActivityKind, Media } from "../../renderer/types/history";
 import { Review } from "../database/schema/review";
 import { getPagedActivities } from "../database/services/activity-db-service";
 import { getReview } from "../database/services/review-db-service";
@@ -12,26 +10,42 @@ export async function getActivities(page: number, pageSize: number, filters: str
     const parsedFilters = JSON.parse(filters) as ActivityFilters;
     const activityRows = getPagedActivities(page, pageSize, parsedFilters);
     const activities: Activity[] = activityRows.map(row => {
-        const handler = mediaHandlers[row.category as keyof typeof mediaHandlers];
+        let media: Media | undefined;
 
-        const media: Movie | MovieUnlisted = handler.find((m) => and(
-            eq(m.id, row.mediaId),
-            row.mediaApiId ? eq(m.tmbdId, row.mediaApiId) : undefined
-        )) as Movie | MovieUnlisted;
+        if (row.category === "movie") {
+            media = mediaHandlers.movie.find((m) => and(
+                eq(m.id, row.mediaId),
+                row.mediaApiId ? eq(m.tmbdId, row.mediaApiId) : undefined
+            ));
+        } else if (row.category === "anime") {
+            media = mediaHandlers.anime.find((m) => and(
+                eq(m.id, row.mediaId),
+                row.mediaApiId ? eq(m.anilistId, row.mediaApiId) : undefined
+            ));
+        } else {
+            throw new Error(`Unsupported activity category: ${row.category}`);
+        }
+
+        if (!media) {
+            throw new Error(`Media not found for activity ${row.id}`);
+        }
 
         const review = row.reviewId ? getReview(eq(Review.id, row.reviewId)) : undefined;
+        const episodes = row.episodes ? JSON.parse(row.episodes) as ActivityEpisode[] : undefined;
 
         return {
             id: row.id,
             media,
             mediaApiId: row.mediaApiId,
-            kind: row.kind as Activity["kind"],
+            kind: row.kind as ActivityKind,
             category: row.category as Activity["category"],
             title: row.title,
             timestamp: row.timestamp,
+            anilistId: row.anilistId,
             letterboxdId: row.letterboxdId,
             duration: row.duration ? row.duration : null,
             review,
+            episodes
         }
     })
 

@@ -11,11 +11,6 @@ export function getMovieUnlisted(where?: SQL): MovieUnlisted | undefined {
     return db().select().from(MovieUnlisted).where(where).get();
 }
 
-/**
- * Saves a new unlisted movie to the database.
- * @param {NewMovieUnlisted} input - The data for the new unlisted movie.
- * @returns {MovieUnlisted} The saved unlisted movie.
- */
 export function saveMovieUnlisted(input: NewMovieUnlisted): MovieUnlisted {
     const result = db()
         .insert(MovieUnlisted)

@@ -43,6 +43,19 @@ export function formatTime(dateString: string) {
   return date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
+export function formatMinutes(minutes: number): string {
+  if (minutes < 0 || isNaN(minutes)) return "Unknown";
+
+  const hrs = Math.floor(minutes / 60);
+  const mins = Math.floor(minutes % 60);
+  const formattedTime = [
+    hrs > 0 ? String(hrs).padStart(2, '0') : null,
+    String(mins).padStart(2, '0'),
+    String(0).padStart(2, '0')
+  ].filter(Boolean).join(':');
+  return formattedTime;
+}
+
 export function formatSeconds(seconds: number): string {
   if (seconds < 0 || isNaN(seconds)) return "Unknown";
 
@@ -125,4 +138,24 @@ export function normalizeTitle(title: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+export function getMostFrequent(items: string[]): string | null {
+  if (items.length === 0) return null;
+
+  const counts = new Map<string, number>();
+  let maxCount = 0;
+  let mostFrequent: string | null = null;
+
+  for (const item of items) {
+    const count = (counts.get(item) ?? 0) + 1;
+    counts.set(item, count);
+
+    if (count > maxCount) {
+      maxCount = count;
+      mostFrequent = item;
+    }
+  }
+
+  return mostFrequent;
 }

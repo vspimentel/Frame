@@ -132,7 +132,7 @@ export type RequestQueueOptions = {
   maxRetries?: number;
   onFailure?: (error: unknown, delay: number, attempt: number, maxRetries: number) => void;
   onLimitReached?: (response: Response, delay: number, attempt: number, maxRetries: number) => void;
-  onError?: (response: Response, body: unknown) => Error;
+  onError?: (response: Response, body: unknown) => Promise<Error>;
 };
 
 function retryDelay(response: Response | undefined, attempt: number): number {
@@ -189,7 +189,7 @@ export function createRequestQueue(options: RequestQueueOptions = {}) {
         const errors = (body as { errors?: unknown[] } | null | undefined)?.errors;
         if (!response.ok || body === null || body === undefined || (Array.isArray(errors) && errors.length > 0)) {
           throw onError
-            ? onError(response, body)
+            ? await onError(response, body)
             : new Error(`Request failed (${response.status} ${response.statusText})`);
         }
 
@@ -200,4 +200,24 @@ export function createRequestQueue(options: RequestQueueOptions = {}) {
     queue = request.then(() => undefined, () => undefined);
     return request;
   };
+}
+
+export function getMostFrequent(items: string[]): string | null {
+  if (items.length === 0) return null;
+
+  const counts = new Map<string, number>();
+  let maxCount = 0;
+  let mostFrequent: string | null = null;
+
+  for (const item of items) {
+    const count = (counts.get(item) ?? 0) + 1;
+    counts.set(item, count);
+
+    if (count > maxCount) {
+      maxCount = count;
+      mostFrequent = item;
+    }
+  }
+
+  return mostFrequent;
 }

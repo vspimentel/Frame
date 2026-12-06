@@ -1,6 +1,6 @@
 import path from "node:path";
 import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
-import { ohash } from "../services/metadata-service";
+import { ohash, trackVLC } from "../services/metadata-service";
 import { addMovie, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata } from "../services/movies/movies-service";
 import { PlaybackResult, ResultResponse } from "../types/common";
 import crypto from "node:crypto";
@@ -97,41 +97,6 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
 
     return { success: true, message: "Movie data updated successfully" };
 }
-
-function trackVLC(child: ChildProcess, port: number, password: string, start: number, onProgress: (time: number, length: number) => void): Promise<PlaybackResult> {
-    let lastTime = start;
-    let length: number
-    const auth = "Basic " + Buffer.from(`:${password}`).toString("base64");
-
-    const poll = setInterval(async () => {
-        try {
-            const response = await fetch(`http://localhost:${port}/requests/status.json`, {
-                headers: { Authorization: auth },
-                signal: AbortSignal.timeout(1500)
-            });
-            if (!response.ok) throw new Error(response.status.toString());
-            const status = await response.json();
-            if (status.length) length = status.length;
-            if (status.time !== undefined) {
-                lastTime = status.time;
-                onProgress(lastTime, length);
-            }
-        } catch (error) {
-            console.error("Failed to fetch VLC status:", error);
-        }
-    }, 1000);
-
-    return new Promise((resolve) => {
-        const done = () => {
-            clearInterval(poll);
-            const finished = (length - lastTime) <= Math.max(300, length * 0.06);
-            resolve({ lastTime, length, finished });
-        }
-        child.once("exit", done);
-        child.once("error", done);
-    })
-}
-
 export async function playMovie(parent: BrowserWindow, movieId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 
@@ -143,8 +108,8 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
         return { success: false, message: "Movie file or folder is not set." };
     }
 
-    const filePath = path.resolve(movie.root, movie.folder, movie.videoFile);
     const root = path.resolve(movie.root);
+    const filePath = path.resolve(root, movie.folder, movie.videoFile);
 
     if (!filePath.startsWith(root + path.sep)) {
         return { success: false, message: "Invalid file path" };
@@ -154,7 +119,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
     const port = await getFreePort();
     const password = crypto.randomUUID();
 
-    const args: string[] = [
+    const args = [
         filePath,
         "--no-one-instance",
         "--play-and-exit",
@@ -186,10 +151,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
     try {
         const vlc = spawn(VLC_PATH, args, { stdio: "ignore" });
 
-        vlc.on("error", (err) => {
-            console.error("Failed to start VLC:", err);
-        });
-
+        vlc.once("error", (err) => console.error("Failed to start VLC:", err));
 
         let lastSave = 0;
         trackVLC(vlc, port, password, startTime, (time, length) => {
@@ -204,10 +166,7 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
 
         return { success: true };
     } catch (error) {
-        return {
-            success: false,
-            message: `Failed to play movie: ${(error as Error).message}`,
-        };
+        return { success: false, message: `Failed to play movie: ${(error as Error).message}` };
     }
 }
 

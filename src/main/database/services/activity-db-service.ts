@@ -1,5 +1,5 @@
 import { getDatabase } from "..";
-import { and, AnyColumn, desc, eq, gte, like, lte } from "drizzle-orm";
+import { and, AnyColumn, desc, eq, gte, like, lte, or } from "drizzle-orm";
 import { Activity, NewActivity } from "../schema/activity";
 import { ActivityFilters } from "#types/history";
 import { SQL } from "drizzle-orm";
@@ -25,7 +25,10 @@ export function getPagedActivities(page: number, pageSize: number, filters: Acti
 
     const searchQuery = filters.query?.trim();
     if (searchQuery) {
-        conditions.push(like(Activity.title, `%${searchQuery}%`));
+        conditions.push(or(
+            like(Activity.title, `%${searchQuery}%`),
+            like(Activity.episodes, `%${searchQuery}%`)
+        ));
     }
 
     if (filters.startDate) {
@@ -48,10 +51,11 @@ export function getPagedActivities(page: number, pageSize: number, filters: Acti
     return activities;
 }
 
-export function getLastActivity(): Activity | undefined {
+export function getLastActivity(where?: SQL): Activity | undefined {
     const lastActivity = db()
         .select()
         .from(Activity)
+        .where(where)
         .orderBy(desc(Activity.timestamp), desc(Activity.id))
         .limit(1)
         .get();

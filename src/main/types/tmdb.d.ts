@@ -1,4 +1,4 @@
-export type TMDBDetails = {
+export type TMDBMovieDetails = {
     id: number;
     title: string;
     runtime: number;
@@ -13,6 +13,11 @@ export type TMDBDetails = {
     origin_country: string[];
     original_language: string;
     genres: TMDBGenre[];
+}
+
+export type TMDBTvShowDetails = {
+    id: number;
+    name: string;
 }
 
 export type TMDBGenre = {
@@ -48,6 +53,19 @@ export type TMDBTvShowResult = {
     overview: string;
     original_language: string;
     in_library?: boolean;
+}
+
+export type TMDBMultiSearch = {
+    results: TMDBMultiResult[];
+}
+
+export type TMDBMultiResult = {
+    id: number;
+    title: string;
+    original_title: string;
+    release_date: string;
+    poster_path: string | null;
+    overview: string;
 }
 
 export type TMDBImages = {
@@ -123,3 +141,17 @@ export type TMDBTrendingMovies = {
 }
 
 export type TMDBExternalSearch = Record<string, (TMDBMovieResult | TMDBTvShowResult)[]>;
+
+export type TMDBEpisode = {
+    id: number;
+    air_date: string;
+    name: string;
+    overview: string;
+    episode_number: number;
+    runtime: number;
+    still_path: string | null;
+}
+export type TMDBSeason = {
+    air_date: string;
+    episodes: TMDBEpisode[];
+}

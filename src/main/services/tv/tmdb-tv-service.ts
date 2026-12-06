@@ -1,4 +1,4 @@
-import { FormattedTMDBImage, TMDBImage, TMDBImages, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBEpisode, TMDBImage, TMDBImages, TMDBSeason, TMDBTvShowDetails, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -69,10 +69,15 @@ export async function getTvShowsImages(tmdbId: number): Promise<TMDBImages> {
 
     const images = await response.json() as TMDBImages;
 
+    if (!images) {
+        throw new Error(`TMDB request failed (${tmdbId}): No response data returned`);
+    }
+
     await writeSafeCache<TMDBImages>("movies-images", tmdbId.toString(), images);
 
     return images;
 }
+
 
 export function formatTvShowImages(images: TMDBImage[], type: "poster" | "backdrop"): FormattedTMDBImage[] {
     return images.map((image) => ({
@@ -82,4 +87,39 @@ export function formatTvShowImages(images: TMDBImage[], type: "poster" | "backdr
         height: image.height,
         type: type
     }));
+}
+
+
+export async function getTVShowInfo(tmdbId: number, cacheKey: string): Promise<TMDBTvShowDetails> {
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}`;
+
+    const info = await queue<TMDBTvShowDetails>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
+
+    await writeSafeCache<TMDBTvShowDetails>("tv-shows", cacheKey, info);
+
+    return info;
+}
+
+export async function getTvShowEpisodes(tmdbId: number, seasonNumber: number, cacheKey: string): Promise<TMDBEpisode[]> {
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}`;
+
+    const season = await queue<TMDBSeason>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
+
+    await writeSafeCache<TMDBSeason>("tv-shows-seasons", cacheKey, season);
+
+    return season.episodes;
 }

@@ -1,4 +1,4 @@
-import { SQL } from "drizzle-orm";
+import { eq, SQL } from "drizzle-orm";
 import { getDatabase } from "..";
 import { Episode, NewEpisode } from "../schema/episodes";
 
@@ -18,6 +18,15 @@ export function saveEpisode(input: NewEpisode): Episode {
     return result;
 }
 
+export function updateEpisode(id: number, input: Partial<NewEpisode>): Episode | undefined {
+    return db()
+        .update(Episode)
+        .set(input)
+        .where(eq(Episode.id, id))
+        .returning()
+        .get();
+}
+
 export function saveEpisodes(episodes: NewEpisode[]): number {
     if (episodes.length === 0) return 0;
 
@@ -25,4 +34,31 @@ export function saveEpisodes(episodes: NewEpisode[]): number {
         tx.insert(Episode).values(episodes).run();
         return episodes.length;
     });
+}
+
+export function updateEpisodes(episodes: Partial<NewEpisode>[]): number {
+    if (episodes.length === 0) return 0;
+
+    return db().transaction((tx) => {
+        let updatedCount = 0;
+
+        for (const episode of episodes) {
+            if (!episode.id) continue;
+
+            const result = tx
+                .update(Episode)
+                .set(episode)
+                .where(eq(Episode.id, episode.id))
+                .run();
+
+            updatedCount += result.changes;
+        }
+
+        return updatedCount;
+    });
+}
+
+export function deleteEpisodes(where: SQL): number {
+    const result = db().delete(Episode).where(where).run();
+    return result.changes;
 }

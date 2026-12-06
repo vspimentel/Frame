@@ -40,3 +40,26 @@ export type AnilistMedia = {
         }[];
     }
 }
+
+export type AnilistUserResponse = {
+    Viewer: AnilistUser;
+};
+
+export type AnilistUser = {
+    id: number;
+    name: string
+};
+
+
+export type AnilistActivityResponse = {
+    Page: {
+        activities: AnilistActivity[]
+    }
+}
+
+export type AnilistActivity = {
+    id: number;
+    status: string;
+    progress: string | null;
+    createdAt: number
+}

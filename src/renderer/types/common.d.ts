@@ -4,8 +4,15 @@ export type AppConfig = {
     tmdbApiKey: string;
     openSubtitlesApiKey: string;
     moviesFolder: string;
+    animeFolder: string;
     VLCPath: string;
-    preferences: {
+    moviePreferences: {
+        reviewWith: string;
+        ratingSystem: string;
+        audioLanguage: string[];
+        subtitleLanguage: string[];
+    };
+    animePreferences: {
         reviewWith: string;
         ratingSystem: string;
         audioLanguage: string[];

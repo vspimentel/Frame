@@ -5,10 +5,10 @@ import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
 import type { FormattedTMDBImage, TMDBMovieResult, TMDBTvShowResult } from "./main/types/tmdb";
 import type { AppConfig, MediaCounts } from "#types/common";
 import type { Movie } from "#types/movies";
-import type { Anime } from "#types/anime";
+import type { Anime, AnimeEpisode } from "#types/anime";
 import type { AnimeDetails } from "./main/types/anime";
 import type { Activity } from "#types/history";
-import type { KitsuResult } from "./main/types/kitsu";
+import type { AnilistMedia } from "./main/types/anilist";
 
 declare module "*.css";
 
@@ -36,14 +36,15 @@ declare global {
 
     // Movie services
     getMovies: { update: boolean };
-    getMovieDetails: { id: number };
+    getMovieDetails: { movieId: number };
     searchMovies: { query: string };
     getMovieImages: { tmbdId: number; type: string };
     getTrendingMovies: void;
 
     // Anime services
     getAnimeList: void;
-    getAnimeDetails: { id: number };
+    getAnimeDetails: { animeId: number };
+    getAnimeEpisodes: { animeId: number };
     getAnimeImages: { tmbdId: number; format: string; type: string };
     searchAnime: { query: string };
 
@@ -55,7 +56,9 @@ declare global {
     loginToLetterboxd: void;
     logoutFromLetterboxd: void;
     importDataFromLetterboxd: void;
-    makeReviewOnLetterboxd: { movieId: number };
+    isLoggedInToAnilist: void;
+    loginToAnilist: void;
+    logoutFromAnilist: void;
 
     // Activity services
     getActivities: { page: number; pageSize: number, filters: string };
@@ -70,12 +73,15 @@ declare global {
     addMovieManually: { folderPath?: string; tmdbId: number };
     addFolder: { movieId: number; folderPath: string };
     removeMovieEntry: { movieId: number };
+    makeReviewOnLetterboxd: { movieId: number };
 
     // Anime actions
     changeAnimeImage: { animeId: number; imagePath: string; type: "poster" | "backdrop" };
     selectLocalAnimeImage: { animeId: number; sourcePath: string; type: "poster" | "backdrop" };
     changeAnime: { animeId: number; kitsuId: number };
     changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string };
+    playAnimeEpisode: { animeId: number; episodeId: number };
+    markAnimeEpisodeAsWatched: { animeId: number; episodeId: number };
 
     // Subtitles actions
     searchSubtitles: { movieId: number; language: string };
@@ -96,6 +102,9 @@ declare global {
 
     // Movie events
     movieClosed: {};
+
+    // Anime events
+    animeEpisodeClosed: {};
   };
 
   type EventPayloadMapping = {
@@ -125,8 +134,9 @@ declare global {
     // Anime services
     getAnimeList: Anime[];
     getAnimeDetails: AnimeDetails | undefined;
+    getAnimeEpisodes: AnimeEpisode[];
     getAnimeImages: FormattedTMDBImage[];
-    searchAnime: KitsuResult[];
+    searchAnime: AnilistMedia[];
 
     // TV Shows services
     searchTvShows: TMDBTvShowResult[];
@@ -136,7 +146,9 @@ declare global {
     loginToLetterboxd: string | null;
     logoutFromLetterboxd: void;
     importDataFromLetterboxd: LetterboxdImportResult;
-    makeReviewOnLetterboxd: ResultResponse;
+    isLoggedInToAnilist: string | null;
+    loginToAnilist: string | null;
+    logoutFromAnilist: void;
 
     // Activity services
     getActivities: Activity[];
@@ -151,12 +163,15 @@ declare global {
     addMovieManually: ResultResponse;
     addFolder: ResultResponse;
     removeMovieEntry: ResultResponse;
+    makeReviewOnLetterboxd: ResultResponse;
 
     // Anime actions
     changeAnimeImage: ResultResponse;
     selectLocalAnimeImage: ResultResponse;
     changeAnime: ResultResponse;
     changeAnimeTMDBId: ResultResponse;
+    playAnimeEpisode: ResultResponse;
+    markAnimeEpisodeAsWatched: ResultResponse;
 
     // Subtitles actions
     searchSubtitles: OpenSubtitlesSearchResult;
@@ -177,6 +192,9 @@ declare global {
 
     // Movie events
     movieClosed: PlaybackResult;
+
+    // Anime events
+    animeEpisodeClosed: PlaybackResult;
   };
 
   interface ElectronApi {
@@ -197,7 +215,7 @@ declare global {
     getMediaCounts: () => Promise<MediaCounts>;
 
     // Movie services
-    getMovieDetails: (id: number) => Promise<MovieDetails | undefined>;
+    getMovieDetails: (movieId: number) => Promise<MovieDetails | undefined>;
     getMovies: (update: boolean) => Promise<Movie[]>;
     getMovieImages: (tmbdId: number, type: string) => Promise<FormattedTMDBImage[]>;
     searchMovies: (query: string) => Promise<TMDBMovieResult[]>;
@@ -205,9 +223,10 @@ declare global {
 
     // Anime services
     getAnimeList: () => Promise<Anime[]>;
-    getAnimeDetails: (id: number) => Promise<AnimeDetails | undefined>;
+    getAnimeDetails: (animeId: number) => Promise<AnimeDetails | undefined>;
+    getAnimeEpisodes: (animeId: number) => Promise<AnimeEpisode[]>;
     getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
-    searchAnime: (query: string) => Promise<KitsuResult[]>;
+    searchAnime: (query: string) => Promise<AnilistMedia[]>;
 
     // TV Shows services
     searchTvShows: (query: string) => Promise<TMDBTvShowResult[]>;
@@ -217,7 +236,9 @@ declare global {
     loginToLetterboxd: () => Promise<string | null>;
     logoutFromLetterboxd: () => Promise<void>;
     importDataFromLetterboxd: () => Promise<LetterboxdImportResult>;
-    makeReviewOnLetterboxd: (movieId: number) => Promise<ResultResponse>;
+    isLoggedInToAnilist: () => Promise<string | null>;
+    loginToAnilist: () => Promise<string | null>;
+    logoutFromAnilist: () => Promise<void>;
 
     // Activity services
     getActivities: (page: number, pageSize: number, filters: string) => Promise<Activity[]>;
@@ -232,12 +253,15 @@ declare global {
     addMovieManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;
     addFolder: (movieId: number, folderPath: string) => Promise<ResultResponse>;
     removeMovieEntry: (movieId: number) => Promise<ResultResponse>;
+    makeReviewOnLetterboxd: (movieId: number) => Promise<ResultResponse>;
 
     // Anime actions
     changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => Promise<ResultResponse>;
     selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => Promise<ResultResponse>;
     changeAnime: (animeId: number, kitsuId: number) => Promise<ResultResponse>;
     changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => Promise<ResultResponse>;
+    playAnimeEpisode: (animeId: number, episodeId: number) => Promise<ResultResponse>;
+    markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => Promise<ResultResponse>;
 
     // Subtitles actions
     searchSubtitles: (movieId: number, language: string) => Promise<OpenSubtitlesSearchResult>;
@@ -258,6 +282,9 @@ declare global {
 
     // Movie events
     movieClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
+
+    // Anime events
+    animeEpisodeClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
   }
 
   interface Window {

@@ -1,6 +1,5 @@
 import path from "node:path";
 import { getMovie, updateMovie } from "../database/services/movie-db-service";
-import { getConfig } from "../services/config-service";
 import { copyFile } from "node:fs/promises";
 import { updateMovieFiles } from "./movie";
 import { DownloadSource, ResultResponse } from "../types/common";

@@ -11,8 +11,9 @@ export const Activity = sqliteTable("activities", {
     timestamp: text("timestamp").notNull(),
     duration: integer("duration"),
     letterboxdId: text("letterboxd_id"),
+    anilistId: integer("anilist_id"),
     reviewId: integer("review_id").references(() => Review.id, { onDelete: "set null" }),
-    //episodeIds: text("episode_ids"),
+    episodes: text("episodes"),
 });
 
 export type Activity = typeof Activity.$inferSelect;
