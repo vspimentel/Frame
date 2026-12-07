@@ -11,7 +11,7 @@ import { saveEpisode, saveEpisodes } from "../../database/services/episode-db-se
 import { Episode, NewEpisode } from "../../database/schema/episodes";
 import { getImage, getImageDimensions, getMostFrequent, normalizeTitle } from "../../utils/common";
 import { formatMovieImages, getMovieImages, getMovieInfo } from "../movies/tmdb-movie-service";
-import { getTvShowEpisodes, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
+import { getTvShowSeason, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
 import console from "node:console";
 import { FormattedTMDBImage, TMDBMultiResult } from "../../types/tmdb";
 import { getAnilistDetails, searchAnimeIds } from "./anilist-service";
@@ -266,16 +266,16 @@ export async function addAnimeEpisodes(anime: Anime): Promise<void> {
         episodeFiles = buildEpisodeIndex(folder.videoFiles);
     }
 
-    const tmdbEpisodes = await getTvShowEpisodes(anime.tmdbId, anime.seasonNumber, anime.cacheKey);
+    const tmdbEpisodes = (await getTvShowSeason(anime.tmdbId, anime.seasonNumber, anime.cacheKey))?.episodes || [];
 
     let episodes: NewEpisode[] = [];
 
     if (tmdbEpisodes.length > 0) {
-        episodes = await Promise.all(tmdbEpisodes.map(async (episode) => {
+        episodes = await Promise.all(tmdbEpisodes.map(async (episode, index) => {
             let episodeFile: string | undefined;
 
-            if (episode.episode_number && episodeFiles) {
-                episodeFile = findEpisodeFile(episodeFiles, episode.episode_number);
+            if (episodeFiles) {
+                episodeFile = findEpisodeFile(episodeFiles, index + 1);
             }
 
             let thumbnail: string | undefined;
@@ -477,4 +477,20 @@ async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<
     });
 
     return episodesWithMetadata;
+}
+
+export async function getLocalEpisodeFiles(animeId: number): Promise<string[]> {
+    const anime = getAnimeDB(eq(Anime.id, animeId));
+
+    if (!anime) throw new Error(`Anime with ID ${animeId} not found.`);
+
+    if (!anime.folder || !anime.root) {
+        throw new Error(`Cannot get local episode files for anime "${anime.title || anime.folder}" because it is missing folder or root path.`);
+    }
+
+    const folder = formatAnimeFolder(anime.folder, anime.root);
+
+    if (!folder) throw new Error(`Anime folder "${anime.folder}" does not exist or does not contain video files.`);
+
+    return folder.videoFiles;
 }

@@ -18,6 +18,16 @@ export type TMDBMovieDetails = {
 export type TMDBTvShowDetails = {
     id: number;
     name: string;
+    seasons: TMDBSeason[];
+}
+
+export type TMDBSeason = {
+    id: number;
+    air_date: string;
+    overview: string;
+    episode_count: number;
+    name: string;
+    season_number: number;
 }
 
 export type TMDBGenre = {
@@ -89,7 +99,6 @@ export type FormattedTMDBImage = {
     type: "poster" | "backdrop" | "logo";
 }
 
-
 export type TMDBReviews = {
     id: number;
     page: number;
@@ -148,10 +157,34 @@ export type TMDBEpisode = {
     name: string;
     overview: string;
     episode_number: number;
+    season_number: number;
     runtime: number;
     still_path: string | null;
 }
-export type TMDBSeason = {
-    air_date: string;
+export type TMDBSeasonDetails = {
+    _id: string;
+    episodes: TMDBEpisode[];
+}
+
+export type TMDBEpisodeGroups = {
+    results: TMDBEpisodeGroup[];
+
+}
+
+export type TMDBEpisodeGroup = {
+    id: number;
+    description: string;
+    episode_count: number;
+    group_count: number;
+    name: string;
+}
+
+export type TMDBEpisodeGroupDetails = {
+    groups: TMDBGroup[];
+}
+
+export type TMDBGroup = {
+    name: string;
+    order: number;
     episodes: TMDBEpisode[];
 }

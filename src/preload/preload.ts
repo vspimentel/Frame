@@ -31,9 +31,14 @@ contextBridge.exposeInMainWorld("electron", {
   getAnimeEpisodes: (animeId: number) => ipcInvoke("getAnimeEpisodes", { animeId }),
   getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
+  getLocalEpisodeFiles: (animeId: number) => ipcInvoke("getLocalEpisodeFiles", { animeId }),
 
   // TV Shows services
   searchTvShows: (query: string) => ipcInvoke("searchTvShows", { query }),
+  getTvShowSeasons: (tmdbId: number) => ipcInvoke("getTvShowSeasons", { tmdbId }),
+  getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => ipcInvoke("getTvShowEpisodes", { tmdbId, seasonNumber }),
+  getTvShowEpisodeGroups: (tmdbId: number) => ipcInvoke("getTvShowEpisodeGroups", { tmdbId }),
+  getTvShowEpisodeGroup: (groupId: number) => ipcInvoke("getTvShowEpisodeGroup", { groupId }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -66,6 +71,7 @@ contextBridge.exposeInMainWorld("electron", {
   changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title }),
   playAnimeEpisode: (animeId: number, episodeId: number) => ipcInvoke("playAnimeEpisode", { animeId, episodeId }),
   markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId }),
+  changeAnimeEpisodeSource: (animeId: number, data: string) => ipcInvoke("changeAnimeEpisodeSource", { animeId, data }),
 
   // Subtitles actions
   searchSubtitles: (movieId: number, language: string) => ipcInvoke("searchSubtitles", { movieId, language }),

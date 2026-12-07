@@ -449,7 +449,7 @@ const AnimeDetailsPage = () => {
             <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:auto-rows-min">
                 <div className="contents">
                     <section className={`rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1 ${isMovie ? "flex h-full flex-col" : ""}`}>
-                        <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/8 pb-4">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-4">
                             <div>
                                 <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
                                     {isMovie ? <MonitorPlay size={15} className="text-cyan-100/70" /> : <ListVideo size={15} className="text-cyan-100/70" />}
@@ -459,13 +459,33 @@ const AnimeDetailsPage = () => {
                                     {isMovie ? "Playback information" : `${anime.episodes} episodes`}
                                 </p>
                             </div>
+                            {!isMovie && (
+                                <div className="flex shrink-0 items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setOpenEpisodeSourceSelection(true)}
+                                        className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
+                                    >
+                                        <Link2 size={13} /> Change source
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
+                                    >
+                                        <FilePlus2 size={13} /> Add section
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                         {isLoadingEpisodes ? (
                             <div className="flex h-155 max-h-155 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/2.5 text-center">
                                 <LoaderCircle size={20} className="animate-spin text-cyan-100/65" />
                                 <p className="text-xs text-white/45">Loading episodes...</p>
                             </div>
-
                         ) : hasEpisodeListMismatch ? (
                             <div className="flex h-155 max-h-155 flex-col items-center justify-center rounded-2xl border border-white/8 bg-white/2.5 px-6 text-center">
                                 <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60">

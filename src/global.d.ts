@@ -2,7 +2,7 @@ import type { ResultResponse } from "./main/types/common";
 import type { LetterboxdImportResult } from "./main/types/letterboxd";
 import type { MovieDetails, MovieImage, PlaybackResult } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
-import type { FormattedTMDBImage, TMDBMovieResult, TMDBTvShowResult } from "./main/types/tmdb";
+import type { FormattedTMDBImage, TMDBEpisode, TMDBEpisodeGroupDetails, TMDBMovieResult, TMDBSeason, TMDBSeasonDetails, TMDBTvShowResult } from "./main/types/tmdb";
 import type { AppConfig, MediaCounts } from "#types/common";
 import type { Movie } from "#types/movies";
 import type { Anime, AnimeEpisode } from "#types/anime";
@@ -47,9 +47,14 @@ declare global {
     getAnimeEpisodes: { animeId: number };
     getAnimeImages: { tmbdId: number; format: string; type: string };
     searchAnime: { query: string };
+    getLocalEpisodeFiles: { animeId: number };
 
     // TV Shows services
     searchTvShows: { query: string };
+    getTvShowSeasons: { tmdbId: number };
+    getTvShowEpisodes: { tmdbId: number; seasonNumber: number };
+    getTvShowEpisodeGroups: { tmdbId: number };
+    getTvShowEpisodeGroup: { groupId: number };
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -82,6 +87,7 @@ declare global {
     changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string };
     playAnimeEpisode: { animeId: number; episodeId: number };
     markAnimeEpisodeAsWatched: { animeId: number; episodeId: number };
+    changeAnimeEpisodeSource: { animeId: number; data: string };
 
     // Subtitles actions
     searchSubtitles: { movieId: number; language: string };
@@ -137,9 +143,14 @@ declare global {
     getAnimeEpisodes: AnimeEpisode[];
     getAnimeImages: FormattedTMDBImage[];
     searchAnime: AnilistMedia[];
+    getLocalEpisodeFiles: string[];
 
     // TV Shows services
     searchTvShows: TMDBTvShowResult[];
+    getTvShowSeasons: TMDBSeason[];
+    getTvShowEpisodes: TMDBEpisode[];
+    getTvShowEpisodeGroups: TMDBEpisodeGroup[];
+    getTvShowEpisodeGroup: TMDBEpisodeGroupDetails;
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -172,6 +183,7 @@ declare global {
     changeAnimeTMDBId: ResultResponse;
     playAnimeEpisode: ResultResponse;
     markAnimeEpisodeAsWatched: ResultResponse;
+    changeAnimeEpisodeSource: ResultResponse;
 
     // Subtitles actions
     searchSubtitles: OpenSubtitlesSearchResult;
@@ -227,9 +239,15 @@ declare global {
     getAnimeEpisodes: (animeId: number) => Promise<AnimeEpisode[]>;
     getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
     searchAnime: (query: string) => Promise<AnilistMedia[]>;
+    getLocalEpisodeFiles: (animeId: number) => Promise<string[]>;
+
 
     // TV Shows services
     searchTvShows: (query: string) => Promise<TMDBTvShowResult[]>;
+    getTvShowSeasons: (tmdbId: number) => Promise<TMDBSeason[]>;
+    getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => Promise<TMDBEpisode[]>;
+    getTvShowEpisodeGroups: (tmdbId: number) => Promise<TMDBEpisodeGroup[]>;
+    getTvShowEpisodeGroup: (groupId: number) => Promise<TMDBEpisodeGroupDetails>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;
@@ -262,6 +280,7 @@ declare global {
     changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => Promise<ResultResponse>;
     playAnimeEpisode: (animeId: number, episodeId: number) => Promise<ResultResponse>;
     markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => Promise<ResultResponse>;
+    changeAnimeEpisodeSource: (animeId: number, data: string) => Promise<ResultResponse>;
 
     // Subtitles actions
     searchSubtitles: (movieId: number, language: string) => Promise<OpenSubtitlesSearchResult>;

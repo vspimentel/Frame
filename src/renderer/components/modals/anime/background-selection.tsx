@@ -104,7 +104,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                 <p className="mt-1 text-xs text-white/40">
                                     TMDB images for{" "}
                                     <span className="text-white/70 pr-1">{tmdbMatch.tmdbTitle}</span>
-                                    <span>·</span>
+                                    <span>·</span>{" "}
                                     <Button
                                         type="button"
                                         variant="ghost"

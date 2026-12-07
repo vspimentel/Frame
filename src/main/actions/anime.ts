@@ -8,10 +8,10 @@ import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { ResultResponse } from "../types/common";
-import { addAnimeEpisodes, addAnimeMovie, formatAnimeInfo } from "../services/anime/anime-service";
+import { addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
-import { deleteEpisodes } from "../database/services/episode-db-service";
-import { Episode } from "../database/schema/episodes";
+import { deleteEpisodes, saveEpisodes } from "../database/services/episode-db-service";
+import { Episode, NewEpisode } from "../database/schema/episodes";
 import { getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { trackVLC } from "../services/metadata-service";
 import { getAnilistUser, getLatestListActivity, markEpisodeWatched } from "../services/anime/anilist-auth-service";
@@ -24,6 +24,12 @@ import { getConfig } from "../services/config-service";
 import { BrowserWindow } from "electron";
 import { Activity } from "../database/schema/activity";
 import { AnilistActivity } from "../types/anilist";
+import { EpisodeIndex, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
+import { TMDBEpisode } from "../types/tmdb";
+import { AnimeFolder } from "../types/anime";
+import { buildEpisodeIndex, findEpisodeFile } from "../services/tv/episode-service";
+import { getTvShowEpisodeGroup, getTvShowEpisodes } from "../services/tv/tv-service";
+import console from "node:console";
 
 const config = getConfig();
 
@@ -244,4 +250,93 @@ export async function selectLocalAnimeImage(animeId: number, sourcePath: string,
     } catch (error) {
         return { success: false, message: `Failed to update anime ${type}: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
+}
+
+async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promise<NewEpisode[]> {
+    let folder: AnimeFolder | undefined;
+    if (anime.folder && anime.root) {
+        folder = formatAnimeFolder(anime.folder, anime.root);
+        if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
+    }
+
+    let episodeFiles: EpisodeIndex | undefined;
+    if (folder) {
+        episodeFiles = buildEpisodeIndex(folder.videoFiles);
+    }
+
+    return await Promise.all(episodes.map(async (episode, index) => {
+        let episodeFile: string | undefined;
+
+        if (episodeFiles) {
+            episodeFile = findEpisodeFile(episodeFiles, index + 1);
+        }
+
+        let thumbnail: string | undefined;
+        if (episode.still_path) {
+            try { thumbnail = (await getImage(`https://image.tmdb.org/t/p/w500${episode.still_path}`, "anime")); }
+            catch (error) { console.warn("Failed to fetch anime thumbnail:", error); }
+        }
+
+        return {
+            mediaId: anime.id,
+            type: "anime",
+            filename: episodeFile,
+            title: episode.name,
+            number: index + 1,
+            duration: episode.runtime,
+            description: episode.overview,
+            airDate: episode.air_date,
+            thumbnail: thumbnail,
+        }
+    }))
+}
+
+async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): Promise<NewEpisode[]> {
+    return episodes.map((episode) => ({
+        mediaId: anime.id,
+        type: "anime",
+        filename: episode.file,
+        title: episode.title,
+        number: episode.number,
+    }));
+}
+export async function changeAnimeEpisodeSource(animeId: number, data: string): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    deleteEpisodes(eq(Episode.mediaId, animeId));
+    updateAnime(animeId, { metadataRead: 0 });
+
+    const source = JSON.parse(data);
+    let newEpisodes: NewEpisode[] = [];
+
+    if (source && source.type === "season") {
+        const seasonData = source as SourceSeasonData;
+        const episodes = await getTvShowEpisodes(anime.tmdbId!, seasonData.season);
+        const selectedEpisodeIds = new Set(seasonData.episodes);
+        const selectedEpisodes = episodes.filter((ep) => selectedEpisodeIds.has(String(ep.id)));
+        newEpisodes = await formatTMDBEpisodes(anime, selectedEpisodes);
+        updateAnime(animeId, { seasonNumber: seasonData.season });
+    } else if (source && source.type === "group") {
+        const groupData = source as SourceGroupData;
+        const group = await getTvShowEpisodeGroup(groupData.episodeGroup);
+        const episodes = group.groups.find((g) => g.order === groupData.group)?.episodes || [];
+        const selectedEpisodeIds = new Set(groupData.episodes);
+        const selectedEpisodes = episodes.filter((ep) => selectedEpisodeIds.has(String(ep.id)));
+        newEpisodes = await formatTMDBEpisodes(anime, selectedEpisodes);
+        updateAnime(animeId, { seasonNumber: null });
+    } else if (source && source.type === "local") {
+        const localData = source as SourceLocalData;
+        newEpisodes = await formatLocalEpisodeFiles(anime, localData.episodes);
+        updateAnime(animeId, { seasonNumber: null });
+    }
+
+    try {
+        saveEpisodes(newEpisodes);
+    } catch (error) {
+        return { success: false, message: `Failed to save new episodes: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+
+    return { success: true, message: "Anime episode source updated successfully" };
 }

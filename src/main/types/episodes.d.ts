@@ -9,3 +9,25 @@ export type EpisodeIndex = {
     bySeasonNumber: Map<string, string[]>;
     unmatched: string[];
 };
+
+
+export type SourceSeasonData = {
+    season: number;
+    episodes: string[];
+}
+
+export type SourceGroupData = {
+    episodeGroup: number;
+    group: number;
+    episodes: string[];
+}
+
+export type SourceLocalData = {
+    episodes: LocalEpisode[]
+}
+
+export type LocalEpisode = {
+    file: string;
+    title: string;
+    number: number;
+}

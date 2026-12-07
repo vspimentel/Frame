@@ -17,12 +17,13 @@ import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
-import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList } from './services/anime/anime-service';
-import { changeAnime, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, selectLocalAnimeImage } from './actions/anime';
+import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList, getLocalEpisodeFiles } from './services/anime/anime-service';
+import { changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, selectLocalAnimeImage } from './actions/anime';
 import { searchTvShows } from './services/tv/tmdb-tv-service';
 import { searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
 import { isLoggedInToAnilist, loginToAnilist, logoutFromAnilist } from './services/anime/anilist-auth-service';
+import { getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowSeasons } from './services/tv/tv-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -91,9 +92,14 @@ async function createWindow() {
   ipcMainHandle("getAnimeEpisodes", async (args) => await getAnimeEpisodes(args.animeId));
   ipcMainHandle("getAnimeImages", async (args) => await getAnimeImages(args.tmbdId, args.format, args.type));
   ipcMainHandle("searchAnime", async (args) => await searchAnime(args.query));
+  ipcMainHandle("getLocalEpisodeFiles", async (args) => await getLocalEpisodeFiles(args.animeId));
 
   // TV Shows services
   ipcMainHandle("searchTvShows", async (args) => await searchTvShows(args.query));
+  ipcMainHandle("getTvShowSeasons", async (args) => await getTvShowSeasons(args.tmdbId));
+  ipcMainHandle("getTvShowEpisodes", async (args) => await getTvShowEpisodes(args.tmdbId, args.seasonNumber));
+  ipcMainHandle("getTvShowEpisodeGroups", async (args) => await getTvShowEpisodeGroups(args.tmdbId));
+  ipcMainHandle("getTvShowEpisodeGroup", async (args) => await getTvShowEpisodeGroup(args.groupId));
 
   // Subtitles services
   ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.movieId, args.language));
@@ -131,6 +137,7 @@ async function createWindow() {
   ipcMainHandle("selectLocalAnimeImage", async (args) => await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type));
   ipcMainHandle("changeAnimeTMDBId", async (args) => await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title));
   ipcMainHandle("markAnimeEpisodeAsWatched", async (args) => await markAnimeEpisodeWatched(args.animeId, args.episodeId));
+  ipcMainHandle("changeAnimeEpisodeSource", async (args) => await changeAnimeEpisodeSource(args.animeId, args.data));
 
   // Subtitles actions
   ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.movieId, args.sourcePath));
