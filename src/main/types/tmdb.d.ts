@@ -47,7 +47,7 @@ export type TMDBMovieResult = {
     backdrop_path: string | null;
     overview: string;
     original_language: string;
-    in_library?: boolean;
+    library_id: number;
 }
 
 export type TMDBTvShowSearch = {
@@ -71,7 +71,9 @@ export type TMDBMultiSearch = {
 
 export type TMDBMultiResult = {
     id: number;
-    title: string;
+    title?: string;
+    name?: string;
+    media_type: string;
     original_title: string;
     release_date: string;
     poster_path: string | null;

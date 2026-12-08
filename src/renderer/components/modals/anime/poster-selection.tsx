@@ -13,12 +13,9 @@ import TMDBSelectionModal from "./tmdb-selection";
 
 const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { open: boolean; anime: Anime; onOpenChange: (open: boolean) => void; onClose: () => void }) => {
     const [tmdbMatch, setTmdbMatch] = useState({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
+    const [format, setFormat] = useState(anime.format);
 
-    useEffect(() => {
-        setTmdbMatch({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
-    }, [anime.id, anime.tmdbId, anime.tmdbTitle]);
-
-    const { data, isLoading } = useGetAnimeImages(tmdbMatch.tmdbId, anime.format, "poster");
+    const { data, isLoading } = useGetAnimeImages(tmdbMatch.tmdbId, format, "poster");
 
     const { posterGroups, previewGroup, previewPoster } = useMemo(() => {
         const posters = (data ?? []) as FormattedTMDBImage[];
@@ -324,7 +321,10 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                     onOpenChange={setOpenTMDBSelection}
                     onClose={() => setOpenTMDBSelection(false)}
                     anime={anime}
-                    onAnimeSelected={(tmdbId, tmdbTitle) => setTmdbMatch({ tmdbId, tmdbTitle })}
+                    onAnimeSelected={(tmdbId, tmdbTitle, format) => {
+                        setTmdbMatch({ tmdbId, tmdbTitle });
+                        setFormat(format);
+                    }}
                 />
             )}
         </Dialog>

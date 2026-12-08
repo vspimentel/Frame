@@ -2,24 +2,20 @@ import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Dialog, DialogContent, DialogHeader } from "#components/ui/dialog"
 import { Button } from "#components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#components/ui/input-group"
-import { CalendarDays, Search, Sparkles } from "lucide-react"
+import { CalendarDays, Play, Search, Sparkles } from "lucide-react"
 import { useState } from "react";
 import useDebounce from "#hooks/common/useDebounce";
 import { Anime } from "#types/anime";
 import { showToast } from "#utils/common";
-import { useSearchMovies } from "#hooks/services/movies/useSearchMovies";
-import { useSearchTvShows } from "#hooks/services/tv/useSearchTvShows";
 import { useChangeAnimeTMDBId } from "#hooks/actions/anime/useChangeAnimeTMDBId";
+import { useSearchMedia } from "#hooks/services/anime/useSearchMedia";
 
-const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelected }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void; onAnimeSelected?: (tmdbId: number, title: string) => void }) => {
+const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelected }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void; onAnimeSelected?: (tmdbId: number, title: string, format: string) => void }) => {
     const [query, setQuery] = useState(anime.folder);
 
     const debouncedQuery = useDebounce(query, 500);
 
-    const { data: results, isLoading, error } = anime.format === "movie"
-        ? useSearchMovies(debouncedQuery)
-        : useSearchTvShows(debouncedQuery);
-
+    const { data: results, isLoading, error } = useSearchMedia(debouncedQuery);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);
@@ -40,12 +36,17 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
     const changeAnimeTMDBId = useChangeAnimeTMDBId();
     const [selectedId, setSelectedId] = useState<number | null>(null);
 
-    const handleSelectAnimeTMDBId = async (tmdbId: number, title: string) => {
+    const handleSelectAnimeTMDBId = async (tmdbId: number, title: string, type: string) => {
         setSelectedId(tmdbId);
         try {
-            const result = await changeAnimeTMDBId.mutateAsync({ animeId: anime.id, tmdbId: tmdbId, title: title });
+            if (type !== "tv" && type !== "movie") {
+                throw new Error(`Unsupported TMDB media type: ${type}`);
+            }
 
-            onAnimeSelected?.(tmdbId, title);
+            const format = type === "movie" ? "MOVIE" : "TV";
+            const result = await changeAnimeTMDBId.mutateAsync({ animeId: anime.id, tmdbId, title, type: format });
+
+            onAnimeSelected?.(tmdbId, title, format);
 
             showToast({
                 title: "Action successful",
@@ -100,49 +101,47 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
                             </div>
                             <div className="h-8 w-16 shrink-0 rounded-lg bg-white/[0.07]" />
                         </div>
-                    )) : results && results.map((result) => {
-                        const year = "release_date" in result ? getReleaseYear(result.release_date) : getReleaseYear(result.first_air_date);
-                        const title = "title" in result ? result.title : result.name;
-                        return (
-                            <div
-                                key={result.id}
-                                className="flex w-full items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3"
-                            >
-                                <div className="*:aspect-2/3 w-15 shrink-0 overflow-hidden rounded-lg bg-white/5">
-                                    {result.poster_path ? (
-                                        <img
-                                            src={`https://image.tmdb.org/t/p/w500${result.poster_path}`}
-                                            alt={`${title} poster`}
-                                            className="h-full w-full rounded-lg object-cover border-white/10 bg-gradient-to-"
-                                        />
-
-                                    ) : (
-                                        <PosterFallback type="anime" />
-                                    )}
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{title}</div>
-                                    <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
-                                        <CalendarDays size={13} />
-                                        {year}
-                                    </div>
-                                    <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
-                                        {result.overview || "No description available."}
-                                    </div>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleSelectAnimeTMDBId(Number(result.id), title)}
-                                    disabled={changeAnimeTMDBId.isPending}
-                                    className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
-                                >
-                                    {changeAnimeTMDBId.isPending && Number(anime.id) === selectedId ? "Changing..." : "Select"}
-                                </Button>
+                    )) : results && results.map((result) => (
+                        <div
+                            key={result.id}
+                            className="flex w-full items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3"
+                        >
+                            <div className="*:aspect-2/3 w-15 shrink-0 overflow-hidden rounded-lg bg-white/5">
+                                {result.poster_path ? (
+                                    <img
+                                        src={`https://image.tmdb.org/t/p/w500${result.poster_path}`}
+                                        className="h-full w-full rounded-lg object-cover border-white/10 bg-gradient-to-"
+                                    />
+                                ) : (
+                                    <PosterFallback type="anime" />
+                                )}
                             </div>
-                        )
-                    })}
+                            <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{result.title || result.name || "Unknown"}</div>
+                                <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
+                                    <CalendarDays size={13} />{" "}
+                                    {getReleaseYear(result.release_date)}
+                                    <span className="px-0.5">·</span>
+                                    <Play size={13} />
+                                    {result.media_type === "tv" ? "TV" : "Movie"}
+                                </div>
+                                <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
+                                    {result.overview || "No description available."}
+                                </div>
+                            </div>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleSelectAnimeTMDBId(Number(result.id), result.title || result.name || "Unknown", result.media_type)}
+                                disabled={changeAnimeTMDBId.isPending}
+                                className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                            >
+                                {changeAnimeTMDBId.isPending && Number(anime.id) === selectedId ? "Changing..." : "Select"}
+                            </Button>
+                        </div>
+                    )
+                    )}
                     {debouncedQuery.trim() && !isLoading && !results?.length &&
                         <div className="py-8 text-center text-xs text-white/35">
                             No results found for <span className="font-medium text-white/55">"{debouncedQuery}"</span>

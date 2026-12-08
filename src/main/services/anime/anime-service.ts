@@ -14,15 +14,16 @@ import { formatMovieImages, getMovieImages, getMovieInfo } from "../movies/tmdb-
 import { getTvShowSeason, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
 import console from "node:console";
 import { FormattedTMDBImage, TMDBMultiResult } from "../../types/tmdb";
-import { getAnilistDetails, searchAnimeIds } from "./anilist-service";
+import { getAnilistDetails, getAnimeCharacters, getAnimeCrew, getAnimeRecommendations, getAnimeReviews, searchAnimeIds } from "./anilist-service";
 import { buildEpisodeIndex, findEpisodeFile } from "../tv/episode-service";
 import { VideoMetadata } from "../../types/common";
 import { getVideoMetadata } from "../metadata-service";
-import { AnilistMedia } from "../../types/anilist";
+import { AnilistCharacter, AnilistCrew, AnilistMedia, AnilistRecommendation, AnilistReview } from "../../types/anilist";
 import { getAnimeMapping } from "./mapping-service";
 import { pickBestMatch, searchMedia } from "./tmdb-multi-service";
 import { EpisodeIndex } from "../../types/episodes";
 import { AnimeEpisode } from "#types/anime";
+import { readSafeCache } from "../cache-service";
 
 const config = getConfig();
 
@@ -37,8 +38,73 @@ export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefi
     const anime = getAnimeDB(eq(Anime.id, id));
 
     if (!anime) return undefined;
+
+    const anilistId = anime.anilistId;
+
+    const [charactersResults, crewResults, reviews, recommendationsResults] = await Promise.all([
+        anilistId ? (await readSafeCache<AnilistCharacter[]>("anime-characters", anilistId.toString())) ?? await getAnimeCharacters(anilistId) : [],
+        anilistId ? (await readSafeCache<AnilistCrew[]>("anime-crew", anilistId.toString())) ?? await getAnimeCrew(anilistId) : [],
+        anilistId ? (await readSafeCache<AnilistReview[]>("anime-reviews", anilistId.toString())) ?? await getAnimeReviews(anilistId) : [],
+        anilistId ? (await readSafeCache<AnilistRecommendation[]>("anime-recommendations", anilistId.toString())) ?? await getAnimeRecommendations(anilistId) : [],
+    ]);
+
+    const importantRoles = ["Original Creator", "Character Design", "Sound Director", "Animation Director", "Music", "Theme Song Performance", "Script"];
+    const crew = [...(crewResults ?? [])].sort((a, b) => {
+        const aName = a.node?.name?.full || "";
+        const bName = b.node?.name?.full || "";
+
+        const aIsDirector = a.role === "Director";
+        const bIsDirector = b.role === "Director";
+
+        if (aIsDirector && bIsDirector) return aName.localeCompare(bName);
+        if (aIsDirector) return -1;
+        if (bIsDirector) return 1;
+
+        const aImportant = importantRoles.some((role) => a.role?.includes(role));
+        const bImportant = importantRoles.some((role) => b.role?.includes(role));
+
+        if (aImportant && !bImportant) return -1;
+        if (!aImportant && bImportant) return 1;
+
+        if (a.node.favourites === b.node.favourites) return aName.localeCompare(bName);
+
+        return b.node.favourites - a.node.favourites;
+    });
+
+    const roleOrder: Record<string, number> = {
+        MAIN: 1,
+        SUPPORTING: 2,
+        BACKGROUND: 3,
+    };
+
+    const characters = [...(charactersResults ?? [])].sort((a, b) => {
+        const aName = a.node?.name?.full || "";
+        const bName = b.node?.name?.full || "";
+
+        const aOrder = roleOrder[a.role] ?? 99;
+        const bOrder = roleOrder[b.role] ?? 99;
+
+        if (aOrder !== bOrder) return aOrder - bOrder;
+
+        if (a.node.favourites === b.node.favourites) return aName.localeCompare(bName);
+
+        return b.node.favourites - a.node.favourites;
+    });
+
+
+    const recommendations: AnilistRecommendation[] = (recommendationsResults?.slice(0, 10) ?? []).map((recommendation) => {
+        const existingAnime = getAnimeDB(eq(Anime.anilistId, recommendation.node.mediaRecommendation.id));
+        if (existingAnime) recommendation.node.mediaRecommendation.library_id = existingAnime.id;
+        return recommendation;
+    });
+
+
     return {
         anime: anime,
+        characters: characters,
+        crew: crew,
+        reviews: reviews,
+        recommendations: recommendations,
     };
 }
 
@@ -421,12 +487,7 @@ export async function getAnimeEpisodes(animeId: number): Promise<AnimeEpisode[]>
 
     let episodes = getEpisodesDB(eq(Episode.mediaId, anime.id));
 
-    if (
-        anime.episodes
-        && episodes.length === anime.episodes
-        && anime.format !== "MOVIE"
-        && !anime.metadataRead
-    ) {
+    if (!anime.anilistId || (anime.format !== "MOVIE" && !anime.metadataRead && episodes.length === anime.episodes)) {
         episodes = await readEpisodesMetadata(anime, episodes);
     }
 

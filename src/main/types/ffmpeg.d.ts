@@ -3,6 +3,7 @@ type ProbeStream = {
     codec_name: string;
     width: number;
     height: number;
+    duration?: string;
     tags: Record<string, string>;
 };
 

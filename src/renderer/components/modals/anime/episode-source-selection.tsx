@@ -150,13 +150,8 @@ const EpisodeRangePanel = ({ seasonName, episodes, onBack, backLabel, selectedEp
 }
 
 export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, anime }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime }) {
+    const [format, setFormat] = useState(anime.format);
     const [tmdbMatch, setTmdbMatch] = useState({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
-
-    useEffect(() => {
-        setTmdbMatch({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
-    }, [anime.id, anime.tmdbId, anime.tmdbTitle]);
-
-    const expectedEpisodeCount = anime.episodes;
 
     const { data: seasons, isLoading: seasonsLoading } = useGetTvSeasons(tmdbMatch.tmdbId || 0);
     const { data: episodeGroups, isLoading: groupsLoading } = useGetTvEpisodeGroups(tmdbMatch.tmdbId || 0);
@@ -179,8 +174,8 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
     const [selectedEpisodes, setSelectedEpisodes] = useState<Record<string, boolean>>({});
 
-    const seasonQuery = useGetTvEpisodes(tmdbMatch.tmdbId || 0, selectedSeason?.season_number ?? 0);
-    const groupQuery = useGetTvEpisodeGroup(selectedEpisodeGroup?.id || 0);
+    const seasonQuery = useGetTvEpisodes(tmdbMatch.tmdbId || undefined, selectedSeason?.season_number);
+    const groupQuery = useGetTvEpisodeGroup(selectedEpisodeGroup?.id);
 
     const episodeList: TMDBEpisode[] | null =
         activeTab === "seasons" ? seasonQuery.data ?? null :
@@ -229,7 +224,8 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
         ? Object.values(selectedLocalFiles).filter(Boolean).length
         : Object.values(selectedEpisodes).filter(Boolean).length;
 
-    const canSaveSelection = expectedEpisodeCount && selectedEpisodeCount === expectedEpisodeCount;
+
+    const canSaveSelection = !anime.anilistId || selectedEpisodeCount === anime.episodes;
     const changeAnimeEpisodeSource = useChangeAnimeEpisodeSource();
 
     const handleSaveSelection = async () => {
@@ -259,7 +255,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                 episodes,
             };
         } else if (activeTab === "files") {
-            const files = Object.entries(selectedLocalFiles)
+            const episodes = Object.entries(selectedLocalFiles)
                 .filter(([_, selected]) => selected)
                 .map(([file, _]) => {
                     const title = localFileTitles[file] || file;
@@ -268,8 +264,8 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                 });
 
             data = {
-                type: "file",
-                files,
+                type: "local",
+                episodes,
             }
         }
 
@@ -353,7 +349,10 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                         <EpisodeRangePanel
                                             seasonName={selectedSeason.name}
                                             episodes={episodeList}
-                                            onBack={() => setSelectedSeason(null)}
+                                            onBack={() => {
+                                                setSelectedEpisodeGroup(null);
+                                                setSelectedSeason(null);
+                                            }}
                                             backLabel="All seasons"
                                             selectedEpisodes={selectedEpisodes}
                                             onToggleEpisode={handleToggleEpisode}
@@ -406,7 +405,10 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                     <EpisodeRangePanel
                                         seasonName={selectedGroup.name}
                                         episodes={episodeList}
-                                        onBack={() => setSelectedGroup(null)}
+                                        onBack={() => {
+                                            setSelectedEpisodeGroup(null);
+                                            setSelectedGroup(null)
+                                        }}
                                         backLabel={selectedEpisodeGroup?.name || "Episode groups"}
                                         selectedEpisodes={selectedEpisodes}
                                         onToggleEpisode={handleToggleEpisode}
@@ -581,7 +583,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                 </div>
                 <DialogFooter className="items-center justify-between border-t border-white/10 px-5 py-3 md:px-6">
                     <p className="text-[11px] text-white/40">
-                        {selectedEpisodeCount} of {expectedEpisodeCount ?? "—"} episodes selected
+                        {anime.anilistId && anime.episodes ? `${selectedEpisodeCount} of ${anime.episodes} episodes selected` : "No episode count available"}
                     </p>
                     <Button
                         type="button"
@@ -599,7 +601,10 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                     onOpenChange={setOpenTMDBSelection}
                     onClose={() => setOpenTMDBSelection(false)}
                     anime={anime}
-                    onAnimeSelected={(tmdbId, tmdbTitle) => setTmdbMatch({ tmdbId, tmdbTitle })}
+                    onAnimeSelected={(tmdbId, tmdbTitle, format) => {
+                        setTmdbMatch({ tmdbId, tmdbTitle });
+                        setFormat(format);
+                    }}
                 />
             )}
         </Dialog>

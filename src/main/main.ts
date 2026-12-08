@@ -24,6 +24,7 @@ import { searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
 import { isLoggedInToAnilist, loginToAnilist, logoutFromAnilist } from './services/anime/anilist-auth-service';
 import { getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowSeasons } from './services/tv/tv-service';
+import { searchMedia } from './services/anime/tmdb-multi-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -92,6 +93,7 @@ async function createWindow() {
   ipcMainHandle("getAnimeEpisodes", async (args) => await getAnimeEpisodes(args.animeId));
   ipcMainHandle("getAnimeImages", async (args) => await getAnimeImages(args.tmbdId, args.format, args.type));
   ipcMainHandle("searchAnime", async (args) => await searchAnime(args.query));
+  ipcMainHandle("searchMedia", async (args) => await searchMedia(args.query));
   ipcMainHandle("getLocalEpisodeFiles", async (args) => await getLocalEpisodeFiles(args.animeId));
 
   // TV Shows services
@@ -131,12 +133,12 @@ async function createWindow() {
   ipcMainHandle("makeReviewOnLetterboxd", async (args) => await makeReviewOnLetterboxd(win, args.movieId));
 
   // Anime actions
-  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.animeId, args.episodeId));
+  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.animeId, args.episodeId, args.continuePlaying));
   ipcMainHandle("changeAnime", async (args) => await changeAnime(args.animeId, args.kitsuId));
   ipcMainHandle("changeAnimeImage", async (args) => await changeAnimeImage(args.animeId, args.imagePath, args.type));
   ipcMainHandle("selectLocalAnimeImage", async (args) => await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type));
-  ipcMainHandle("changeAnimeTMDBId", async (args) => await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title));
-  ipcMainHandle("markAnimeEpisodeAsWatched", async (args) => await markAnimeEpisodeWatched(args.animeId, args.episodeId));
+  ipcMainHandle("changeAnimeTMDBId", async (args) => await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title, args.type));
+  ipcMainHandle("markAnimeEpisodeAsWatched", async (args) => await markAnimeEpisodeWatched(args.animeId, args.episodeId, args.tracking));
   ipcMainHandle("changeAnimeEpisodeSource", async (args) => await changeAnimeEpisodeSource(args.animeId, args.data));
 
   // Subtitles actions

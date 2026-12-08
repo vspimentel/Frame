@@ -4,8 +4,8 @@ export function useChangeAnimeTMDBId() {
     const client = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ animeId, tmdbId, title }: { animeId: number; tmdbId: number, title: string }) => {
-            const result = await window.electron.changeAnimeTMDBId(animeId, tmdbId, title);
+        mutationFn: async ({ animeId, tmdbId, title, type }: { animeId: number; tmdbId: number, title: string, type: string }) => {
+            const result = await window.electron.changeAnimeTMDBId(animeId, tmdbId, title, type);
 
             if (!result.success) throw new Error(result.message || "Failed to change anime TMDB ID");
 

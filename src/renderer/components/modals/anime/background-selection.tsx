@@ -12,10 +12,7 @@ import TMDBSelectionModal from "./tmdb-selection";
 
 const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void }) => {
     const [tmdbMatch, setTmdbMatch] = useState({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
-
-    useEffect(() => {
-        setTmdbMatch({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
-    }, [anime.id, anime.tmdbId, anime.tmdbTitle]);
+    const [format, setFormat] = useState(anime.format);
 
     const { data, isLoading, error } = useGetAnimeImages(anime.tmdbId, anime.format, "backdrop");
 
@@ -264,7 +261,10 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                     onOpenChange={setOpenTMDBSelection}
                     onClose={() => setOpenTMDBSelection(false)}
                     anime={anime}
-                    onAnimeSelected={(tmdbId, tmdbTitle) => setTmdbMatch({ tmdbId, tmdbTitle })}
+                    onAnimeSelected={(tmdbId, tmdbTitle, format) => {
+                        setTmdbMatch({ tmdbId, tmdbTitle })
+                        setFormat(format)
+                    }}
                 />
             )}
         </Dialog>

@@ -1,9 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Review } from "#types/history";
 
-/**
- * Provides a mutation hook to save a local review for a movie and invalidate the movies query upon success.
- */
 export function useSaveLocalReview() {
     const client = useQueryClient();
 

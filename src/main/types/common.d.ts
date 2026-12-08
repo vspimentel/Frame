@@ -23,6 +23,7 @@ export type VideoMetadata = {
   ohash: string;
   resolution: MovieResolution;
   videoCodec?: string;
+  duration?: number;
   audioCodecs: string[];
   audioLanguages: string[];
   subtitleLanguages: string[];

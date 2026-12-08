@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld("electron", {
   getAnimeEpisodes: (animeId: number) => ipcInvoke("getAnimeEpisodes", { animeId }),
   getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
+  searchMedia: (query: string) => ipcInvoke("searchMedia", { query }),
   getLocalEpisodeFiles: (animeId: number) => ipcInvoke("getLocalEpisodeFiles", { animeId }),
 
   // TV Shows services
@@ -68,9 +69,9 @@ contextBridge.exposeInMainWorld("electron", {
   changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
   selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
   changeAnime: (animeId: number, kitsuId: number) => ipcInvoke("changeAnime", { animeId, kitsuId }),
-  changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title }),
-  playAnimeEpisode: (animeId: number, episodeId: number) => ipcInvoke("playAnimeEpisode", { animeId, episodeId }),
-  markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId }),
+  changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title, type }),
+  playAnimeEpisode: (animeId: number, episodeId: number, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { animeId, episodeId, continuePlaying }),
+  markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId, tracking }),
   changeAnimeEpisodeSource: (animeId: number, data: string) => ipcInvoke("changeAnimeEpisodeSource", { animeId, data }),
 
   // Subtitles actions

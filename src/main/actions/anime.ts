@@ -7,13 +7,13 @@ import { cacheRoot } from "../services/cache-service";
 import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
-import { ResultResponse } from "../types/common";
+import { ResultResponse, VideoMetadata } from "../types/common";
 import { addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
 import { deleteEpisodes, saveEpisodes } from "../database/services/episode-db-service";
 import { Episode, NewEpisode } from "../database/schema/episodes";
 import { getEpisodes, updateEpisode } from "../database/services/episode-db-service";
-import { trackVLC } from "../services/metadata-service";
+import { getVideoMetadata, trackVLC } from "../services/metadata-service";
 import { getAnilistUser, getLatestListActivity, markEpisodeWatched } from "../services/anime/anilist-auth-service";
 import { getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { spawn } from "node:child_process";
@@ -37,7 +37,7 @@ const VLC_PATH = config.VLCPath;
 
 const MERGE_TIME = 3600 * 12;
 
-export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, episodeId: number): Promise<ResultResponse> {
+export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, episodeId: number, continuePlaying: boolean): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));
     const episode = getEpisodes(eq(Episode.id, episodeId)).find((item) => item.mediaId === animeId && item.type === "anime");
 
@@ -57,7 +57,7 @@ export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, e
         return { success: false, message: "Invalid episode file path." };
     }
 
-    const startTime = episode.lastPlaytime || 0;
+    const startTime = continuePlaying ? episode.lastPlaytime || 0 : 0;
     const port = await getFreePort();
     const password = crypto.randomUUID();
 
@@ -93,7 +93,7 @@ export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, e
     }
 }
 
-export async function markAnimeEpisodeWatched(animeId: number, episodeId: number): Promise<ResultResponse> {
+export async function markAnimeEpisodeWatched(animeId: number, episodeId: number, tracking: boolean): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));
     const episode = getEpisodes(eq(Episode.id, episodeId)).find((item) => item.mediaId === animeId && item.type === "anime");
     const userId = (await getAnilistUser())?.id;
@@ -105,11 +105,14 @@ export async function markAnimeEpisodeWatched(animeId: number, episodeId: number
     const now = new Date().toISOString();
     updateEpisode(episode.id, { lastPlaytime: 0, lastWatched: now });
 
-    updateAnime(animeId, { episodesWatched: anime.episodesWatched + 1, lastWatched: now });
+    updateAnime(animeId, {
+        lastWatched: now,
+        ...(tracking && { episodesWatched: anime.episodesWatched + 1, })
+    });
 
     let anilistActivity: AnilistActivity | null = null;
 
-    if (anime.anilistId && anime.episodes && episode.number && userId) {
+    if (tracking && anime.anilistId && anime.episodes && episode.number && userId) {
         try {
             await markEpisodeWatched(anime.anilistId, episode.number, anime.episodes);
             anilistActivity = await getLatestListActivity(userId);
@@ -125,10 +128,10 @@ export async function markAnimeEpisodeWatched(animeId: number, episodeId: number
         number: episode.number,
     }
 
-    const lastActivity = getLastActivity(and(
+    const lastActivity = tracking ? getLastActivity(and(
         eq(Activity.kind, "episodes-watched"),
         eq(Activity.category, "anime")
-    ));
+    )) : null;
 
     if (lastActivity && lastActivity.mediaId === animeId) {
         const lastTimestamp = new Date(lastActivity.timestamp).getTime();
@@ -211,12 +214,16 @@ export async function changeAnime(animeId: number, anilistId: number): Promise<R
     return { success: true, message: "Anime updated successfully" };
 }
 
-export async function changeAnimeTMDBId(animeId: number, tmdbId: number, title: string): Promise<ResultResponse> {
+export async function changeAnimeTMDBId(animeId: number, tmdbId: number, title: string, type: string): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));
 
     if (!anime) return { success: false, message: "Anime not found" };
 
-    const updatedAnime = updateAnime(animeId, { tmdbId, tmdbTitle: title });
+    const updatedAnime = updateAnime(animeId, {
+        tmdbId,
+        tmdbTitle: title,
+        ...(anime.format === null && { format: type })
+    });
 
     if (!updatedAnime) return { success: false, message: "Failed to update anime TMDB ID" };
 
@@ -256,15 +263,16 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
     let folder: AnimeFolder | undefined;
     if (anime.folder && anime.root) {
         folder = formatAnimeFolder(anime.folder, anime.root);
-        if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
     }
+
+    if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
 
     let episodeFiles: EpisodeIndex | undefined;
     if (folder) {
         episodeFiles = buildEpisodeIndex(folder.videoFiles);
     }
 
-    return await Promise.all(episodes.map(async (episode, index) => {
+    const newEpisodes = await Promise.all(episodes.map(async (episode, index) => {
         let episodeFile: string | undefined;
 
         if (episodeFiles) {
@@ -289,16 +297,55 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
             thumbnail: thumbnail,
         }
     }))
+
+    if (!anime.anilistId) {
+        updateAnime(anime.id, { episodes: newEpisodes.length });
+    }
+
+    return newEpisodes;
 }
 
 async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): Promise<NewEpisode[]> {
-    return episodes.map((episode) => ({
-        mediaId: anime.id,
-        type: "anime",
-        filename: episode.file,
-        title: episode.title,
-        number: episode.number,
+    let folder: string | undefined;
+
+    if (anime.folder && anime.root) {
+        folder = path.join(anime.root, anime.folder);
+    }
+
+    if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
+
+    const newEpisodes = await Promise.all(episodes.map(async (episode) => {
+        let metadata: VideoMetadata | undefined;
+
+        try {
+            metadata = await getVideoMetadata(folder, episode.file);
+        } catch (error) {
+            console.error(`Failed to read metadata for episode "${episode.file}" of anime "${anime.title || anime.folder}":`, error);
+        }
+
+        return {
+            mediaId: anime.id,
+            type: "anime",
+            filename: episode.file,
+            title: episode.title,
+            number: episode.number,
+            duration: metadata?.duration ? metadata.duration / 60 : undefined,
+            filesize: metadata?.filesize,
+            resolution: JSON.stringify(metadata?.resolution || {}),
+            videoCodec: metadata?.videoCodec,
+            audioCodecs: JSON.stringify(metadata?.audioCodecs || []),
+            audioLanguages: JSON.stringify(metadata?.audioLanguages || []),
+            subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
+            ohash: metadata?.ohash,
+        }
     }));
+
+    updateAnime(anime.id, {
+        metadataRead: 1,
+        ...(!anime.anilistId && { episodes: newEpisodes.length }),
+    });
+
+    return newEpisodes;
 }
 export async function changeAnimeEpisodeSource(animeId: number, data: string): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));

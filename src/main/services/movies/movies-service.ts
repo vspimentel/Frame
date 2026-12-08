@@ -61,11 +61,13 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     const bIsDirector = b.job === "Director";
 
     if (aIsDirector && bIsDirector) return a.name.localeCompare(b.name);
+
     if (aIsDirector) return -1;
     if (bIsDirector) return 1;
 
     const aImportant = importantRoles.includes(a.job);
     const bImportant = importantRoles.includes(b.job);
+
     if (aImportant && !bImportant) return -1;
     if (!aImportant && bImportant) return 1;
 
@@ -74,7 +76,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     return b.popularity - a.popularity;
   });
 
-  const similar: TMDBMovieResult[] = (similarResults.results ?? []).map((result) => {
+  const similar: TMDBMovieResult[] = (similarResults.results?.slice(0, 10) ?? []).map((result) => {
     const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
@@ -153,8 +155,6 @@ export async function getMovieInfo(folderName?: string, tmdbId?: number): Promis
   const cacheKey = (folderName || tmdbId?.toString() || "unknown").trim().toLowerCase();
 
   let movieInfo = await readSafeCache<TMDBMovieDetails>("movies", cacheKey);
-
-  if (movieInfo) console.log(`Cache hit for movie info with cacheKey: ${cacheKey}`);
 
   if (tmdbId && movieInfo && movieInfo.id !== tmdbId) movieInfo = undefined;
 

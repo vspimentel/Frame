@@ -32,6 +32,7 @@ export const Anime = sqliteTable("anime", {
     sources: text("sources"),
     duration: integer("duration"),
     metadataRead: integer("metadata_read").notNull().default(0),
+    repeated: integer("repeated").notNull().default(0)
 },
     (table) => [
         unique("anime_unique_root_folder").on(table.root, table.folder),

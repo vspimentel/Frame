@@ -1,6 +1,6 @@
 import { Review } from "#types/history";
 import { Movie } from "#types/movies";
-import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBReviews } from "./tmdb";
+import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBMovieResult, TMDBReviews } from "./tmdb";
 
 export type MovieFolder = {
   path: string;
@@ -24,5 +24,5 @@ export type MovieDetails = {
   gallery?: MovieImage[];
   cast?: TMDBCastMember[];
   crew?: TMDBCrewMember[];
-  similar?: TMDBResult[];
+  similar?: TMDBMovieResult[];
 }

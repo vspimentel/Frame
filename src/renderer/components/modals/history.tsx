@@ -36,10 +36,13 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
 
     return (
         <article className="flex gap-3 rounded-xl border border-white/8 bg-white/2.5 p-3 sm:gap-4 sm:p-3.5">
-            <div className="aspect-2/3 w-18 shrink-0 overflow-hidden rounded-lg bg-white/5">
+            <div className="aspect-2/3 w-18 shrink-0 self-start overflow-hidden rounded-lg bg-white/5">
                 {activity.media.poster ? (
                     <img
-                        src={activity.media.poster.includes("cache") ? activity.media.poster : `https://image.tmdb.org/t/p/w500${activity.media.poster}`}
+                        src={activity.media.poster.includes("cache") || activity.media.poster.includes("http")
+                            ? activity.media.poster
+                            : `https://image.tmdb.org/t/p/w500${activity.media.poster}`
+                        }
                         className="h-full w-full rounded-lg object-cover border border-white/10 bg-linear-to-b "
                     />
 

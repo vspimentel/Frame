@@ -27,6 +27,8 @@ import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
 import { Review } from "#types/history";
+import { useAskAlert } from "#hooks/common/useAskAlert";
+import { useQueryClient } from "@tanstack/react-query";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -83,20 +85,21 @@ const MovieDetailsPage = () => {
 
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
-    const [lastPlaytime, setLastPlaytime] = useState<number | null>(null);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
-    const [continuePlayingAlertOpen, setContinuePlayingAlertOpen] = useState<boolean>(false);
 
     const reviewButtonRef = useRef<HTMLButtonElement>(null);
 
-    useEffect(() => {
-        if (!movie) return;
-        setLastPlaytime(movie.lastPlaytime || 0);
-    }, [movie]);
+    const { ask: continuePlayingAsk, alertProps: continuePlayingAlertProps } = useAskAlert("continue", "restart");
 
-    const handlePlayMovie = async (continuePlaying: boolean) => {
+    const handlePlayMovie = async () => {
         if (!movie || playingMovie) return;
+
+        let continuePlaying = false;
+        const continuePlayingAnswer = await continuePlayingAsk();
+
+        if (continuePlayingAnswer === "continue") continuePlaying = true;
+
         setPlayingMovie(true);
         try {
             const result = await window.electron.playMovie(movie.id, subtitleFile ?? subtitleLanguage, audioLanguage, continuePlaying);
@@ -118,27 +121,21 @@ const MovieDetailsPage = () => {
         }
     }
 
+    const queryClient = useQueryClient();
+
     useEffect(() => {
         return window.electron.movieClosed((payload: PlaybackResult) => {
             if (payload.finished) setMovieFinished(true);
-            setLastPlaytime(payload.lastTime);
             setPlayingMovie(false);
+            queryClient.invalidateQueries({ queryKey: ["movie", movie?.id] });
         });
-    }, []);
-
-    const handleContinuePlaying = () => {
-        if (lastPlaytime && lastPlaytime > 0) {
-            setContinuePlayingAlertOpen(true)
-        } else {
-            handlePlayMovie(false)
-        }
-    }
+    }, [movie]);
 
     useEffect(() => {
-        if (!shouldPlay || !movie || lastPlaytime === null) return;
+        if (!shouldPlay || !movie) return;
         setShouldPlay(false);
-        if (movie.videoFile) handleContinuePlaying();
-    }, [shouldPlay, lastPlaytime, movie]);
+        if (movie.folder) handlePlayMovie();
+    }, [shouldPlay, movie]);
 
     const handleOpenFolder = async () => {
         if (!movie || !movie.folder) return;
@@ -252,10 +249,9 @@ const MovieDetailsPage = () => {
         return match ? (Number(match[1]) * 60 + Number(match[2])) * 60 : 0;
     }, [movie?.duration]);
 
-    const playbackProgress = durationInSeconds > 0 && lastPlaytime
-        ? Math.min(100, Math.round((lastPlaytime / durationInSeconds) * 100))
+    const playbackProgress = durationInSeconds > 0 && movie?.lastPlaytime
+        ? Math.min(100, Math.round((movie.lastPlaytime / durationInSeconds) * 100))
         : 0;
-
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
     const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
@@ -525,7 +521,7 @@ const MovieDetailsPage = () => {
                                 <p className="mt-6 max-w-3xl text-sm leading-7 text-white/65 md:text-base">{movie.overview}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
-                                        onClick={handleContinuePlaying}
+                                        onClick={handlePlayMovie}
                                         disabled={!movie.videoFile || playingMovie}
                                         type="button"
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer  ${playingMovie ? "bg-cyan-300" : "bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950"}`}
@@ -630,7 +626,7 @@ const MovieDetailsPage = () => {
                             type="button"
                             variant="ghost"
                             size="icon"
-                            onClick={handleContinuePlaying}
+                            onClick={handlePlayMovie}
                             disabled={!movie.videoFile || playingMovie}
                             className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white disabled:opacity-50"
                         >
@@ -656,7 +652,7 @@ const MovieDetailsPage = () => {
                                 <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
                             </h3>
                             <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
-                                {movieFinished || !!movie.lastWatched ? "Completed" : lastPlaytime ? "Resume available" : "Not started"}
+                                {movieFinished || !!movie.lastWatched ? "Completed" : movie?.lastPlaytime ? "Resume available" : "Not started"}
                             </span>
                         </div>
                         <div className="mt-4 flex items-center justify-between gap-3 text-xs">
@@ -667,9 +663,9 @@ const MovieDetailsPage = () => {
                             <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
                         </div>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
-                            <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(lastPlaytime || 0)}</span></span>
+                            <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movie?.lastPlaytime || 0)}</span></span>
                             {durationInSeconds > 0 && (
-                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(durationInSeconds - (lastPlaytime || 0), 0))}</span> remaining</span>
+                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(durationInSeconds - (movie?.lastPlaytime || 0), 0))}</span> remaining</span>
                             )}
                         </div>
                     </div>
@@ -841,7 +837,7 @@ const MovieDetailsPage = () => {
                 <div className="mb-5 flex items-center justify-between gap-3">
                     <div>
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-cyan-100/50">
-                            <Users size={14} /> Cast
+                            <Users size={14} /> Characters
                         </div>
                         <h2 className="mt-1 text-lg font-light text-white/85">On screen</h2>
                     </div>
@@ -855,7 +851,7 @@ const MovieDetailsPage = () => {
                             <article key={person.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-cyan-100/[0.035] to-transparent p-2.5 transition-colors hover:border-cyan-100/15 hover:bg-white/5">
                                 <div className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                     {person.profile_path
-                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover object-center" />
+                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} loading="lazy" className="h-full w-full object-cover object-center" />
                                         : <Users size={17} className="text-white/25" />
                                     }
                                 </div>
@@ -982,41 +978,43 @@ const MovieDetailsPage = () => {
                         )}
                     </div>
                 }
-                <div className="grid gap-3 md:grid-cols-2">
-                    {(movieDetails?.reviews ?? []).slice(0, 6).map((review) => (
-                        <article key={review.id} className="rounded-xl border border-white/7 bg-white/2.5 p-4 transition-colors hover:border-white/12 hover:bg-white/4 md:p-5">
-                            <div className="flex items-center justify-between gap-3">
-                                <div className="flex min-w-0 items-center gap-3">
-                                    <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/8 bg-white/5 text-xs text-white/55">
-                                        {review.author_details.avatar_path
-                                            ? <img src={`https://image.tmdb.org/t/p/w185${review.author_details.avatar_path}`} alt="" className="h-full w-full object-cover" />
-                                            : (review.author_details.username || review.author_details.name || "?").slice(0, 1)}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <div className="truncate text-sm text-white/75">
-                                            {review.author_details.username || review.author_details.name}
+                <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
+                    <div className="grid gap-3 md:grid-cols-2">
+                        {(movieDetails?.reviews ?? []).slice(0, 6).map((review) => (
+                            <article key={review.id} className="rounded-xl border border-white/7 bg-white/2.5 p-4 transition-colors hover:border-white/12 hover:bg-white/4 md:p-5">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/8 bg-white/5 text-xs text-white/55">
+                                            {review.author_details.avatar_path
+                                                ? <img src={`https://image.tmdb.org/t/p/w185${review.author_details.avatar_path}`} alt="" className="h-full w-full object-cover" />
+                                                : (review.author_details.username || review.author_details.name || "?").slice(0, 1)}
                                         </div>
-                                        <div className="text-[10px] text-white/35">
-                                            Community review
+                                        <div className="min-w-0">
+                                            <div className="truncate text-sm text-white/75">
+                                                {review.author_details.username || review.author_details.name}
+                                            </div>
+                                            <div className="text-[10px] text-white/35">
+                                                Community review
+                                            </div>
                                         </div>
                                     </div>
+                                    {review.author_details.rating != null &&
+                                        <span className="shrink-0 rounded-md border border-amber-200/10 bg-amber-200/5 px-2 py-1 text-[10px] text-amber-100/65">
+                                            ★ {review.author_details.rating}/10
+                                        </span>
+                                    }
                                 </div>
-                                {review.author_details.rating != null &&
-                                    <span className="shrink-0 rounded-md border border-amber-200/10 bg-amber-200/5 px-2 py-1 text-[10px] text-amber-100/65">
-                                        ★ {review.author_details.rating}/10
-                                    </span>
-                                }
+                                <div className="review-content soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6">
+                                    <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.content) }} />
+                                </div>
+                            </article>
+                        ))}
+                        {!movieDetails?.reviews?.length && !movieDetails?.myReviews?.length &&
+                            <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
+                                No reviews available yet.
                             </div>
-                            <div className="review-content soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6">
-                                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.content) }} />
-                            </div>
-                        </article>
-                    ))}
-                    {!movieDetails?.reviews?.length && !movieDetails?.myReviews?.length &&
-                        <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
-                            No reviews available yet.
-                        </div>
-                    }
+                        }
+                    </div>
                 </div>
             </section>
 
@@ -1061,13 +1059,13 @@ const MovieDetailsPage = () => {
                     <span className="text-xs text-white/30">You may also like</span>
                 </div>
                 <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-                    {(movieDetails?.similar ?? []).slice(0, 10).map((similar) => (
+                    {(movieDetails?.similar ?? []).map((similar) => (
                         <div
                             key={similar.id}
                             onClick={() => handleOpenSimilarMovie(similar.id, similar.library_id)}
                             className="min-w-0 flex-col justify-start whitespace-normal rounded-xl group"
                         >
-                            <div className="cursor-pointer aspect-2/3 overflow-hidden w-full rounded-xl border border-white/8 bg-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30">
+                            <div className="cursor-pointer  aspect-2/3 overflow-hidden w-full rounded-xl border border-white/8 bg-white/5 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30">
                                 {similar.poster_path
                                     ? (
                                         <img
@@ -1087,16 +1085,18 @@ const MovieDetailsPage = () => {
                                 <span>
                                     {similar.release_date ? similar.release_date.slice(0, 4) : "Release date unknown"}
                                 </span>
-                                {similar.library_id ? (
-                                    <span className="inline-flex items-center gap-1 text-cyan-100/80">
-                                        <Film size={11} /> In library
-                                    </span>
 
-                                ) : (
-                                    <span className="inline-flex items-center gap-1 text-white/35">
-                                        <ExternalLink size={11} /> TMDB
-                                    </span>
-                                )}
+                                <span className="inline-flex items-center gap-1 text-cyan-100/80 cursor-pointer hover:text-cyan-100">
+                                    {similar.library_id ? (
+                                        <>
+                                            <Film size={11} /> In library
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ExternalLink size={11} /> TMDB
+                                        </>
+                                    )}
+                                </span>
                             </span>
                         </div>
                     ))}
@@ -1107,7 +1107,6 @@ const MovieDetailsPage = () => {
                     }
                 </div>
             </section>
-
             <Button
                 type="button"
                 variant="ghost"
@@ -1137,16 +1136,23 @@ const MovieDetailsPage = () => {
                     description="It seems that you have finished watching this movie. Do you want to add it to review it and log it?"
                     actionLabel="Review"
                     onAction={() => reviewButtonRef.current?.click()}
-                />)}
-            {continuePlayingAlertOpen && (
+                />
+            )}
+            {continuePlayingAlertProps.open && (
                 <ConfirmationAlert
-                    open={continuePlayingAlertOpen}
-                    onOpenChange={setContinuePlayingAlertOpen}
+                    open={continuePlayingAlertProps.open}
+                    onOpenChange={continuePlayingAlertProps.onOpenChange}
                     title="Continue watching?"
-                    description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(lastPlaytime || 0)})`}
+                    description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(movie?.lastPlaytime || 0)})`}
                     actionLabel="Continue"
-                    onAction={() => handlePlayMovie(true)}
-                    secondaryAction={{ label: "Restart", onSelect: () => handlePlayMovie(false) }}
+                    onAction={() => {
+                        continuePlayingAlertProps.onAction()
+                    }}
+                    secondaryAction={{
+                        label: "Restart", onSelect: () => {
+                            continuePlayingAlertProps.onSecondaryAction()
+                        }
+                    }}
                 />
             )}
             {openPosterSelection && (

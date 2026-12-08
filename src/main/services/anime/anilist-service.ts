@@ -1,4 +1,4 @@
-import { AnilistDetailsResponse, AnilistMedia, AnilistResponse, AnilistSearchResponse } from "../../types/anilist";
+import { AnilistCharacter, AniListConnection, AnilistCrew, AnilistDetailsResponse, AnilistMedia, AnilistRecommendation, AnilistResponse, AnilistReview, AnilistSearchResponse, ConnectionsResponse } from "../../types/anilist";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
 import { readSafeCache, writeSafeCache } from "../cache-service";
 import { getAnilistToken, logoutFromAnilist } from "./anilist-auth-service";
@@ -10,6 +10,7 @@ const ANIME_PAGE_SIZE = 50;
 type AnimeSearchResult = { id: number | null };
 
 const queue = createRequestQueue({
+    intervalMs: 0,
     onFailure: (error, delay, attempt, maxRetries) => {
         console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error)
     },
@@ -212,4 +213,195 @@ export function makeDetailsQuery(ids: number[]): string {
         query AnimeDetailsBatch($ids: [Int!]!) {
             ${pages.join("\n")}
         }`;
+}
+
+async function getAllPages<T>(mediaId: number, query: string, selectConnection: (media: Record<string, AniListConnection<T>>) => AniListConnection<T>): Promise<T[]> {
+    const result: T[] = [];
+    let page = 1;
+    let hasNextPage = true;
+
+    while (hasNextPage) {
+        const data = await requestAniList<ConnectionsResponse<T>>(query, { id: mediaId, page, perPage: 25 });
+
+        if (!data.Media) {
+            throw new Error(`AniList request failed: No media data returned for ID ${mediaId}`);
+        }
+
+        const connection = selectConnection(data.Media);
+
+        result.push(...connection.edges);
+        hasNextPage = connection.pageInfo.hasNextPage;
+        page++;
+    }
+
+    return result;
+}
+
+const CHARACTERS_QUERY = `
+    query AnimeCharacters($id: Int!, $page: Int!, $perPage: Int!) {
+        Media(id: $id, type: ANIME) {
+            characters(page: $page, perPage: $perPage) {
+                pageInfo {
+                    hasNextPage
+                }
+                edges {
+                    role
+                    node {
+                        id
+                        name {
+                            full
+                        }
+                        image {
+                            large
+                        }
+                        favourites
+                    }
+                    voiceActors(language: JAPANESE) {
+                        id
+                        name {
+                            full
+                        }
+                        image {
+                            large
+                        }
+                    }
+                }
+            }
+        }
+    }
+`;
+
+export async function getAnimeCharacters(anilistId: number): Promise<AnilistCharacter[]> {
+    const characters = await getAllPages<AnilistCharacter>(
+        anilistId,
+        CHARACTERS_QUERY,
+        (media) => media.characters,
+    );
+
+    await writeSafeCache<AnilistCharacter[]>("anime-characters", String(anilistId), characters);
+
+    return characters;
+}
+
+const CREW_QUERY = `
+    query AnimeCrew($id: Int!, $page: Int!, $perPage: Int!) {
+        Media(id: $id, type: ANIME) {
+            staff(page: $page, perPage: $perPage) {
+                pageInfo {
+                    hasNextPage
+                }
+                edges {
+                    role
+                    node {
+                        id
+                        name {
+                            full
+                        }
+                        image {
+                            large
+                        }
+                        favourites
+                    }
+                }
+            }
+        }
+    }
+`;
+
+
+
+export async function getAnimeCrew(anilistId: number): Promise<AnilistCrew[]> {
+    const crew = await getAllPages<AnilistCrew>(
+        anilistId,
+        CREW_QUERY,
+        (media) => media.staff,
+    );
+
+    await writeSafeCache<AnilistCrew[]>("anime-crew", String(anilistId), crew);
+
+    return crew;
+}
+
+const REVIEWS_QUERY = `
+    query AnimeReviews($id: Int!, $page: Int!, $perPage: Int!) {
+        Media(id: $id, type: ANIME) {
+            reviews(page: $page, perPage: $perPage, sort: [SCORE_DESC]) {
+                pageInfo {
+                    hasNextPage
+                }
+                edges {
+                    node {
+                        id
+                        score
+                        siteUrl
+                        summary
+                        user {
+                            id
+                            name
+                            avatar {
+                                large
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+`;
+
+export async function getAnimeReviews(anilistId: number): Promise<AnilistReview[]> {
+    const reviews = await getAllPages<AnilistReview>(
+        anilistId,
+        REVIEWS_QUERY,
+        (media) => media.reviews,
+    );
+
+    await writeSafeCache<AnilistReview[]>("anime-reviews", String(anilistId), reviews);
+
+    return reviews;
+}
+
+const RECOMMENDATIONS_QUERY = `
+    query AnimeRecommendations($id: Int!, $page: Int!, $perPage: Int!) {
+        Media(id: $id, type: ANIME) {
+            recommendations(
+                page: $page
+                perPage: $perPage
+                sort: [RATING_DESC]
+            ) {
+                pageInfo {
+                    hasNextPage
+                }
+                edges {
+                    node {
+                        mediaRecommendation {
+                            id
+                            title {
+                                romaji
+                                english
+                            }
+                            seasonYear
+                            coverImage {
+                                extraLarge
+                                large
+                            }
+                            siteUrl
+                        }
+                    }
+                }
+            }
+        }
+    }
+`;
+
+export async function getAnimeRecommendations(anilistId: number): Promise<AnilistRecommendation[]> {
+    const recommendations = await getAllPages<AnilistRecommendation>(
+        anilistId,
+        RECOMMENDATIONS_QUERY,
+        (media) => media.recommendations,
+    );
+
+    await writeSafeCache<AnilistRecommendation[]>("anime-recommendations", String(anilistId), recommendations);
+
+    return recommendations;
 }

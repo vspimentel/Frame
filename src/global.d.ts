@@ -2,7 +2,7 @@ import type { ResultResponse } from "./main/types/common";
 import type { LetterboxdImportResult } from "./main/types/letterboxd";
 import type { MovieDetails, MovieImage, PlaybackResult } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
-import type { FormattedTMDBImage, TMDBEpisode, TMDBEpisodeGroupDetails, TMDBMovieResult, TMDBSeason, TMDBSeasonDetails, TMDBTvShowResult } from "./main/types/tmdb";
+import type { FormattedTMDBImage, TMDBEpisode, TMDBEpisodeGroupDetails, TMDBMultiResult, TMDBMovieResult, TMDBSeason, TMDBSeasonDetails, TMDBTvShowResult } from "./main/types/tmdb";
 import type { AppConfig, MediaCounts } from "#types/common";
 import type { Movie } from "#types/movies";
 import type { Anime, AnimeEpisode } from "#types/anime";
@@ -47,6 +47,7 @@ declare global {
     getAnimeEpisodes: { animeId: number };
     getAnimeImages: { tmbdId: number; format: string; type: string };
     searchAnime: { query: string };
+    searchMedia: { query: string };
     getLocalEpisodeFiles: { animeId: number };
 
     // TV Shows services
@@ -84,9 +85,9 @@ declare global {
     changeAnimeImage: { animeId: number; imagePath: string; type: "poster" | "backdrop" };
     selectLocalAnimeImage: { animeId: number; sourcePath: string; type: "poster" | "backdrop" };
     changeAnime: { animeId: number; kitsuId: number };
-    changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string };
-    playAnimeEpisode: { animeId: number; episodeId: number };
-    markAnimeEpisodeAsWatched: { animeId: number; episodeId: number };
+    changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string, type: string };
+    playAnimeEpisode: { animeId: number; episodeId: number, continuePlaying: boolean };
+    markAnimeEpisodeAsWatched: { animeId: number; episodeId: number, tracking: boolean };
     changeAnimeEpisodeSource: { animeId: number; data: string };
 
     // Subtitles actions
@@ -142,6 +143,7 @@ declare global {
     getAnimeDetails: AnimeDetails | undefined;
     getAnimeEpisodes: AnimeEpisode[];
     getAnimeImages: FormattedTMDBImage[];
+    searchMedia: TMDBMultiResult[];
     searchAnime: AnilistMedia[];
     getLocalEpisodeFiles: string[];
 
@@ -239,6 +241,7 @@ declare global {
     getAnimeEpisodes: (animeId: number) => Promise<AnimeEpisode[]>;
     getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
     searchAnime: (query: string) => Promise<AnilistMedia[]>;
+    searchMedia: (query: string) => Promise<TMDBMultiResult[]>;
     getLocalEpisodeFiles: (animeId: number) => Promise<string[]>;
 
 
@@ -277,9 +280,9 @@ declare global {
     changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => Promise<ResultResponse>;
     selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => Promise<ResultResponse>;
     changeAnime: (animeId: number, kitsuId: number) => Promise<ResultResponse>;
-    changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string) => Promise<ResultResponse>;
-    playAnimeEpisode: (animeId: number, episodeId: number) => Promise<ResultResponse>;
-    markAnimeEpisodeAsWatched: (animeId: number, episodeId: number) => Promise<ResultResponse>;
+    changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => Promise<ResultResponse>;
+    playAnimeEpisode: (animeId: number, episodeId: number, continuePlaying: boolean) => Promise<ResultResponse>;
+    markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => Promise<ResultResponse>;
     changeAnimeEpisodeSource: (animeId: number, data: string) => Promise<ResultResponse>;
 
     // Subtitles actions

@@ -1,9 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 
-/**
- * Fetches movies based on a search title using React Query.
- * @param {string} query - The query to search for movies.
- */
 export function useSearchAnime(query: string) {
     return useQuery({
         queryKey: ["animeSearch", query],

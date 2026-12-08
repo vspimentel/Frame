@@ -150,7 +150,7 @@ function retryDelay(response: Response | undefined, attempt: number): number {
 
 export function createRequestQueue(options: RequestQueueOptions = {}) {
 
-  const { intervalMs = 2000, maxRetries = 5, onFailure, onLimitReached, onError } = options;
+  const { intervalMs = 1000, maxRetries = 5, onFailure, onLimitReached, onError } = options;
 
   let queue: Promise<void> = Promise.resolve();
   let nextRequestAt = 0;
@@ -220,4 +220,8 @@ export function getMostFrequent(items: string[]): string | null {
   }
 
   return mostFrequent;
+}
+
+export function unpackedPath(p: string): string {
+  return p.replace("app.asar", "app.asar.unpacked");
 }

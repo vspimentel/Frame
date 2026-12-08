@@ -22,5 +22,9 @@
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true
   },
-  "npmRebuild": false
+  "npmRebuild": false,
+  "asarUnpack": [
+    "node_modules/ffmpeg-static/**",
+    "node_modules/ffprobe-static/**"
+  ]
 }

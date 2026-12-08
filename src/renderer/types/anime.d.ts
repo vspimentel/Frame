@@ -30,6 +30,8 @@ export type Anime = {
     originalBackdrop: string | null,
     backdropFilename: string | null,
     duration: number | null,
+    metadataRead: number;
+    repeated: number;
 }
 
 export type AnimeUnlisted = {

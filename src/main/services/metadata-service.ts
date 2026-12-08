@@ -3,12 +3,15 @@ import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import ffprobeStatic from "ffprobe-static";
+import ffmpegStatic from "ffmpeg-static";
 import { ProbeData } from "../types/ffmpeg";
 import path from "node:path";
 import { franc } from "franc";
 import langs from "langs";
 import { getConfig } from "./config-service";
 import { PlaybackResult, VideoMetadata } from "../types/common";
+import { ensureDirectory, hash, pathToCacheURL, unpackedPath } from "../utils/common";
+import { cacheRoot } from "./cache-service";
 
 const config = getConfig();
 
@@ -19,7 +22,8 @@ const CHUNK_SIZE = 65536;
 export async function getVideoMetadata(folder: string, videoFile: string): Promise<VideoMetadata> {
     const filePath = path.join(folder, videoFile);
 
-    const ffprobePath = ffprobeStatic.path;
+    const ffprobePath = unpackedPath(ffprobeStatic.path);
+
     if (!ffprobePath) throw new Error("FFProbe binary not found");
 
     const [{ stdout }, file] = await Promise.all([
@@ -45,6 +49,7 @@ export async function getVideoMetadata(folder: string, videoFile: string): Promi
     if (!video || !audio) throw new Error("Video or audio stream not found");
 
     const videoResolution = getResolutionTag(video.height);
+    const duration = video.duration ? parseFloat(video.duration) : undefined;
     const videoCodec = video.codec_name ? video.codec_name.trim().toUpperCase() : undefined;
     const audioCodecs = [...new Set(
         audio.flatMap(stream =>
@@ -87,6 +92,7 @@ export async function getVideoMetadata(folder: string, videoFile: string): Promi
             width: video.width,
             height: video.height
         },
+        duration: duration,
         videoCodec: videoCodec,
         audioCodecs: audioCodecs,
         audioLanguages: audioLanguages,
@@ -155,13 +161,11 @@ export function ohash(filepath: string): string {
     let hash = BigInt(filesize);
     const buf = Buffer.alloc(8);
 
-    // Hash first 64KB
     for (let i = 0; i < CHUNK_SIZE / 8; i++) {
         fsSync.readSync(fd, buf, 0, 8, i * 8);
         hash = (hash + buf.readBigUInt64LE(0)) & 0xFFFFFFFFFFFFFFFFn;
     }
 
-    // Hash last 64KB
     const tailOffset = Math.max(0, filesize - CHUNK_SIZE);
     for (let i = 0; i < CHUNK_SIZE / 8; i++) {
         fsSync.readSync(fd, buf, 0, 8, tailOffset + i * 8);
@@ -215,4 +219,54 @@ export function trackVLC(child: ChildProcess, port: number, password: string, st
         child.once("exit", done);
         child.once("error", done);
     });
+}
+
+let current: AbortController | null = null;
+
+export async function getFramePreview(filePath: string, seconds: number): Promise<string | null> {
+    current?.abort();
+
+    if (!ffmpegStatic) throw new Error("ffmpeg binary not found");
+    const ffmpegPath = unpackedPath(ffmpegStatic);
+
+    const controller = (current = new AbortController());
+
+    try {
+        const { stdout } = await execFileAsync(ffmpegPath, [
+            "-v", "error",
+            "-ss", seconds.toFixed(2),
+            "-i", filePath,
+            "-frames:v", "1",
+            "-vf", "scale=640:-2",
+            "-q:v", "4",
+            "-f", "image2pipe", "-vcodec", "mjpeg", "pipe:1",
+        ], { encoding: "buffer", maxBuffer: 20 * 1024 * 1024, signal: controller.signal });
+
+        return `data:image/jpeg;base64,${stdout.toString("base64")}`;
+    } catch (error) {
+        if (controller.signal.aborted) return null;
+        throw error;
+    }
+}
+
+export async function saveFrame(filePath: string, seconds: number, mediaId: number, type: string): Promise<string> {
+
+    if (!ffmpegStatic) throw new Error("ffmpeg binary not found");
+    const ffmpegPath = unpackedPath(ffmpegStatic);
+
+    const dir = path.join(cacheRoot(), "images", type);
+    await ensureDirectory(dir);
+    const dest = path.join(dir, `${hash(mediaId.toString())}.jpg`);
+
+    await execFileAsync(ffmpegPath, [
+        "-v", "error", "-y",
+        "-ss", seconds.toFixed(2),
+        "-i", filePath,
+        "-frames:v", "1",
+        "-vf", "scale=1280:-2",
+        "-q:v", "2",
+        dest,
+    ]);
+
+    return pathToCacheURL(dest);
 }
