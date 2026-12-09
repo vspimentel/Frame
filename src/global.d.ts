@@ -8,7 +8,7 @@ import type { Movie } from "#types/movies";
 import type { Anime, AnimeEpisode } from "#types/anime";
 import type { AnimeDetails } from "./main/types/anime";
 import type { Activity } from "#types/history";
-import type { AnilistMedia } from "./main/types/anilist";
+import type { AnilistImportResult, AnilistMedia } from "./main/types/anilist";
 
 declare module "*.css";
 
@@ -65,6 +65,7 @@ declare global {
     isLoggedInToAnilist: void;
     loginToAnilist: void;
     logoutFromAnilist: void;
+    importDataFromAnilist: void;
 
     // Activity services
     getActivities: { page: number; pageSize: number, filters: string };
@@ -162,6 +163,7 @@ declare global {
     isLoggedInToAnilist: string | null;
     loginToAnilist: string | null;
     logoutFromAnilist: void;
+    importDataFromAnilist: AnilistImportResult;
 
     // Activity services
     getActivities: Activity[];
@@ -260,6 +262,7 @@ declare global {
     isLoggedInToAnilist: () => Promise<string | null>;
     loginToAnilist: () => Promise<string | null>;
     logoutFromAnilist: () => Promise<void>;
+    importDataFromAnilist: () => Promise<AnilistImportResult>;
 
     // Activity services
     getActivities: (page: number, pageSize: number, filters: string) => Promise<Activity[]>;

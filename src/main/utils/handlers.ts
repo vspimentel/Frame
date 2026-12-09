@@ -126,9 +126,9 @@ function findOrCreateAnime(anilistId: number, title: string, poster_path?: strin
     };
 }
 
-function findAnime(where: (table: typeof Anime) => SQL | undefined) {
+function findAnime(where: (table: typeof Anime | typeof AnimeUnlisted) => SQL | undefined) {
     const anime = getAnime(where(Anime));
-    if (!anime) return getAnimeUnlisted(where(Anime));
+    if (!anime) return getAnimeUnlisted(where(AnimeUnlisted));
     return anime;
 }
 

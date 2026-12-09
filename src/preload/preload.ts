@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld("electron", {
   isLoggedInToAnilist: () => ipcInvoke("isLoggedInToAnilist"),
   loginToAnilist: () => ipcInvoke("loginToAnilist"),
   logoutFromAnilist: () => ipcInvoke("logoutFromAnilist"),
+  importDataFromAnilist: () => ipcInvoke("importDataFromAnilist"),
 
   // Activity services
   getActivities: (page: number, pageSize: number, filters: string) => ipcInvoke("getActivities", { page, pageSize, filters }),

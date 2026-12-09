@@ -19,9 +19,9 @@ export type Media =
     | AnimeUnlisted
 
 export type ActivityEpisode = {
-    id: string;
+    id?: string;
     number: string;
-    title: string;
+    title?: string;
 }
 
 export type Activity = {

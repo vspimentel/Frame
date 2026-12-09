@@ -26,6 +26,7 @@ export const Anime = sqliteTable("anime", {
     originalPoster: text("original_poster"),
     posterFilename: text("poster_filename"),
     studios: text("studios"),
+    status: text("status"),
     backdrop: text("backdrop"),
     originalBackdrop: text("original_backdrop"),
     backdropFilename: text("backdrop_filename"),

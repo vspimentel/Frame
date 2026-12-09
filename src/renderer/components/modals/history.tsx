@@ -34,6 +34,10 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
     const reviewSiteId = activity.category === "movie" ? activity.letterboxdId :
         activity.category === "anime" ? activity.anilistId : undefined;
 
+    const episodeList = activity.episodes?.filter((episode) => !!episode.id);
+
+    const addEpisodeList = activity.kind === "episodes-watched" && episodeList
+
     return (
         <article className="flex gap-3 rounded-xl border border-white/8 bg-white/2.5 p-3 sm:gap-4 sm:p-3.5">
             <div className="aspect-2/3 w-18 shrink-0 self-start overflow-hidden rounded-lg bg-white/5">
@@ -88,14 +92,14 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                 </div>
                 <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title!}>{activity.media.title}</h3>
                 <p className="mt-1 text-[11px] text-white/45">{createDescription(activity)}</p>
-                {activity.kind === "episodes-watched" && activity.episodes && (
-                    <ol aria-label="Watched episodes" className="mt-2 ml-0.5">
-                        {activity.episodes.map((episode, index) => (
+                {addEpisodeList && (
+                    <ol className="mt-2 ml-0.5">
+                        {episodeList.map((episode, index) => (
                             <li key={episode.id} className="relative min-h-6 pb-1 pl-4 last:pb-0">
                                 {index < activity.episodes!.length - 1 && (
-                                    <span aria-hidden="true" className="absolute -bottom-2 left-[2.5px] top-2.75 w-px bg-cyan-100/20" />
+                                    <span className="absolute -bottom-2 left-[2.5px] top-2.75 w-px bg-cyan-100/20" />
                                 )}
-                                <span aria-hidden="true" className="absolute left-0 top-1.25 size-1.5 rounded-full bg-cyan-100/70 ring-2 ring-zinc-900" />
+                                <span className="absolute left-0 top-1.25 size-1.5 rounded-full bg-cyan-100/70 ring-2 ring-zinc-900" />
                                 <p className="flex min-w-0 items-baseline gap-1.5 truncate text-[11px] leading-4">
                                     <span className="shrink-0 font-medium tabular-nums text-white/65">{episode.number}</span>
                                     <span className="truncate text-white/50" title={episode.title}>{episode.title}</span>

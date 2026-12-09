@@ -14,7 +14,7 @@ import { deleteEpisodes, saveEpisodes } from "../database/services/episode-db-se
 import { Episode, NewEpisode } from "../database/schema/episodes";
 import { getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { getVideoMetadata, trackVLC } from "../services/metadata-service";
-import { getAnilistUser, getLatestListActivity, markEpisodeWatched } from "../services/anime/anilist-auth-service";
+import { getAnilistUser, getLatestListActivity, updateProgress } from "../services/anime/anilist-auth-service";
 import { getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -93,32 +93,53 @@ export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, e
     }
 }
 
+function computeProgress(anime: Anime, episodeNumber: number) {
+    const total = anime.episodes ?? Infinity;
+    const finished = episodeNumber >= total;
+
+    return {
+        status: (finished ? "completed" : (anime.status || "watching")),
+        progress: episodeNumber,
+        repeat: finished && anime.status === "rewatching" ? anime.repeated + 1 : anime.repeated,
+    };
+}
+
 export async function markAnimeEpisodeWatched(animeId: number, episodeId: number, tracking: boolean): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));
     const episode = getEpisodes(eq(Episode.id, episodeId)).find((item) => item.mediaId === animeId && item.type === "anime");
-    const userId = (await getAnilistUser())?.id;
 
     if (!anime || !episode) {
         return { success: false, message: "Anime episode not found." };
     }
 
+    let progressAnime = anime;
+    if (tracking && anime.status === "completed") {
+        progressAnime = { ...anime, status: "rewatching", episodesWatched: 0 };
+    }
+
     const now = new Date().toISOString();
     updateEpisode(episode.id, { lastPlaytime: 0, lastWatched: now });
 
+    const next = tracking && episode.number ? computeProgress(progressAnime, episode.number) : null;
+
     updateAnime(animeId, {
         lastWatched: now,
-        ...(tracking && { episodesWatched: anime.episodesWatched + 1, })
+        ...(next && { status: next.status, episodesWatched: next.progress, repeat: next.repeat })
     });
 
     let anilistActivity: AnilistActivity | null = null;
 
-    if (tracking && anime.anilistId && anime.episodes && episode.number && userId) {
+    if (next && anime.anilistId) {
         try {
-            await markEpisodeWatched(anime.anilistId, episode.number, anime.episodes);
-            anilistActivity = await getLatestListActivity(userId);
+            await updateProgress(anime.anilistId, next);
+            const userId = (await getAnilistUser())?.id;
+            if (userId) {
+                anilistActivity = await getLatestListActivity(userId);
+            }
         }
         catch (error) {
             console.error("Failed to update AniList episode progress:", error);
+            return { success: false, message: error instanceof Error ? error.message : "Failed to update AniList progress." };
         }
     }
 
@@ -128,7 +149,7 @@ export async function markAnimeEpisodeWatched(animeId: number, episodeId: number
         number: episode.number,
     }
 
-    const lastActivity = tracking ? getLastActivity(and(
+    const lastActivity = next ? getLastActivity(and(
         eq(Activity.kind, "episodes-watched"),
         eq(Activity.category, "anime")
     )) : null;

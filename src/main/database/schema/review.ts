@@ -8,7 +8,8 @@ export const Review = sqliteTable("reviews", {
     date: text("date").notNull(),
     rating: real("rating"),
     review: text("review"),
-    letterboxdId: text("letterboxd_id")
+    letterboxdId: text("letterboxd_id"),
+    anilistId: integer("anilist_id")
 });
 
 export type Review = typeof Review.$inferSelect;

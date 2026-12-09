@@ -95,15 +95,27 @@ export async function logoutFromAnilist(): Promise<void> {
 }
 
 const SAVE_ENTRY = `
-    mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus) {
-        SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: $status) {
-            id progress status
+    mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus, $repeat: Int) {
+        SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: $status, repeat: $repeat) {
+            id progress status repeat
         }
     }`;
 
-export async function markEpisodeWatched(anilistId: number, episode: number, totalEpisodes: number) {
-    const status = episode >= totalEpisodes ? "COMPLETED" : "CURRENT";
-    await requestAniList(SAVE_ENTRY, { mediaId: anilistId, progress: episode, status });
+
+const ANILIST_STATUS: Record<string, string> = {
+    watching: "CURRENT",
+    completed: "COMPLETED",
+    rewatching: "REPEATING",
+}
+
+export async function updateProgress(anilistId: number, entry: { progress: number; status: string; repeat: number }) {
+    const status = ANILIST_STATUS[entry.status.toLowerCase()] ?? "CURRENT";
+    await requestAniList(SAVE_ENTRY, {
+        mediaId: anilistId,
+        progress: entry.progress,
+        status,
+        repeat: entry.repeat,
+    });
 }
 
 const LATEST_ACTIVITY = `

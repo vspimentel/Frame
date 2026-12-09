@@ -20,7 +20,7 @@ import { getMediaCounts } from './services/general-service';
 import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList, getLocalEpisodeFiles } from './services/anime/anime-service';
 import { changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, selectLocalAnimeImage } from './actions/anime';
 import { searchTvShows } from './services/tv/tmdb-tv-service';
-import { searchAnime } from './services/anime/anilist-service';
+import { importDataFromAnilist, searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
 import { isLoggedInToAnilist, loginToAnilist, logoutFromAnilist } from './services/anime/anilist-auth-service';
 import { getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowSeasons } from './services/tv/tv-service';
@@ -116,6 +116,7 @@ async function createWindow() {
   ipcMainHandle("isLoggedInToAnilist", async () => await isLoggedInToAnilist());
   ipcMainHandle("loginToAnilist", async () => await loginToAnilist(win));
   ipcMainHandle("logoutFromAnilist", async () => await logoutFromAnilist());
+  ipcMainHandle("importDataFromAnilist", async () => await importDataFromAnilist());
 
   // Activity services
   ipcMainHandle("getActivities", async (args) => await getActivities(args.page, args.pageSize, args.filters))

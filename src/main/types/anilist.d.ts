@@ -16,6 +16,16 @@ export type AnilistDetailsResponse = {
     [page: string]: { media: AnilistMedia[] };
 }
 
+type AnilistExtrasConnection = {
+    pageInfo: { hasNextPage: boolean };
+    edges?: unknown[];
+    nodes?: unknown[]
+};
+
+export type AnilistExtrasResponse = {
+    Media: Record<string, AnilistExtrasConnection>;
+}
+
 export type AnilistMedia = {
     id: number;
     title?: {
@@ -34,11 +44,7 @@ export type AnilistMedia = {
     };
     bannerImage?: string;
     duration?: number;
-    studios?: {
-        nodes?: {
-            name?: string;
-        }[];
-    }
+    studios?: { nodes?: { name?: string }[] };
 }
 
 export type AnilistUserResponse = {
@@ -50,7 +56,6 @@ export type AnilistUser = {
     name: string
 };
 
-
 export type AnilistActivityResponse = {
     Page: {
         activities: AnilistActivity[]
@@ -60,20 +65,20 @@ export type AnilistActivityResponse = {
 export type AnilistActivity = {
     id: number;
     status: string;
-    progress: string | null;
+    progress?: string;
     createdAt: number
+    media?: {
+        id: number;
+        title: { romaji?: string; english?: string };
+        coverImage: { large?: string }
+    };
 }
 
-
-export type AniListConnection<T> = {
-    edges: T[];
-    pageInfo: {
-        hasNextPage: boolean;
-    };
-};
-
-export type ConnectionsResponse<T> = {
-    Media: Record<string, AniListConnection<T>> | null;
+export type AnimeExtras = {
+    characters: AnilistCharacter[];
+    staff: AnilistCrew[];
+    reviews: AnilistReview[];
+    recommendations: AnilistRecommendation[];
 };
 
 export type AnilistCharacter = {
@@ -81,13 +86,12 @@ export type AnilistCharacter = {
     node: {
         id: number;
         name: { full?: string };
-        image: { large?: string };
-        favourites: number;
+        image: { medium?: string };
     };
     voiceActors: {
         id: number;
         name: { full?: string };
-        image: { large?: string };
+        image: { medium?: string };
     }[];
 };
 
@@ -96,39 +100,59 @@ export type AnilistCrew = {
     node: {
         id: number;
         name: { full?: string };
-        image: { large?: string };
-        favourites: number;
+        image: { medium?: string };
     };
 };
 
 export type AnilistReview = {
-    node: {
-        id: number;
-        score?: number;
-        siteUrl: string;
-        summary?: string;
-        user?: {
-            id: number;
-            name: string;
-            avatar: { large?: string };
-        };
+    id: number;
+    summary?: string;
+    score: number;
+    siteUrl: string;
+    user?: {
+        name: string;
+        avatar: { medium?: string };
     };
 };
 
 type AnilistRecommendation = {
-    node: {
-        mediaRecommendation: {
-            id: number;
-            title: {
-                romaji?: string;
-                english?: string;
-            };
-            coverImage: {
-                extraLarge?: string;
-            };
-            seasonYear?: number;
-            siteUrl: string;
-            library_id: number;
+    mediaRecommendation: {
+        id: number;
+        title: {
+            romaji?: string;
+            english?: string;
         };
+        coverImage: {
+            extraLarge?: string;
+        };
+        seasonYear?: number;
+        siteUrl: string;
+        library_id: number;
     };
+};
+
+export type AnilistImportResponse = {
+    activities?: {
+        pageInfo: { hasNextPage: boolean };
+        activities: AnilistActivity[]
+    };
+    lists?: {
+        hasNextChunk: boolean;
+        lists: { entries: AnilistListEntry[] }[]
+    };
+};
+
+export type AnilistListEntry = {
+    mediaId: number;
+    progress: number;
+    score?: number;
+    notes?: string;
+    repeat?: number;
+    updatedAt?: number;
+    createdAt: number;
+}
+
+export type AnilistImportResult = {
+    importedActivities: number;
+    importedEntries: number
 };

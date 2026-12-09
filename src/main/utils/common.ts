@@ -225,3 +225,9 @@ export function getMostFrequent(items: string[]): string | null {
 export function unpackedPath(p: string): string {
   return p.replace("app.asar", "app.asar.unpacked");
 }
+
+export function toISO(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}

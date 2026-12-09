@@ -3,7 +3,7 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import fs from "node:fs/promises";
 import { parse } from "csv-parse/sync";
-import { normalizeTitle } from "../../utils/common";
+import { normalizeTitle, toISO } from "../../utils/common";
 import { getMovie, getMovies, updateMovie } from "../../database/services/movie-db-service";
 import { ResultResponse } from "../../types/common";
 import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSavePayload, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
@@ -31,14 +31,7 @@ export const PARTITION = "persist:letterboxd";
 const ses = () => session.fromPartition(PARTITION);
 
 const toStoredRating = (rating: string | number) => Number(rating) * 2 * 10;
-
 const titleKey = (title: string) => normalizeTitle(title).toLowerCase();
-
-function toISO(value?: string): string | null {
-    if (!value) return null;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
 
 async function getLetterboxdUsername(): Promise<string | null> {
     const [cookie] = await ses().cookies.get({ url: SITE, name: USERNAME_COOKIE });
@@ -102,7 +95,7 @@ function extractRowsFromCSVFile<T>(zipPath: string, fileName: string): T[] {
     return parse(text, { columns: true, skip_empty_lines: true, bom: true }) as T[];
 }
 
-async function matchAndUpdateRatings(file: string): Promise<number> {
+async function importAndUpdateRatings(file: string): Promise<number> {
     const movies = getMovies();
     const ratings = extractRowsFromCSVFile<RatingRow>(file, "ratings.csv");
 
@@ -119,6 +112,7 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
     for (const movie of movies) {
         const keys = new Set([movie.title, movie.originalTitle].filter((t): t is string => !!t).map(titleKey));
         const candidates = [...keys].flatMap((key) => index.get(key) ?? []);
+
         if (!candidates.length) continue;
 
         const movieYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : NaN;
@@ -135,9 +129,8 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
         if (!pick) continue;
 
         const newRating = toStoredRating(pick.Rating);
-        if (Number.isNaN(newRating) || movie.rating === newRating) continue;
 
-        console.log(`Updating rating for ${movie.title} (${movieYear}) from ${movie.rating} to ${newRating}`);
+        if (Number.isNaN(newRating) || movie.rating === newRating) continue;
 
         const lastReview = getReviewsForMedia(movie.id, movie.tmbdId || movie.id)
             .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
@@ -148,7 +141,7 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
                 mediaApiId: movie.tmbdId,
                 type: "movie",
                 letterboxdId: pick["Letterboxd URI"].split("/").filter(Boolean).pop() || null,
-                date: toISO(pick.Date) ?? new Date().toISOString(),
+                date: toISO(pick.Date) || new Date().toISOString(),
                 rating: newRating,
                 review: null,
             });
@@ -161,7 +154,7 @@ async function matchAndUpdateRatings(file: string): Promise<number> {
     return updated;
 }
 
-async function searchAndUpdateActivities(file: string): Promise<number> {
+async function importAndUpdateActivities(file: string): Promise<number> {
     const activityRows = extractRowsFromCSVFile<ActivityRow>(file, "diary.csv");
     const reviewRows = extractRowsFromCSVFile<ReviewRow>(file, "reviews.csv");
 
@@ -197,8 +190,8 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         ? []
         : [...localActivities.values()].filter((a) => !remoteActivities.has(a.letterboxdId!));
 
-    const activitiesToCreate = activityRows.filter((r) => {
-        const id = extractId(r["Letterboxd URI"]);
+    const activitiesToCreate = activityRows.filter((a) => {
+        const id = extractId(a["Letterboxd URI"]);
         return id && !localActivities.has(id);
     });
 
@@ -233,16 +226,16 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
 
     for (const row of activityRows) {
         const letterboxdId = extractId(row["Letterboxd URI"]);
-        if (!letterboxdId) continue;
-
         const date = toISO(row.Date);
-        if (!date) continue;
+
+        if (!date || !letterboxdId) continue;
 
         const reviewRow = remoteReviews.get(letterboxdId);
+
         const rating = reviewRow?.Rating ? toStoredRating(reviewRow.Rating) :
             row.Rating ? toStoredRating(row.Rating) : null;
         const text = reviewRow?.Review || null;
-        const hasRemoteReview = rating !== null || text !== null;
+        const hasRemoteReview = !rating || !text;
 
         const localActivity = localActivities.get(letterboxdId);
 
@@ -271,7 +264,6 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
 
             if (!hasRemoteReview) {
                 if (localActivity.reviewId) {
-                    console.log(`Deleting review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     if (localReview) deleteReview(localReview.id);
                     updateActivity(localActivity.id, { reviewId: null });
                     handler.onReviewDeleted(mediaId, localActivity.mediaApiId);
@@ -279,13 +271,11 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
                 }
             } else if (localReview) {
                 if (localReview.rating !== rating || (localReview.review || null) !== text) {
-                    console.log(`Updating review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                     updateReview(localReview.id, { rating, review: text });
                     handler.onReviewSaved(mediaId, localActivity.mediaApiId, rating);
                     changed = true;
                 }
             } else {
-                console.log(`Creating review for ${resolved.media.title} (Letterboxd ID: ${letterboxdId})`);
                 const newReview = saveReview({
                     mediaId,
                     type: "movie",
@@ -308,8 +298,6 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
         if (!result) continue;
 
         const { media: movie } = handler.findOrCreate(result.id, result.title, result.poster_path);
-
-        console.log(`Creating activity for ${movie.title} (Letterboxd ID: ${letterboxdId})`);
 
         const newReview = hasRemoteReview
             ? saveReview({
@@ -353,11 +341,11 @@ async function searchAndUpdateActivities(file: string): Promise<number> {
             eq(Activity.mediaId, activity.mediaId),
             activity.mediaApiId ? eq(Activity.mediaApiId, activity.mediaApiId) : undefined,
         ));
+
         if (remaining.length === 0) {
             handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
         }
 
-        console.log(`Deleted activity ${activity.id} (Letterboxd ID: ${activity.letterboxdId})`);
         updated++;
     }
 
@@ -411,8 +399,8 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
                     if (state === "completed" && !finished) {
                         downloaded = true;
                         if (!win.isDestroyed()) win.close();
-                        const importedActivities = await searchAndUpdateActivities(target);
-                        const importedRatings = await matchAndUpdateRatings(target);
+                        const importedActivities = await importAndUpdateActivities(target);
+                        const importedRatings = await importAndUpdateRatings(target);
                         finish(importedRatings, importedActivities);
                     } else {
                         finish(0, 0);
@@ -434,7 +422,7 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
     });
 }
 
-const LOAD_TIMEOUT_MS = 30_000;
+const LOAD_TIMEOUT_MS = 10000;
 
 function navigate(win: BrowserWindow, url: string): Promise<void> {
     return new Promise((resolve, reject) => {

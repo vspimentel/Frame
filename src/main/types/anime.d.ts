@@ -9,10 +9,11 @@ export type AnimeFolder = {
 
 export type AnimeDetails = {
     anime: Anime;
-    characters: AnilistCharacter[];
-    crew: AnilistCrew[];
-    reviews: AnilistReview[];
-    recommendations: AnilistRecommendation[];
+    myReviews: Review[];
+    characters?: AnilistCharacter[];
+    crew?: AnilistCrew[];
+    reviews?: AnilistReview[];
+    recommendations?: AnilistRecommendation[];
 }
 
 export type AnimeRawMapping = {

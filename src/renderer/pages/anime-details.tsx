@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2, Pencil, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { useGetAnimeDetails } from "#hooks/services/anime/useGetAnimeDetails";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
-import { formatDateShort, formatMinutes, formatSeconds, getLanguageName, getMostFrequent, safeParse, showToast } from "#utils/common";
+import { calculateRating, formatDate, formatDateShort, formatMinutes, formatSeconds, getLanguageName, getMostFrequent, safeParse, showToast } from "#utils/common";
 import DOMPurify from "dompurify";
 import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
 import AnimeBackgroundSelectionModal from "#components/modals/anime/background-selection";
@@ -24,17 +24,7 @@ import prettyBytes from "pretty-bytes";
 import { AnilistCharacter, AnilistCrew, AnilistRecommendation, AnilistReview } from "../../main/types/anilist";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
-function EpisodeStreamMetadata({
-    episode,
-    commonResolution,
-    selectedAudioLanguage,
-    selectedSubtitleLanguage,
-}: {
-    episode: AnimeEpisode;
-    commonResolution: string;
-    selectedAudioLanguage: string;
-    selectedSubtitleLanguage: string;
-}) {
+function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguage, selectedSubtitleLanguage }: { episode: AnimeEpisode; commonResolution: string; selectedAudioLanguage: string; selectedSubtitleLanguage: string; }) {
     const video = safeParse<{ width: number; height: number; tag: string }>(episode.resolution, { width: 0, height: 0, tag: "Unknown" });
     const resolutionTag = video.tag || "Unknown";
 
@@ -103,16 +93,14 @@ const AnimeDetailsPage = () => {
 
     const { data: episodes, isLoading: isLoadingEpisodes } = useGetAnimeEpisodes(animeId ? parseInt(animeId) : 0);
 
-    const { movieEpisode, movieProgress, filesize, totalFilesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch } = useMemo(() => {
-
+    const { movieEpisode, movieProgress, filesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch } = useMemo(() => {
 
         const movieEpisode = isMovie ? episodes?.[0] : undefined;
         const movieProgress = isMovie && movieEpisode?.duration && movieEpisode.duration > 0 && movieEpisode.lastPlaytime
             ? Math.min(100, Math.round((movieEpisode.lastPlaytime / movieEpisode.duration) * 100))
             : 0;
 
-        const filesize = episodes?.length ? episodes.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0) / episodes.length : 0;
-        const totalFilesize = episodes?.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0) ?? 0;
+        const filesize = episodes?.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0) ?? 0;
         const extension = getMostFrequent(episodes?.map(ep => ep.filename?.split('.').pop() ?? "Unknown") ?? [])?.toLocaleUpperCase();
 
         const resolution = safeParse<{ width: number, height: number, tag: string }>(getMostFrequent(episodes?.map(ep => ep.resolution ?? "{}") ?? []) || "null", { width: 0, height: 0, tag: "unknown" });
@@ -141,7 +129,7 @@ const AnimeDetailsPage = () => {
 
         const hasEpisodeListMismatch = !isMovie && (episodes?.length === 0 || anime?.episodes !== episodes?.length);
 
-        return { movieEpisode, movieProgress, filesize, totalFilesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch };
+        return { movieEpisode, movieProgress, filesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch };
     }, [episodes])
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
@@ -439,9 +427,17 @@ const AnimeDetailsPage = () => {
                                     <Button
                                         type="button"
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950`}
+                                        disabled={!!playingEpisode}
                                         onClick={handleWatchAnime}
                                     >
-                                        <Play size={16} fill="currentColor" /> {anime.episodesWatched === 0 ? "Start watching" : anime.repeated > 0 && anime.episodesWatched === anime.episodes ? "Start rewatch" : "Continue watching"}
+                                        <Play size={16} fill="currentColor" /> {playingEpisode
+                                            ? "Watching..."
+                                            : anime.episodesWatched === 0
+                                                ? "Start watching"
+                                                : anime.episodesWatched == anime.episodes
+                                                    ? "Start rewatch"
+                                                    : "Continue watching"
+                                        }
                                     </Button>
                                     {anime.folder ? (
                                         <Button
@@ -462,7 +458,7 @@ const AnimeDetailsPage = () => {
                                         {anime.rating ? (
                                             <div className="flex h-full items-center gap-2 border-r border-emerald-200/10 px-3">
                                                 <Star size={14} fill="currentColor" className="text-amber-100/80" />
-                                                <span className="text-sm font-medium tabular-nums text-white/80">{anime.rating}</span>
+                                                <span className="text-sm font-medium tabular-nums text-white/80">{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}</span>
                                                 <span className="text-[9px] uppercase tracking-[0.12em] text-white/35">Your rating</span>
                                             </div>
                                         ) : (
@@ -471,7 +467,7 @@ const AnimeDetailsPage = () => {
                                                 <span className="text-xs font-medium text-white/45">Not rated</span>
                                             </div>
                                         )}
-                                        {config?.moviePreferences.reviewWith === "local" ? (
+                                        {config?.animePreferences.reviewWith === "local" ? (
                                             <Button
                                                 type="button" variant="ghost"
                                                 className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
@@ -720,10 +716,10 @@ const AnimeDetailsPage = () => {
                                 )}
                             </div>
                             {[
-                                [HardDrive, "Filesize", `${filesize ? `${isMovie ? `${prettyBytes(filesize ?? 0)} (${extension})` : `${prettyBytes(filesize ?? 0)}/EP (${prettyBytes(totalFilesize ?? 0)})`}` : "No data"}`],
-                                [Video, "Resolution", `${resolution ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No data"}`],
-                                [Clapperboard, "Video codec", `${videoCodec ? `${videoCodec}` : "No data"}`],
-                                [Headphones, "Audio codec", `${audioCodecs ? `${audioCodecs.join(", ")}` : "No data"}`]
+                                [HardDrive, "Filesize", (!filesize ? "No data" : isMovie ? `${prettyBytes(filesize)} (${extension})` : `${prettyBytes(filesize)} (${episodes?.length} eps)`)],
+                                [Video, "Resolution", (resolution ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No data")],
+                                [Clapperboard, "Video codec", (videoCodec ? `${videoCodec}` : "No data")],
+                                [Headphones, "Audio codec", (audioCodecs ? `${audioCodecs.join(", ")}` : "No data")]
                             ].map(([Icon, label, value]) =>
                                 <div key={label as string} className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
                                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
@@ -849,27 +845,27 @@ const AnimeDetailsPage = () => {
                             <h2 className="mt-1 text-lg font-light text-white/85">On screen</h2>
                         </div>
                         <span className="rounded-full border border-white/8 bg-white/4 px-2.5 py-1 text-[10px] text-white/45">
-                            {animeDetails.characters.length} characters
+                            {animeDetails.characters?.length || 0} characters
                         </span>
                     </div>
                     <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
                         <div className="grid gap-2 sm:grid-cols-2">
-                            {animeDetails.characters.map((character: AnilistCharacter, index) => {
+                            {animeDetails.characters && animeDetails.characters.map((character: AnilistCharacter, index) => {
                                 const voiceActor = character.voiceActors[0];
-                                const hasCharacterImage = character.node.image.large && !character.node.image.large.includes("/character/large/default.jpg");
-                                const hasVoiceActorImage = voiceActor?.image.large && !voiceActor.image.large.includes("/staff/large/default.jpg");
+                                const hasCharacterImage = character.node.image.medium && !character.node.image.medium.includes("/default.jpg");
+                                const hasVoiceActorImage = voiceActor?.image.medium && !voiceActor.image.medium.includes("/default.jpg");
                                 return (
                                     <article key={`${character.node.id}-${character.role}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-cyan-100/[0.035] to-transparent p-2.5 transition-colors hover:border-cyan-100/15 hover:bg-white/5">
                                         <div className="flex shrink-0 gap-1.5">
                                             <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                                 {hasCharacterImage
-                                                    ? <img src={character.node.image.large} alt={character.node.name.full || "Character"} loading="lazy" className="size-full object-cover object-center" />
+                                                    ? <img src={character.node.image.medium} alt={character.node.name.full || "Character"} loading="lazy" className="size-full object-cover object-center" />
                                                     : <Users size={17} className="text-white/25" />
                                                 }
                                             </div>
                                             <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                                 {hasVoiceActorImage
-                                                    ? <img src={voiceActor.image.large} alt={voiceActor.name.full || "Voice actor"} loading="lazy" className="size-full object-cover object-center" />
+                                                    ? <img src={voiceActor.image.medium} alt={voiceActor.name.full || "Voice actor"} loading="lazy" className="size-full object-cover object-center" />
                                                     : <Mic2 size={17} className="text-white/25" />
                                                 }
                                             </div>
@@ -888,7 +884,7 @@ const AnimeDetailsPage = () => {
                                     </article>
                                 );
                             })}
-                            {!animeDetails.characters.length && (
+                            {(!animeDetails.characters || animeDetails.characters.length === 0) && (
                                 <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
                                     Character information is unavailable.
                                 </div>
@@ -905,14 +901,14 @@ const AnimeDetailsPage = () => {
                             <h2 className="mt-1 text-lg font-light text-white/85">Behind the scenes</h2>
                         </div>
                         <span className="rounded-full border border-white/8 bg-white/4 px-2.5 py-1 text-[10px] text-white/45">
-                            {animeDetails.crew.length} crew members
+                            {animeDetails.crew?.length || 0} crew members
                         </span>
                     </div>
                     <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
                         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {animeDetails.crew.map((crew: AnilistCrew, index) => {
-                                const crewImage = crew.node.image.large;
-                                const hasImage = crewImage && !crewImage.includes("/staff/large/default.jpg");
+                            {animeDetails.crew && animeDetails.crew.map((crew: AnilistCrew, index) => {
+                                const crewImage = crew.node.image.medium;
+                                const hasImage = crewImage && !crewImage.includes("/default.jpg");
                                 return (
                                     <article key={`${crew.node.id}-${crew.role}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-white/[0.035] to-transparent p-3 transition-colors hover:border-violet-100/15 hover:bg-white/5">
                                         <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
@@ -935,7 +931,7 @@ const AnimeDetailsPage = () => {
                                     </article>
                                 );
                             })}
-                            {!animeDetails.crew.length && (
+                            {(!animeDetails.crew || animeDetails.crew.length === 0) && (
                                 <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
                                     Crew information is unavailable.
                                 </div>
@@ -949,55 +945,85 @@ const AnimeDetailsPage = () => {
                             <div className="text-xs font-medium uppercase tracking-[0.18em] text-white/40">Reviews</div>
                             <h2 className="mt-1 text-lg font-light text-white/85">Your take & community</h2>
                         </div>
-                        <span className="text-xs text-white/30">{animeDetails.reviews.length} community reviews</span>
+                        {animeDetails.reviews && <span className="text-xs text-white/30">{animeDetails.reviews.length} community reviews</span>}
                     </div>
-                    <article className="relative mb-4 overflow-hidden rounded-xl border border-amber-200/20 bg-linear-to-br from-amber-100/9 via-white/[0.035] to-transparent p-4 md:p-5">
-                        <div className="absolute inset-y-0 left-0 w-1 bg-amber-200/55" />
-                        <div className="flex items-start justify-between gap-3 pl-2">
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <Star size={14} className="fill-amber-100 text-amber-100" />
-                                    <span className="text-xs font-semibold text-amber-50">Your review</span>
-                                    <span className="rounded-full border border-amber-100/15 bg-amber-100/5 px-2 py-0.5 text-[9px] uppercase tracking-wider text-amber-100/55">Local</span>
-                                </div>
-                                <p className="mt-1.5 text-[11px] text-white/40">October 18, 2024</p>
-                            </div>
-                            <span className="shrink-0 rounded-lg border border-amber-100/15 bg-amber-100/10 px-2.5 py-1.5 text-xs font-medium tabular-nums text-amber-50">
-                                ★ 9 / 10
-                            </span>
+                    {!!animeDetails?.myReviews?.length &&
+                        <div className="mb-4 space-y-3">
+                            {animeDetails.myReviews.map((review) => (
+                                <article key={review.id} className="relative overflow-hidden rounded-xl border border-amber-200/20 bg-linear-to-br from-amber-100/9 via-white/[0.035] to-transparent p-4 md:p-5">
+                                    <div className="absolute inset-y-0 left-0 w-1 bg-amber-200/55" />
+                                    <div className="flex items-start justify-between gap-3 pl-2">
+                                        <div>
+                                            <div className="flex items-center gap-2">
+                                                <Star size={14} className="fill-amber-100 text-amber-100" />
+                                                <span className="text-xs font-semibold text-amber-50">Your review</span>
+                                                <span className="rounded-full border border-amber-100/15 bg-amber-100/5 px-2 py-0.5 text-[9px] uppercase tracking-wider text-amber-100/55">{review.type}</span>
+                                            </div>
+                                            <p className="mt-1.5 text-[11px] text-white/40">{review.date ? formatDate(review.date) : "Date not set"}</p>
+                                        </div>
+                                        <div className="flex shrink-0 items-center gap-1.5">
+                                            {review.rating != null && (
+                                                <span className="rounded-lg border border-amber-100/15 bg-amber-100/10 px-2.5 py-1.5 text-xs font-medium tabular-nums text-amber-50">
+                                                    ★ {calculateRating(review.rating, config?.animePreferences.ratingSystem || "over5")}
+                                                </span>
+                                            )}
+                                            {!review.anilistId && (
+                                                <>
+                                                    <Button
+                                                        type="button" variant="ghost" size="icon-lg"
+                                                        title="Edit review"
+                                                        className="size-9 rounded-lg text-white/35 hover:bg-cyan-400/10 hover:text-cyan-200"
+                                                    >
+                                                        <Pencil size={16} />
+                                                    </Button>
+                                                    <Button
+                                                        type="button" variant="ghost" size="icon-lg"
+                                                        title="Delete review"
+                                                        className="size-9 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
+                                                    >
+                                                        <Trash2 size={16} />
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {review.review && (
+                                        <div className="review-content soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6">
+                                            <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(review.review) }} />
+                                        </div>
+                                    )}
+                                </article>)
+                            )}
                         </div>
-                        <div className="soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 pl-2 text-sm leading-6 text-white/65">
-                            A moving meditation on time and connection. Beautifully directed, with characters that stay with you.
-                        </div>
-                    </article>
+                    }
                     <div className="soft-scrollbar max-h-112.5 overflow-y-auto pr-1">
                         <div className="grid gap-3 md:grid-cols-2">
-                            {animeDetails.reviews.map((review: AnilistReview, index) => (
-                                <article key={`${review.node.id}-${index}`} className="rounded-xl border border-white/7 bg-white/2.5 p-4 transition-colors hover:border-white/12 hover:bg-white/4 md:p-5">
+                            {animeDetails.reviews && animeDetails.reviews.map((review: AnilistReview, index) => (
+                                <article key={`${review.id}-${index}`} className="rounded-xl border border-white/7 bg-white/2.5 p-4 transition-colors hover:border-white/12 hover:bg-white/4 md:p-5">
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex min-w-0 items-center gap-3">
                                             <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/8 bg-white/5 text-xs text-white/55">
-                                                {review.node.user?.avatar.large
-                                                    ? <img src={review.node.user.avatar.large} alt="" loading="lazy" className="size-full object-cover" />
-                                                    : review.node.user?.name.slice(0, 1) || "?"}
+                                                {review.user?.avatar.medium
+                                                    ? <img src={review.user.avatar.medium} alt="" loading="lazy" className="size-full object-cover" />
+                                                    : review.user?.name.slice(0, 1) || "?"}
                                             </div>
                                             <div className="min-w-0">
-                                                <p className="truncate text-sm text-white/75">{review.node.user?.name || "AniList user"}</p>
+                                                <p className="truncate text-sm text-white/75">{review.user?.name || "AniList user"}</p>
                                                 <p className="text-[10px] text-white/35">Community review</p>
                                             </div>
                                         </div>
-                                        {review.node.score != null && (
+                                        {review.score != null && (
                                             <span className="shrink-0 rounded-md border border-amber-200/10 bg-amber-200/5 px-2 py-1 text-[10px] text-amber-100/65">
-                                                ★ {review.node.score}/100
+                                                ★ {review.score}/100
                                             </span>
                                         )}
                                     </div>
                                     <div className="soft-scrollbar mt-4 max-h-56 overflow-y-auto pr-1 text-sm leading-6 text-white/55">
-                                        {review.node.summary || "No review summary provided."}
+                                        {review.summary || "No review summary provided."}
                                     </div>
                                 </article>
                             ))}
-                            {!animeDetails.reviews.length && (
+                            {(!animeDetails.reviews || animeDetails.reviews.length === 0) && (
                                 <div className="col-span-full rounded-xl border border-dashed border-white/10 p-8 text-center text-xs text-white/35">
                                     No community reviews available yet.
                                 </div>
@@ -1011,12 +1037,12 @@ const AnimeDetailsPage = () => {
                             <div className="text-xs font-medium uppercase tracking-[0.18em] text-white/40">Discover</div>
                             <h2 className="mt-1 text-lg font-light text-white/85">Similar anime</h2>
                         </div>
-                        <span className="text-xs text-white/30">{animeDetails.recommendations.length} recommendations</span>
+                        <span className="text-xs text-white/30">{animeDetails.recommendations?.length || 0} recommendations</span>
                     </div>
-                    {animeDetails.recommendations.length ? (
+                    {animeDetails.recommendations && animeDetails.recommendations.length ? (
                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
                             {animeDetails.recommendations.map((recommendation: AnilistRecommendation, i) => {
-                                const recommendedAnime = recommendation.node.mediaRecommendation;
+                                const recommendedAnime = recommendation.mediaRecommendation;
                                 const title = recommendedAnime?.title?.romaji || recommendedAnime?.title?.english || "Untitled anime";
                                 return (
                                     <div

@@ -15,6 +15,8 @@ export function useSetConfig() {
         onSuccess: async (_result) => {
             await Promise.all([
                 queryClient.invalidateQueries({ queryKey: ["config"] }),
+                queryClient.invalidateQueries({ queryKey: ["animeList"] }),
+                queryClient.invalidateQueries({ queryKey: ["movies"] }),
             ]);
         }
     });

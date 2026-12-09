@@ -55,12 +55,16 @@ export const dateHeading = (dateString: string) => {
 export const createDescription = (activity: Activity) => {
     let description = "";
     if (activity.kind === "movie-watched")
-        description = `Feature film ${activity.review ? "· Personal rating" : "· Not rated"} ${activity.review?.review ? "· Review written" : ""}`;
-    // if( activity.kind === "episodes-watched"){
-    //     description = `${activity.episodes?.length ?? 1} ${(activity.episodes?.length ?? 1) === 1 ? "episode" : "episodes"} watched · ${activity.category === "anime" ? "Anime series" : "TV series"}`;
-    // }
+        description = `Movie watched ${activity.review ? "· Personal rating" : "· Not rated"} ${activity.review?.review ? "· Review written" : ""}`;
+    else if (activity.kind === "episodes-watched") {
+        const progress = activity.episodes!.length > 1
+            ? `${activity.episodes![0]?.number} - ${activity.episodes![activity.episodes!.length - 1]?.number}`
+            : `${activity.episodes![0]?.number}`;
+
+        description = `${activity.episodes!.length > 1 ? "Episodes" : "Episode"} ${progress} watched`;
+    }
     else if (activity.kind === "series-completed")
-        description = `Series finale · ${activity.category === "anime" ? "Anime" : "TV show"} marked complete`;
+        description = `Series completed ${activity.review ? "· Personal rating" : "· Not rated"} ${activity.review?.review ? "· Review written" : ""}`;
     else if (activity.kind === "game-installed")
         description = "Added to your game library · PC";
     else if (activity.kind === "game-uninstalled")

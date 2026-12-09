@@ -12,10 +12,13 @@ import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
 import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
-import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS } from "#utils/constants";
-import { showToast } from "#utils/common";
+import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS, MAX_RATING_VALUES } from "#utils/constants";
+import { calculateRating, showToast } from "#utils/common";
+import { useAppContext } from "#hooks/common/usePageContext";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
+    const { config } = useAppContext();
+
     const [openMenu, setOpenMenu] = useState(false);
 
     useEffect(() => {
@@ -55,6 +58,9 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
     const navigate = useNavigate();
     const handlePlayAnime = () => navigate(`/anime/${anime.id}?play=true`);
 
+    const ratingMax = MAX_RATING_VALUES[config?.animePreferences.ratingSystem || "over5"];
+
+
     const Poster = ({ compact = false }: { compact?: boolean }) => (
         <Link
             to={`/anime/${anime.id}`}
@@ -68,7 +74,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
             {anime.rating && (
                 <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
-                    <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                    <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                 </span>
             )}
             {anime.title && !isMovie && (
@@ -142,7 +148,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 </span>
                                 {anime.rating && (
                                     <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                        <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                                        <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                     </span>
                                 )}
                             </div>
@@ -192,7 +198,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                             </span>
                                             {anime.rating && (
                                                 <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                    <Star size={11} fill="currentColor" />5<span className="text-white/30">/10</span>
+                                                    <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                                 </span>
                                             )}
                                         </div>

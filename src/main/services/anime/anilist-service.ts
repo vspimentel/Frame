@@ -1,7 +1,18 @@
-import { AnilistCharacter, AniListConnection, AnilistCrew, AnilistDetailsResponse, AnilistMedia, AnilistRecommendation, AnilistResponse, AnilistReview, AnilistSearchResponse, ConnectionsResponse } from "../../types/anilist";
-import { createRequestQueue, normalizeTitle } from "../../utils/common";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { getActivities, getLastActivity, saveActivity, updateActivity } from "../../database/services/activity-db-service";
+import { AnilistActivity, AnilistDetailsResponse, AnilistExtrasResponse, AnilistImportResult, AnilistListEntry, AnilistMedia, AnilistResponse, AnilistSearchResponse, AnimeExtras, AnilistImportResponse } from "../../types/anilist";
+import { createRequestQueue, normalizeTitle, toISO } from "../../utils/common";
 import { readSafeCache, writeSafeCache } from "../cache-service";
-import { getAnilistToken, logoutFromAnilist } from "./anilist-auth-service";
+import { getAnilistToken, getAnilistUser, logoutFromAnilist } from "./anilist-auth-service";
+import { Activity } from "../../database/schema/activity";
+import { mediaHandlers } from "../../utils/handlers";
+import { getEpisodes } from "../../database/services/episode-db-service";
+import { Episode } from "../../database/schema/episodes";
+import { deleteActivity } from "../../actions/history";
+import { getAnimeList, updateAnime } from "../../database/services/anime-db-service";
+import { saveReview, updateReview } from "../../database/services/review-db-service";
+import { getAnimeUnlisted } from "../../database/services/anime-unlisted-db-service";
+import { AnimeUnlisted } from "../../database/schema/anime-unlisted";
 
 
 const SEARCH_BATCH_SIZE = 30;
@@ -10,7 +21,7 @@ const ANIME_PAGE_SIZE = 50;
 type AnimeSearchResult = { id: number | null };
 
 const queue = createRequestQueue({
-    intervalMs: 0,
+    intervalMs: 500,
     onFailure: (error, delay, attempt, maxRetries) => {
         console.warn(`AniList request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error)
     },
@@ -24,9 +35,9 @@ const queue = createRequestQueue({
             throw new Error(`AniList request failed (${response.status} ${response.statusText}): Unauthorized. Token may have expired or been revoked.`);
         }
         const detail = (body as AnilistResponse<unknown> | undefined)?.errors?.map((error) => error.message).join("; ");
-        return new Error(
-            `AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`,
-        );
+        console.error(`AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`);
+        return new Error(`AniList request failed (${response.status} ${response.statusText}): ${detail || "No response data returned"}`);
+
     },
 });
 
@@ -117,7 +128,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
     const missing: number[] = [];
 
     await Promise.all(uniqueIds.map(async (id) => {
-        const cached = await readSafeCache<AnilistMedia>("anilist", String(id));
+        const cached = await readSafeCache<AnilistMedia>("anime", String(id));
         if (cached) details.set(id, cached);
         else missing.push(id);
     }));
@@ -132,7 +143,7 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
 
             await Promise.all(media.map(async (item) => {
                 details.set(item.id, item);
-                await writeSafeCache<AnilistMedia>("anilist", String(item.id), item);
+                await writeSafeCache<AnilistMedia>("anime", String(item.id), item);
             }));
         } catch (error) {
             console.error("Error getting AniList details:", error);
@@ -215,193 +226,379 @@ export function makeDetailsQuery(ids: number[]): string {
         }`;
 }
 
-async function getAllPages<T>(mediaId: number, query: string, selectConnection: (media: Record<string, AniListConnection<T>>) => AniListConnection<T>): Promise<T[]> {
-    const result: T[] = [];
-    let page = 1;
-    let hasNextPage = true;
+const PER_PAGE = 25;
+const MAX_PAGES: Record<string, number> = { characters: 4, staff: 2, reviews: 1, recommendations: 1 };
 
-    while (hasNextPage) {
-        const data = await requestAniList<ConnectionsResponse<T>>(query, { id: mediaId, page, perPage: 25 });
+const SECTION_QUERIES: Record<string, string> = {
+    characters: `characters(sort: [ROLE, RELEVANCE, ID], page: $charactersPage, perPage: ${PER_PAGE}) {
+        pageInfo { hasNextPage }
+        edges { 
+            role 
+            node { 
+                id 
+                name { full } 
+                image { medium } 
+            }
+            voiceActors(language: JAPANESE) { 
+                id 
+                name { full } 
+                image { medium } 
+            }
+         }
+    }`,
+    staff: `staff(sort: RELEVANCE, page: $staffPage, perPage: ${PER_PAGE}) {
+        pageInfo { hasNextPage }
+        edges { 
+            role 
+            node { 
+                id 
+                name { full } 
+                image { medium } 
+            } 
+        } 
+    }`,
+    reviews: `reviews(sort: RATING_DESC, page: $reviewsPage, perPage: ${PER_PAGE}) {
+        pageInfo { hasNextPage }
+        nodes { 
+            id 
+            summary 
+            score 
+            user { 
+                name 
+                avatar { medium } 
+            } 
+        }
+    }`,
+    recommendations: `recommendations(sort: RATING_DESC, page: $recommendationsPage, perPage: ${PER_PAGE}) {
+        pageInfo { hasNextPage }
+        nodes { 
+            mediaRecommendation { 
+                id 
+                title { 
+                    romaji 
+                    english 
+                } 
+                coverImage { extraLarge } 
+                seasonYear 
+            } 
+        }
+    }`,
+};
 
-        if (!data.Media) {
-            throw new Error(`AniList request failed: No media data returned for ID ${mediaId}`);
+
+const buildQuery = (sections: string[]) => `
+    query ($id: Int!, ${sections.map((s) => `$${s}Page: Int`).join(", ")}) {
+        Media(id: $id, type: ANIME) { ${sections.map((s) => SECTION_QUERIES[s]).join("\n")} }
+    }`;
+
+
+async function fetchExtras(anilistId: number): Promise<AnimeExtras> {
+    const extras: AnimeExtras = { characters: [], staff: [], reviews: [], recommendations: [] };
+    let pending = ["characters", "staff", "reviews", "recommendations"];
+
+    for (let page = 1; pending.length > 0; page++) {
+        const variables = { id: anilistId, ...Object.fromEntries(pending.map((s) => [`${s}Page`, page])) };
+        const data = await requestAniList<AnilistExtrasResponse>(buildQuery(pending), variables);
+
+        pending = pending.filter((section) => {
+            const connection = data.Media[section];
+            (extras[section as keyof AnimeExtras] as unknown[]).push(...(connection.edges ?? connection.nodes ?? []));
+            return connection.pageInfo.hasNextPage && page < MAX_PAGES[section];
+        });
+    }
+
+    extras.recommendations = extras.recommendations.filter((r) => r.mediaRecommendation);
+    return extras;
+}
+
+export async function getAnimeExtras(anilistId: number): Promise<AnimeExtras | null> {
+    if (!anilistId || Number.isNaN(anilistId)) return null;
+
+    const cached = await readSafeCache<AnimeExtras>("anime-extras", String(anilistId));
+    if (cached) return cached;
+
+    let request = fetchExtras(anilistId)
+        .then(async (extras) => { await writeSafeCache("anime-extras", String(anilistId), extras); return extras; })
+
+    return request;
+}
+
+
+const IMPORT_QUERY = `
+query ($userId: Int!, $page: Int!, $withLists: Boolean!) {
+  activities: Page(page: $page, perPage: 50) {
+    pageInfo { hasNextPage }
+    activities(userId: $userId, type: MEDIA_LIST, sort: ID_DESC) {
+      ... on ListActivity {
+        id 
+        status 
+        progress createdAt
+        media { 
+            id 
+            title { romaji english } 
+            coverImage { large }
+        }
+      }
+    }
+  }
+  lists: MediaListCollection(userId: $userId, type: ANIME, perChunk: 500) @include(if: $withLists) {
+    hasNextChunk
+    lists { 
+        entries { 
+            id
+            mediaId 
+            score(format: POINT_100) 
+            repeat
+            notes 
+            progress
+            updatedAt
+            createdAt
+        } 
+    }
+  }
+}`;
+
+const LISTS_QUERY = `
+query ($userId: Int!, $chunk: Int!) {
+  lists: MediaListCollection(userId: $userId, type: ANIME, perChunk: 500, chunk: $chunk) {
+    hasNextChunk
+    lists { 
+        entries { 
+            id
+            mediaId 
+            score(format: POINT_100) 
+            repeat
+            notes 
+            progress
+            updatedAt
+            createdAt
+        } 
+    }
+  }
+}`;
+
+function toKind(status: string): string | null {
+    const s = status.toLowerCase();
+    if (s.includes("episode")) return "episodes-watched";
+    if (s.includes("completed") || s.includes("rewatched")) return "series-completed";
+    return null;
+}
+function parseProgress(progress: string, animeId: number): string {
+    const [start, end] = progress.split("-").map((value) => parseInt(value.trim()));
+
+    if (Number.isNaN(start)) return "[]";
+
+    const episodeNumbers = Array.from({ length: (end || start) - start + 1 }, (_, i) => start + i);
+
+    const episodes = getEpisodes(and(
+        eq(Episode.type, "anime"),
+        eq(Episode.mediaId, animeId),
+        inArray(Episode.number, episodeNumbers)
+    )).map((episode) => ({
+        id: episode.id,
+        number: episode.number,
+        title: episode.title,
+    }));
+
+    return JSON.stringify(episodes.length > 0
+        ? episodes
+        : episodeNumbers.map((number) => ({ number }))
+    );
+}
+
+async function importAndUpdateActivities(activities: AnilistActivity[]): Promise<number> {
+    console.log(`Importing ${activities.length} AniList activities...`);
+    const handler = mediaHandlers["anime"];
+
+    const remoteActivities = new Map(
+        activities.sort((a, b) => a.createdAt - b.createdAt)
+            .map((a) => [a.id, a] as const)
+    );
+
+    const localActivities = new Map(
+        getActivities(and(
+            eq(Activity.category, "anime"),
+            isNotNull(Activity.anilistId)
+        )).map((a) => [a.anilistId!, a] as const)
+    );
+
+    const activitiesToDelete = remoteActivities.size === 0
+        ? []
+        : [...localActivities.values()].filter((a) => !remoteActivities.has(a.anilistId!));
+
+
+    const mediaIds = new Map<number, number>();
+    let updated = 0;
+
+    for (const activity of activities) {
+        const kind = toKind(activity.status ?? "");
+        const media = activity.media;
+        const date = activity.createdAt ? new Date(activity.createdAt * 1000).toISOString() : null;
+
+        if (!kind || !media || !date) continue;
+
+        const title = media.title.romaji || media.title.english || "Unknown";
+
+        let animeId = mediaIds.get(media.id);
+
+        if (!animeId) {
+            animeId = handler.findOrCreate(media.id, title, media.coverImage.large).media.id;
+            mediaIds.set(media.id, animeId);
         }
 
-        const connection = selectConnection(data.Media);
+        const episodes = kind === "episodes-watched"
+            ? parseProgress(activity.progress ?? "", animeId)
+            : null;
 
-        result.push(...connection.edges);
-        hasNextPage = connection.pageInfo.hasNextPage;
+        const row = {
+            mediaId: animeId,
+            mediaApiId: media.id,
+            kind: kind,
+            category: "anime",
+            title: title,
+            timestamp: date,
+            anilistId: activity.id,
+            episodes: episodes,
+        };
+
+        const current = localActivities.get(activity.id);
+
+        if (!current) {
+            saveActivity(row);
+            updated++;
+        } else if (current.episodes !== row.episodes) {
+            updateActivity(current.id, row);
+            updated++;
+        }
+    }
+
+    for (const activity of activitiesToDelete) {
+
+        deleteActivity(activity.id);
+
+        const remaining = getActivities(and(
+            eq(Activity.mediaId, activity.mediaId),
+            activity.mediaApiId ? eq(Activity.mediaApiId, activity.mediaApiId) : undefined,
+        ));
+
+        if (remaining.length === 0) {
+            handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
+        }
+
+        updated++;
+    }
+
+    return updated;
+}
+
+async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): Promise<number> {
+    console.log(`Importing ${entries.size} AniList list entries...`);
+    const library = new Map(getAnimeList()
+        .filter((anime) => anime.anilistId)
+        .map((anime) => [anime.anilistId!, anime] as const)
+    );
+
+    let updated = 0;
+
+    for (const [anilistId, entry] of entries) {
+        const anime = library.get(anilistId);
+
+        if (anime) {
+            if (Number.isNaN(entry.score)) continue;
+
+            updateAnime(anime.id, {
+                rating: entry.score,
+                repeated: entry.repeat || anime.repeated,
+                episodesWatched: entry.progress || anime.episodesWatched,
+            });
+        }
+
+        if (entry.score) {
+            const date = entry.updatedAt || entry.createdAt
+                ? new Date((entry.updatedAt || entry.createdAt) * 1000).toISOString()
+                : new Date().toISOString();
+
+            const media = anime || getAnimeUnlisted(eq(AnimeUnlisted.anilistId, anilistId));
+
+            if (!media) continue;
+
+            const review = saveReview({
+                mediaId: media.id,
+                mediaApiId: media.anilistId,
+                type: "anime",
+                rating: entry.score,
+                review: entry.notes,
+                date: date,
+            })
+
+            const lastActivity = getLastActivity(and(
+                eq(Activity.mediaId, media.id),
+                eq(Activity.kind, "series-completed"),
+                eq(Activity.category, "anime")
+            ));
+
+            if (lastActivity) {
+                updateActivity(lastActivity.id, {
+                    reviewId: review.id
+                })
+                updateReview(review.id, {
+                    anilistId: lastActivity.anilistId
+                })
+            }
+        }
+
+        updated++;
+    }
+
+    return updated;
+}
+
+export async function importDataFromAnilist(): Promise<AnilistImportResult> {
+    const userId = (await getAnilistUser())?.id;
+
+    if (!userId) throw new Error("No AniList user ID found. Please log in to AniList first.");
+
+    const activities: AnilistActivity[] = [];
+    const entries = new Map<number, AnilistListEntry>();
+    const addLists = (payload?: AnilistImportResponse['lists']) =>
+        payload?.lists.forEach((list) => list.entries.forEach((entry) => entries.set(entry.mediaId, entry)));
+
+    let page = 1;
+    let hasNextPage = true;
+    let hasNextChunk = false;
+
+    while (hasNextPage) {
+        console.log(`Fetching AniList activities for user ${userId}, page ${page}...`);
+        if (page === 1) console.log(`Fetching AniList lists for user ${userId}, page 1...`);
+        const data = await requestAniList<AnilistImportResponse>(IMPORT_QUERY, {
+            userId: userId,
+            page,
+            withLists: page === 1
+        });
+
+        activities.push(...data.activities!.activities.filter((a) => a.id && a.media));
+
+        if (data.lists) {
+            addLists(data.lists);
+            hasNextChunk = data.lists.hasNextChunk;
+        }
+
+        hasNextPage = data.activities!.pageInfo.hasNextPage;
         page++;
     }
 
-    return result;
-}
-
-const CHARACTERS_QUERY = `
-    query AnimeCharacters($id: Int!, $page: Int!, $perPage: Int!) {
-        Media(id: $id, type: ANIME) {
-            characters(page: $page, perPage: $perPage) {
-                pageInfo {
-                    hasNextPage
-                }
-                edges {
-                    role
-                    node {
-                        id
-                        name {
-                            full
-                        }
-                        image {
-                            large
-                        }
-                        favourites
-                    }
-                    voiceActors(language: JAPANESE) {
-                        id
-                        name {
-                            full
-                        }
-                        image {
-                            large
-                        }
-                    }
-                }
-            }
-        }
+    for (let chunk = 2; hasNextChunk; chunk++) {
+        console.log(`Fetching AniList lists for user ${userId}, chunk ${chunk}...`);
+        const more = await requestAniList<AnilistImportResponse>(LISTS_QUERY, {
+            userId: userId,
+            chunk
+        });
+        addLists(more.lists);
+        hasNextChunk = more.lists!.hasNextChunk;
     }
-`;
 
-export async function getAnimeCharacters(anilistId: number): Promise<AnilistCharacter[]> {
-    const characters = await getAllPages<AnilistCharacter>(
-        anilistId,
-        CHARACTERS_QUERY,
-        (media) => media.characters,
-    );
+    const importedActivities = await importAndUpdateActivities(activities);
+    const importedEntries = await importAndUpdateEntries(entries);
 
-    await writeSafeCache<AnilistCharacter[]>("anime-characters", String(anilistId), characters);
-
-    return characters;
-}
-
-const CREW_QUERY = `
-    query AnimeCrew($id: Int!, $page: Int!, $perPage: Int!) {
-        Media(id: $id, type: ANIME) {
-            staff(page: $page, perPage: $perPage) {
-                pageInfo {
-                    hasNextPage
-                }
-                edges {
-                    role
-                    node {
-                        id
-                        name {
-                            full
-                        }
-                        image {
-                            large
-                        }
-                        favourites
-                    }
-                }
-            }
-        }
-    }
-`;
-
-
-
-export async function getAnimeCrew(anilistId: number): Promise<AnilistCrew[]> {
-    const crew = await getAllPages<AnilistCrew>(
-        anilistId,
-        CREW_QUERY,
-        (media) => media.staff,
-    );
-
-    await writeSafeCache<AnilistCrew[]>("anime-crew", String(anilistId), crew);
-
-    return crew;
-}
-
-const REVIEWS_QUERY = `
-    query AnimeReviews($id: Int!, $page: Int!, $perPage: Int!) {
-        Media(id: $id, type: ANIME) {
-            reviews(page: $page, perPage: $perPage, sort: [SCORE_DESC]) {
-                pageInfo {
-                    hasNextPage
-                }
-                edges {
-                    node {
-                        id
-                        score
-                        siteUrl
-                        summary
-                        user {
-                            id
-                            name
-                            avatar {
-                                large
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-`;
-
-export async function getAnimeReviews(anilistId: number): Promise<AnilistReview[]> {
-    const reviews = await getAllPages<AnilistReview>(
-        anilistId,
-        REVIEWS_QUERY,
-        (media) => media.reviews,
-    );
-
-    await writeSafeCache<AnilistReview[]>("anime-reviews", String(anilistId), reviews);
-
-    return reviews;
-}
-
-const RECOMMENDATIONS_QUERY = `
-    query AnimeRecommendations($id: Int!, $page: Int!, $perPage: Int!) {
-        Media(id: $id, type: ANIME) {
-            recommendations(
-                page: $page
-                perPage: $perPage
-                sort: [RATING_DESC]
-            ) {
-                pageInfo {
-                    hasNextPage
-                }
-                edges {
-                    node {
-                        mediaRecommendation {
-                            id
-                            title {
-                                romaji
-                                english
-                            }
-                            seasonYear
-                            coverImage {
-                                extraLarge
-                                large
-                            }
-                            siteUrl
-                        }
-                    }
-                }
-            }
-        }
-    }
-`;
-
-export async function getAnimeRecommendations(anilistId: number): Promise<AnilistRecommendation[]> {
-    const recommendations = await getAllPages<AnilistRecommendation>(
-        anilistId,
-        RECOMMENDATIONS_QUERY,
-        (media) => media.recommendations,
-    );
-
-    await writeSafeCache<AnilistRecommendation[]>("anime-recommendations", String(anilistId), recommendations);
-
-    return recommendations;
+    return { importedActivities, importedEntries };
 }

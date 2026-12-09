@@ -14,6 +14,7 @@ import { useGetConfig } from "#hooks/services/config/useGetConfig";
 import { AppConfig } from "#types/common";
 import { useSetConfig } from "#hooks/services/config/useSetConfig";
 import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
+import { useAnilistImport } from "#hooks/services/config/useAnilistImport";
 
 const LanguagePreference = ({ title, languages, onChange }: { title: string; languages: string[]; onChange: (languages: string[]) => void }) => {
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
@@ -171,12 +172,12 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
         }
     }
 
-    const { mutateAsync: importRatings, isPending: isImportingData } = useLetterboxdImport();
+    const { mutateAsync: importLetterboxd, isPending: isImportingLetterboxd } = useLetterboxdImport();
 
-    const handleImportRatings = async () => {
+    const handleImportLetterboxd = async () => {
         try {
             if (!letterboxdUsername || isLetterboxdLoading) return;
-            const imported = await importRatings();
+            const imported = await importLetterboxd();
             if (imported && (imported.importedActivities > 0 || imported.importedRatings > 0)) {
                 showToast({
                     title: "Letterboxd import completed",
@@ -232,6 +233,34 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
             showToast({
                 title: "Failed to save settings",
                 message: "An unknown error occurred while saving your settings.",
+                type: "error"
+            });
+        }
+    }
+
+    const { mutateAsync: importAnilist, isPending: isImportingAnilist } = useAnilistImport();
+
+    const handleImportAnilist = async () => {
+        try {
+            if (!anilistUsername || isAnilistLoading) return;
+            const imported = await importAnilist();
+            if (imported && (imported.importedActivities > 0 || imported.importedEntries > 0)) {
+                showToast({
+                    title: "Anilist import completed",
+                    message: `Imported ${imported.importedEntries} entries and ${imported.importedActivities} activities from Anilist.`,
+                    type: "success"
+                });
+            } else {
+                showToast({
+                    title: "Anilist import completed",
+                    message: "No new entries or activities were imported from Anilist.",
+                    type: "info"
+                });
+            }
+        } catch (error) {
+            showToast({
+                title: "Anilist import failed",
+                message: "An error occurred while importing entries from Anilist.",
                 type: "error"
             });
         }
@@ -497,12 +526,12 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                     </div>
                                                 </div>
                                                 <Button
-                                                    onClick={handleImportRatings}
+                                                    onClick={handleImportLetterboxd}
                                                     type="button" variant="ghost"
-                                                    disabled={!letterboxdUsername || isImportingData}
+                                                    disabled={!letterboxdUsername || isLetterboxdLoading || isImportingLetterboxd}
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
-                                                    {isImportingData
+                                                    {isImportingLetterboxd
                                                         ? (<><RefreshCw className="size-3 animate-spin" /> Syncing data...</>)
                                                         : (<><RefreshCw className="size-3" /> {letterboxdUsername ? "Sync now" : "You need to sign in first"}</>)
                                                     }
@@ -711,12 +740,13 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                 </div>
                                                 <Button
                                                     type="button" variant="ghost"
-                                                    disabled={true}
+                                                    disabled={!anilistUsername || isAnilistLoading || isImportingAnilist}
+                                                    onClick={handleImportAnilist}
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
-                                                    {isImportingData
+                                                    {isImportingAnilist
                                                         ? (<><RefreshCw className="size-3 animate-spin" /> Syncing data...</>)
-                                                        : (<><RefreshCw className="size-3" /> {false ? "Sync now" : "You need to sign in first"}</>)
+                                                        : (<><RefreshCw className="size-3" /> {anilistUsername ? "Sync now" : "You need to sign in first"}</>)
                                                     }
 
                                                 </Button>

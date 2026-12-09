@@ -1,6 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDatabase } from "..";
-import { MovieUnlisted, NewMovieUnlisted } from "../schema/movies-unlisted";
 import { SQL } from "drizzle-orm";
 import { AnimeUnlisted, NewAnimeUnlisted } from "../schema/anime-unlisted";
 
