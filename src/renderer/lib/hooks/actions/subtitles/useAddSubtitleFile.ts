@@ -4,18 +4,24 @@ export function useAddSubtitleFile() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ movieId, subtitleFile }: { movieId: number; subtitleFile: File }) => {
-            const result = await window.electron.addSubtitleFile(movieId, subtitleFile);
+        mutationFn: async ({ mediaId, type, subtitleFile }: { mediaId: number; type: string; subtitleFile: File }) => {
+            const result = await window.electron.addSubtitleFile(mediaId, type, subtitleFile);
 
             if (!result.success) throw new Error(result.message || "Failed to add subtitle file");
 
             return result;
         },
-        onSuccess: async (_result, { movieId }) => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["movies"] }),
-                queryClient.invalidateQueries({ queryKey: ["movieDetails", movieId] }),
-            ]);
+        onSuccess: async (_result, { mediaId, type }) => {
+            if (type === "movie") {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: [`movieDetails`, mediaId] }),
+                ]);
+            } else if (type === "anime") {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: [`animeDetails`, mediaId] }),
+                    queryClient.invalidateQueries({ queryKey: [`animeEpisodes`, mediaId] }),
+                ]);
+            }
         }
     });
 }

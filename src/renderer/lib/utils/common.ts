@@ -78,9 +78,8 @@ export function getYearFromDate(dateString: string | null): string {
   const date = new Date(dateString);
   if (isNaN(date.getTime())) return "Unknown";
 
-  return date.getFullYear().toString();
+  return String(date.getFullYear());
 }
-
 
 export function getCountryName(code: string, language = "en") {
   const parser = new Intl.DisplayNames([language], { type: "region" });
@@ -99,31 +98,6 @@ export function getLanguageName(code: string) {
   return parser ? parser.name : "Unknown";
 }
 
-
-export function calculateRating(rating: number, ratingSystem: string): string {
-  if (ratingSystem === "over5") {
-    return (rating / 20).toFixed(1);
-  } else if (ratingSystem === "over10") {
-    return (rating / 10).toFixed(1);
-  } else if (ratingSystem === "over100") {
-    return rating.toString();
-  } else {
-    return "Unknown";
-  }
-}
-
-export function convertRating(rating: number, ratingSystem: string): number {
-  if (ratingSystem === "over5") {
-    return rating * 20;
-  } else if (ratingSystem === "over10") {
-    return rating * 10;
-  } else if (ratingSystem === "over100") {
-    return rating;
-  } else {
-    return 0;
-  }
-}
-
 export function safeParse<T>(value: string | null | undefined, fallback: T): T {
   if (!value) return fallback;
   try {
@@ -133,29 +107,3 @@ export function safeParse<T>(value: string | null | undefined, fallback: T): T {
   }
 };
 
-export function normalizeTitle(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-export function getMostFrequent(items: string[]): string | null {
-  if (items.length === 0) return null;
-
-  const counts = new Map<string, number>();
-  let maxCount = 0;
-  let mostFrequent: string | null = null;
-
-  for (const item of items) {
-    const count = (counts.get(item) ?? 0) + 1;
-    counts.set(item, count);
-
-    if (count > maxCount) {
-      maxCount = count;
-      mostFrequent = item;
-    }
-  }
-
-  return mostFrequent;
-}

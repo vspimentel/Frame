@@ -14,19 +14,22 @@ let db: ReturnType<typeof drizzle<typeof database>> | undefined;
  */
 export function initializeDatabase(): void {
   const databaseDir = path.join(app.getPath("userData"), "database");
+  const databasePath = path.join(databaseDir, "media-manager.sqlite");
+  const migrationsDir = path.resolve(__dirname, "../../../drizzle");
   fs.mkdirSync(databaseDir, { recursive: true });
 
-  const sqlite = new Database(
-    path.join(databaseDir, "media-manager.sqlite"),
-  );
+  const sqlite = new Database(databasePath);
 
   sqlite.pragma("journal_mode = WAL");
-
   db = drizzle({ client: sqlite, schema: database });
 
-  migrate(db, {
-    migrationsFolder: path.join(__dirname, "../../../drizzle"),
-  });
+  try {
+    migrate(db, { migrationsFolder: migrationsDir });
+  } catch (error) {
+    sqlite.close();
+    db = undefined;
+    throw error;
+  }
 }
 
 /**

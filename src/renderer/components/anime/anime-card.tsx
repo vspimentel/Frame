@@ -13,8 +13,9 @@ import { Link, useNavigate } from "react-router";
 import { Anime } from "#types/anime";
 import { Button } from "#components/ui/button";
 import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS, MAX_RATING_VALUES } from "#utils/constants";
-import { calculateRating, showToast } from "#utils/common";
+import { showToast } from "#utils/common";
 import { useAppContext } from "#hooks/common/usePageContext";
+import { calculateRating } from "#utils/details";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const { config } = useAppContext();

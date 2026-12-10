@@ -6,7 +6,7 @@ import { CalendarDays, Clapperboard, Globe, Search } from "lucide-react"
 import { useState } from "react";
 import useDebounce from "#hooks/common/useDebounce";
 import { useChangeMovie } from "#hooks/actions/movies/useChangeMovie";
-import { getLanguageName, showToast } from "#utils/common";
+import { getLanguageName, getYearFromDate, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useSearchMovies } from "#hooks/services/movies/useSearchMovies";
 
@@ -20,18 +20,6 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);
-    };
-
-    const getReleaseYear = (releaseDate?: string) => {
-        if (!releaseDate || releaseDate === "NaN") {
-            return "Unknown";
-        }
-
-        const date = new Date(releaseDate);
-
-        return Number.isNaN(date.getTime())
-            ? "Unknown"
-            : date.getFullYear().toString();
     };
 
     const changeMovie = useChangeMovie();
@@ -116,7 +104,7 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
                                 <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{movie.title}</div>
                                 <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
                                     <CalendarDays size={13} />
-                                    {getReleaseYear(movie.release_date)}
+                                    {getYearFromDate(movie.release_date)}
                                     <span className="px-0.5">·</span>
                                     <Globe size={13} />
                                     {movie.original_language ? getLanguageName(movie.original_language) || "Unknown" : "Unknown"}

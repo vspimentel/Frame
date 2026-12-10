@@ -9,12 +9,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover"
 import { Textarea } from "#components/ui/textarea";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
-import { calculateRating, convertRating, formatDate, showToast } from "#utils/common";
+import { formatDate, showToast } from "#utils/common";
 import { Field, FieldLabel } from "#components/ui/field";
 import { useHoldAction } from "#hooks/common/useHoldAction";
 import { useSaveLocalReview } from "#hooks/actions/history/useSaveLocalReview";
 import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalReview";
 import { Activity, Review } from "#types/history";
+import { calculateRating, convertRating } from "#utils/details";
 
 
 export default function LocalReviewModal({ open, onOpenChange, movie, review, activity, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; review?: Review; activity?: Activity; onClose: () => void }) {

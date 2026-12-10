@@ -23,18 +23,6 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
         setQuery(e.target.value);
     };
 
-    const getReleaseYear = (releaseDate?: string) => {
-        if (!releaseDate || releaseDate === "NaN") {
-            return "Unknown";
-        }
-
-        const date = new Date(releaseDate);
-
-        return Number.isNaN(date.getTime())
-            ? "Unknown"
-            : date.getFullYear().toString();
-    };
-
     const changeAnime = useChangeAnime();
     const [selectedAnimeId, setSelectedAnimeId] = useState<number | null>(null);
 

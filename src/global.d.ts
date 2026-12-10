@@ -42,7 +42,7 @@ declare global {
     getTrendingMovies: void;
 
     // Anime services
-    getAnimeList: void;
+    getAnimeList: { update: boolean };
     getAnimeDetails: { animeId: number };
     getAnimeEpisodes: { animeId: number };
     getAnimeImages: { tmbdId: number; format: string; type: string };
@@ -86,21 +86,22 @@ declare global {
     changeAnimeImage: { animeId: number; imagePath: string; type: "poster" | "backdrop" };
     selectLocalAnimeImage: { animeId: number; sourcePath: string; type: "poster" | "backdrop" };
     changeAnime: { animeId: number; kitsuId: number };
+    updateAnimeFiles: { animeId: number };
     changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string, type: string };
-    playAnimeEpisode: { animeId: number; episodeId: number, continuePlaying: boolean };
+    playAnimeEpisode: { animeId: number; episodeId: number, audio: string, subtitle: string, continuePlaying: boolean };
     markAnimeEpisodeAsWatched: { animeId: number; episodeId: number, tracking: boolean };
     changeAnimeEpisodeSource: { animeId: number; data: string };
 
     // Subtitles actions
-    searchSubtitles: { movieId: number; language: string };
-    addSubtitleFile: { movieId: number; sourcePath: string };
-    testSubtitle: { movieId: number; subtitleFileId: number };
-    saveSubtitleFile: { movieId: number; subtitleFileId: number; subtitleFileName: string };
+    searchSubtitles: { mediaId: number; language: string };
+    addSubtitleFile: { mediaId: number; type: string; sourcePath: string };
+    testSubtitle: { mediaId: number; type: string; subtitleFileId: number };
+    saveSubtitleFile: { mediaId: number; type: string; subtitleFileId: number; subtitleFileName: string };
 
     // Source actions
-    addTorrentFile: { movieId: number; sourcePath: string };
-    addDownloadLink: { movieId: number; link: string };
-    deleteSource: { movieId: number; sourceType: string; sourceValue: string };
+    addTorrentFile: { mediaId: number; type: string; sourcePath: string };
+    addDownloadLink: { mediaId: number; type: string; link: string };
+    deleteSource: { mediaId: number; type: string; sourceType: string; sourceValue: string };
 
     // Activity actions
     makeLocalReview: { reviewInput: string, activityId?: number };
@@ -184,6 +185,7 @@ declare global {
     changeAnimeImage: ResultResponse;
     selectLocalAnimeImage: ResultResponse;
     changeAnime: ResultResponse;
+    updateAnimeFiles: ResultResponse;
     changeAnimeTMDBId: ResultResponse;
     playAnimeEpisode: ResultResponse;
     markAnimeEpisodeAsWatched: ResultResponse;
@@ -238,7 +240,7 @@ declare global {
     getTrendingMovies: () => Promise<TMDBMovieResult[]>;
 
     // Anime services
-    getAnimeList: () => Promise<Anime[]>;
+    getAnimeList: (update: boolean) => Promise<Anime[]>;
     getAnimeDetails: (animeId: number) => Promise<AnimeDetails | undefined>;
     getAnimeEpisodes: (animeId: number) => Promise<AnimeEpisode[]>;
     getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
@@ -283,21 +285,22 @@ declare global {
     changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => Promise<ResultResponse>;
     selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => Promise<ResultResponse>;
     changeAnime: (animeId: number, kitsuId: number) => Promise<ResultResponse>;
+    updateAnimeFiles: (animeId: number) => Promise<ResultResponse>;
     changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => Promise<ResultResponse>;
-    playAnimeEpisode: (animeId: number, episodeId: number, continuePlaying: boolean) => Promise<ResultResponse>;
+    playAnimeEpisode: (animeId: number, episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => Promise<ResultResponse>;
     markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => Promise<ResultResponse>;
     changeAnimeEpisodeSource: (animeId: number, data: string) => Promise<ResultResponse>;
 
     // Subtitles actions
-    searchSubtitles: (movieId: number, language: string) => Promise<OpenSubtitlesSearchResult>;
-    addSubtitleFile: (movieId: number, file: File) => Promise<ResultResponse>;
-    testSubtitle: (movieId: number, subtitleFileId: number) => Promise<ResultResponse>;
-    saveSubtitleFile: (movieId: number, subtitleFileId: number, subtitleFileName: string) => Promise<ResultResponse>;
+    searchSubtitles: (mediaId: number, language: string) => Promise<OpenSubtitlesSearchResult>;
+    addSubtitleFile: (mediaId: number, type: string, file: File) => Promise<ResultResponse>;
+    testSubtitle: (mediaId: number, type: string, subtitleFileId: number) => Promise<ResultResponse>;
+    saveSubtitleFile: (mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string) => Promise<ResultResponse>;
 
     // Source actions
-    addTorrentFile: (movieId: number, file: File) => Promise<ResultResponse>;
-    addDownloadLink: (movieId: number, link: string) => Promise<ResultResponse>;
-    deleteSource: (movieId: number, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
+    addTorrentFile: (mediaId: number, type: string, file: File) => Promise<ResultResponse>;
+    addDownloadLink: (mediaId: number, type: string, link: string) => Promise<ResultResponse>;
+    deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
 
     // Activity actions
     makeLocalReview: (reviewInput: string, activityId?: number) => Promise<ResultResponse>;

@@ -97,7 +97,7 @@
 .soft-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: rgb(255 255 255 / 18%) transparent;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: auto;
 }
 
 .soft-scrollbar::-webkit-scrollbar {

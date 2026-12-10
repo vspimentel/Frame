@@ -1,22 +1,26 @@
 import path from "node:path";
-import { getMovie, updateMovie } from "../database/services/movie-db-service";
+import { updateMovie } from "../database/services/movie-db-service";
 import { copyFile } from "node:fs/promises";
 import { updateMovieFiles } from "./movie";
-import { DownloadSource, ResultResponse } from "../types/common";
+import { DownloadSource, MediaListed, ResultResponse } from "../types/common";
 import { eq } from "drizzle-orm";
-import { Movie } from "../database/schema/movie";
-export async function addTorrentFile(movieId: number, sourcePath: string): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
+import { mediaHandlers } from "../utils/handlers";
+import { updateAnimeFiles } from "./anime";
+import { updateAnime } from "../database/services/anime-db-service";
+export async function addTorrentFile(mediaId: number, type: string, sourcePath: string): Promise<ResultResponse> {
+    const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
-    if (!movie) {
-        return { success: false, message: "Movie not found" };
+    const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
+
+    if (!media) {
+        return { success: false, message: "Media not found" };
     }
 
-    if (!movie.root || !movie.folder) {
-        return { success: false, message: "Movie folder information is missing" };
+    if (!media.root || !media.folder) {
+        return { success: false, message: "Media folder information is missing" };
     }
 
-    const movieFolderPath = path.resolve(movie.root, movie.folder);
+    const movieFolderPath = path.resolve(media.root, media.folder);
 
     const sourceFilePath = path.resolve(sourcePath);
     const extension = path.extname(sourceFilePath).toLowerCase();
@@ -31,14 +35,22 @@ export async function addTorrentFile(movieId: number, sourcePath: string): Promi
         return { success: false, message: `Failed to add torrent file: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
-    return await updateMovieFiles(movieId);
+    if (type === "movie") {
+        return await updateMovieFiles(mediaId);
+    } else if (type === "anime") {
+        return await updateAnimeFiles(mediaId);
+    } else {
+        return { success: false, message: "Invalid media type" };
+    }
 }
 
-export async function addDownloadLink(movieId: number, link: string): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
-    if (!movie) return { success: false, message: "Movie not found" };
+export async function addDownloadLink(mediaId: number, type: string, link: string): Promise<ResultResponse> {
+    const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
-    const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];
+    const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
+    if (!media) return { success: false, message: "Media not found" };
+
+    const sources = JSON.parse(media.sources || "[]") as DownloadSource[];
 
     if (!/^https?:\/\/.+/.test(link)) {
         return { success: false, message: "Invalid link format" };
@@ -50,17 +62,25 @@ export async function addDownloadLink(movieId: number, link: string): Promise<Re
 
     sources.push({ type: "link", source: link });
 
-    updateMovie(movieId, { sources: JSON.stringify(sources) });
+    if (type === "movie") {
+        updateMovie(mediaId, { sources: JSON.stringify(sources) });
+    } else if (type === "anime") {
+        updateAnime(mediaId, { sources: JSON.stringify(sources) });
+    } else {
+        return { success: false, message: "Invalid media type" };
+    }
 
     return { success: true, message: "Link added successfully" };
 }
 
 
-export async function deleteSource(movieId: number, sourceType: string, sourceValue: string): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
-    if (!movie) return { success: false, message: "Movie not found" };
+export async function deleteSource(mediaId: number, type: string, sourceType: string, sourceValue: string): Promise<ResultResponse> {
+    const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
-    const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];
+    const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
+    if (!media) return { success: false, message: "Media not found" };
+
+    const sources = JSON.parse(media.sources || "[]") as DownloadSource[];
 
     const updatedSources = sources.filter(source => !(source.type === sourceType && source.source === sourceValue));
 
@@ -68,6 +88,13 @@ export async function deleteSource(movieId: number, sourceType: string, sourceVa
         return { success: false, message: "Source not found" };
     }
 
-    updateMovie(movieId, { sources: JSON.stringify(updatedSources) });
+    if (type === "movie") {
+        updateMovie(mediaId, { sources: JSON.stringify(updatedSources) });
+    } else if (type === "anime") {
+        updateAnime(mediaId, { sources: JSON.stringify(updatedSources) });
+    } else {
+        return { success: false, message: "Invalid media type" };
+    }
+
     return { success: true, message: "Source deleted successfully" };
 }

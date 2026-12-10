@@ -6,7 +6,7 @@ import { CalendarDays, Play, Search, Sparkles } from "lucide-react"
 import { useState } from "react";
 import useDebounce from "#hooks/common/useDebounce";
 import { Anime } from "#types/anime";
-import { showToast } from "#utils/common";
+import { getYearFromDate, showToast } from "#utils/common";
 import { useChangeAnimeTMDBId } from "#hooks/actions/anime/useChangeAnimeTMDBId";
 import { useSearchMedia } from "#hooks/services/anime/useSearchMedia";
 
@@ -19,18 +19,6 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);
-    };
-
-    const getReleaseYear = (releaseDate?: string) => {
-        if (!releaseDate || releaseDate === "NaN") {
-            return "Unknown";
-        }
-
-        const date = new Date(releaseDate);
-
-        return Number.isNaN(date.getTime())
-            ? "Unknown"
-            : date.getFullYear().toString();
     };
 
     const changeAnimeTMDBId = useChangeAnimeTMDBId();
@@ -120,7 +108,7 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
                                 <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{result.title || result.name || "Unknown"}</div>
                                 <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
                                     <CalendarDays size={13} />{" "}
-                                    {getReleaseYear(result.release_date)}
+                                    {getYearFromDate(result.release_date)}
                                     <span className="px-0.5">·</span>
                                     <Play size={13} />
                                     {result.media_type === "tv" ? "TV" : "Movie"}

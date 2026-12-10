@@ -14,12 +14,7 @@ import { FormattedTMDBImage, TMDBCredits, TMDBImages, TMDBMovieDetails, TMDBMovi
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage } from "../../utils/common";
-
-const config = getConfig();
-
-const MOVIES_FOLDER = config.moviesFolder;
-const preferredAudioLanguages = config.moviePreferences.audioLanguage || ["eng"];
-const preferredSubtitleLanguages = config.moviePreferences.subtitleLanguage || ["eng"];
+import { validators } from "../../actions/general";
 
 export async function getMovies(update: boolean): Promise<Movie[]> {
   const movies = getMoviesDB();
@@ -40,13 +35,12 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   }
 
   const tmdbId = movie.tmbdId;
-  const cacheKey = movie.cacheKey;
 
   const [reviews, galleryImages, credits, similarResults] = await Promise.all([
-    (await readSafeCache<TMDBReviews>("movie-reviews", cacheKey)) ?? await getMovieReviews(tmdbId, cacheKey),
-    (await readSafeCache<TMDBImages>("movie-images", cacheKey)) ?? await getMovieTMDBImages(tmdbId),
-    (await readSafeCache<TMDBCredits>("movie-credits", cacheKey)) ?? await getMovieCredits(tmdbId, cacheKey),
-    (await readSafeCache<TMDBSimilarMovies>("movie-similar", cacheKey)) ?? await getSimilarMovies(tmdbId, cacheKey),
+    (await readSafeCache<TMDBReviews>("movie-reviews", String(tmdbId))) ?? await getMovieReviews(tmdbId),
+    (await readSafeCache<TMDBImages>("movie-images", String(tmdbId))) ?? await getMovieTMDBImages(tmdbId),
+    (await readSafeCache<TMDBCredits>("movie-credits", String(tmdbId))) ?? await getMovieCredits(tmdbId),
+    (await readSafeCache<TMDBSimilarMovies>("movie-similar", String(tmdbId))) ?? await getSimilarMovies(tmdbId),
   ]);
 
   const formattedGalleryImages = formatMovieImages(galleryImages.backdrops ?? [], "backdrop");
@@ -113,6 +107,8 @@ async function getMoviesFromFolder(): Promise<Movie[]> {
 }
 
 async function getMovieFolders(): Promise<string[]> {
+  const MOVIES_FOLDER = getConfig().moviesFolder;
+
   if (!MOVIES_FOLDER) return [];
 
   const entries = await fs.promises.readdir(MOVIES_FOLDER, {
@@ -125,7 +121,12 @@ async function getMovieFolders(): Promise<string[]> {
 }
 
 export function formatMovieFolder(folder: string, root?: string | null): MovieFolder | undefined {
+  const MOVIES_FOLDER = getConfig().moviesFolder;
+
   const folderPath = path.join(root || MOVIES_FOLDER, folder);
+
+  if (!validators["movie"](folderPath)) return undefined;
+
   let files: string[];
   try {
     files = fs.readdirSync(folderPath, { withFileTypes: true })
@@ -146,29 +147,27 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
     root: root || MOVIES_FOLDER,
     name: folder,
     videoFile: videoFiles[0],
-    subtitlesFiles: withExtension(SUBTITLE_EXTENSIONS),
+    subtitleFiles: withExtension(SUBTITLE_EXTENSIONS),
     torrentFiles: withExtension([".torrent"]),
   };
 }
 
-export async function getMovieInfo(folderName?: string, tmdbId?: number): Promise<{ cacheKey: string; movieInfo?: TMDBMovieDetails }> {
-  const cacheKey = (folderName || tmdbId?.toString() || "unknown").trim().toLowerCase();
-
-  let movieInfo = await readSafeCache<TMDBMovieDetails>("movies", cacheKey);
+export async function getMovieInfo(folderName?: string, tmdbId?: number): Promise<TMDBMovieDetails | undefined> {
+  let movieInfo = await readSafeCache<TMDBMovieDetails>("movies", String(tmdbId));
 
   if (tmdbId && movieInfo && movieInfo.id !== tmdbId) movieInfo = undefined;
 
   if (!movieInfo) {
     if (tmdbId) {
-      movieInfo = await getMovieTMDBInfo(tmdbId, cacheKey);
+      movieInfo = await getMovieTMDBInfo(tmdbId);
     } else if (folderName) {
       const results = await searchMovies(folderName);
       const pick = pickBestMatch(folderName, results);
-      if (results.length > 0) movieInfo = await getMovieTMDBInfo(pick!.id, cacheKey);
+      if (results.length > 0) movieInfo = await getMovieTMDBInfo(pick!.id);
     }
   }
 
-  return { cacheKey, movieInfo };
+  return movieInfo;
 }
 
 export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Partial<Movie>> {
@@ -185,9 +184,6 @@ export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Par
     catch (error) { console.warn("Failed to fetch movie backdrop:", error); }
   }
 
-  const runtime = movieInfo?.runtime || 0;
-  const duration = runtime ? `${Math.floor(runtime / 60).toString().padStart(2, "0")}h ${(runtime % 60).toString().padStart(2, "0")}m` : "";
-
   return {
     tmbdId: movieInfo?.id,
     title: movieInfo?.title,
@@ -196,7 +192,7 @@ export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Par
     tagline: movieInfo?.tagline,
     overview: movieInfo?.overview,
     releaseDate: movieInfo?.release_date,
-    duration,
+    duration: movieInfo?.runtime,
     poster,
     posterFilename: movieInfo?.poster_path,
     backdrop,
@@ -206,7 +202,10 @@ export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Par
   };
 }
 
-export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBMovieDetails): Promise<Partial<Movie>> {
+export async function getMovieMetadata(folder: MovieFolder, originalLanguage?: string): Promise<Partial<Movie>> {
+  const preferredAudioLanguages = getConfig().moviePreferences.audioLanguage || ["eng"];
+  const preferredSubtitleLanguages = getConfig().moviePreferences.subtitleLanguage || ["eng"];
+
   let metadata: VideoMetadata | undefined;
 
   try {
@@ -215,7 +214,7 @@ export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBMovi
     console.error(`Failed to get metadata for movie "${folder.name}":`, error);
   }
 
-  const subtitleFiles: SubtitleFile[] = folder.subtitlesFiles.map((file, index) => {
+  const subtitleFiles: SubtitleFile[] = folder.subtitleFiles.map((file, index) => {
     try {
       return { file, language: `${getSubtitleLanguage(folder.path, file)}-${index + 1}` };
     } catch (error) {
@@ -226,7 +225,7 @@ export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBMovi
 
   const chooseLanguage = (available: string[], preferred: string[]): string => {
     for (let preferredLanguage of preferred) {
-      if (preferredLanguage === "original") preferredLanguage = movieInfo?.original_language || "";
+      if (preferredLanguage === "original") preferredLanguage = originalLanguage || "";
       const match = available.find((language) => language.split("-")[0] === preferredLanguage);
       if (match) return match;
     }
@@ -256,6 +255,8 @@ export async function getMovieMetadata(folder: MovieFolder, movieInfo?: TMDBMovi
 }
 
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
+  const MOVIES_FOLDER = getConfig().moviesFolder;
+
   let root: string | undefined;
   let folderName: string | undefined;
 
@@ -278,7 +279,7 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     throw new Error("A valid folder or a TMDB ID is required.");
   }
 
-  const { cacheKey, movieInfo } = await getMovieInfo(folder?.name || "", tmdbId);
+  const movieInfo = await getMovieInfo(folder?.name || "", tmdbId);
 
   const movieData = await formatMovieInfo(movieInfo);
 
@@ -287,14 +288,11 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
   if (!folder) {
     if (sameMovie.length > 0) throw new Error("This movie is already in your library.");
 
-    return saveMovie({
-      ...movieData,
-      cacheKey,
-    });
+    return saveMovie(movieData);
   }
 
-  const metadata = await getMovieMetadata(folder, movieInfo);
-  const movieDataWithMetadata = { ...movieData, ...metadata, cacheKey };
+  const metadata = await getMovieMetadata(folder, movieInfo?.original_language);
+  const movieDataWithMetadata = { ...movieData, ...metadata };
 
   const existingUnlisted = sameMovie.find((existing) => !existing.folder);
   if (existingUnlisted) {

@@ -4,16 +4,16 @@ export function useAddDownloadLink() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ movieId, link }: { movieId: number; link: string }) => {
-            const result = await window.electron.addDownloadLink(movieId, link);
+        mutationFn: async ({ mediaId, type, link }: { mediaId: number; type: string; link: string }) => {
+            const result = await window.electron.addDownloadLink(mediaId, type, link);
 
             if (!result.success) throw new Error(result.message || "Failed to add download link");
 
             return result;
         },
-        onSuccess: async (_result, { movieId }) => {
+        onSuccess: async (_result, { mediaId, type }) => {
             await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["movieDetails", movieId] }),
+                queryClient.invalidateQueries({ queryKey: [`${type}Details`, mediaId] }),
             ]);
         }
     });

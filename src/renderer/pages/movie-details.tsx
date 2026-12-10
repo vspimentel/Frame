@@ -1,13 +1,13 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, FolderOpen, Globe2, HardDrive, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
-import { calculateRating, formatDate, formatDateShort, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
+import { formatDate, formatDateShort, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
@@ -29,6 +29,9 @@ import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
 import { Review } from "#types/history";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
+import { TMDBCrewMember } from "../../main/types/tmdb";
+import { Resolution } from "#types/common";
+import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, formatDuration, getExtension, toLanguageItem } from "#utils/details";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -40,48 +43,29 @@ const MovieDetailsPage = () => {
 
     const movie = movieDetails?.movie;
 
-    const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
-        const resolution = safeParse<{ tag: string; width: number; height: number }>(movie?.resolution, { tag: "", width: 0, height: 0 });
-        const extension: string = movie?.videoFile ? movie.videoFile.split(".").pop() || "" : "";
-        const audioCodecs = safeParse<string[]>(movie?.audioCodecs, []);
-        const audioLanguages = safeParse<string[]>(movie?.audioLanguages, []);
-        const subtitleLanguages = safeParse<string[]>(movie?.subtitleLanguages, []);
-        const subtitleFiles = safeParse<SubtitleFile[]>(movie?.subtitleFiles, []);
+    const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles,
+        subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
+            const sources = safeParse<DownloadSource[]>(movie?.sources, []);
+            const subtitleFiles = safeParse<SubtitleFile[]>(movie?.subtitleFiles, []);
+            const crew: TMDBCrewMember[] = movieDetails?.crew ?? [];
 
-        const audioLanguagesItems: SelectItem[] = [
-            ...audioLanguages.map((language) => ({
-                value: language,
-                label: language != "und" ? getLanguageName(language) || language : "Unknown",
-            })),
-        ]
-
-        const subtitleLanguagesItems: SelectItem[] = [
-            {
-                value: "none",
-                label: "None",
-            },
-            ...subtitleLanguages.map((language) => ({
-                value: language,
-                label: language != "und" ? getLanguageName(language) || language : "Unknown",
-            })),
-            ...subtitleFiles.map((subtitleFile: SubtitleFile) => {
-                const language = subtitleFile.language.split("-")[0];
-                return {
-                    value: subtitleFile.language,
-                    label: `${language != "und" ? getLanguageName(language) || language : "Unknown"} (File)`,
-                }
-            }),
-        ]
-
-        const sources = safeParse<DownloadSource[]>(movie?.sources, []);
-        const torrents = sources.filter((source) => source.type === "torrent");
-        const links = sources.filter((source) => source.type === "link");
-        const genres = safeParse<Genre[]>(movie?.genres, []);
-        const countries = safeParse<string[]>(movie?.countries, []).map((country) => getCountryName(country) || country);
-        const directors: string[] = movieDetails?.crew ? movieDetails.crew.filter((member: any) => member.job === "Director").map((member: any) => member.name) : [];
-
-        return { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles, subtitleLanguagesItems, torrents, links, genres, countries, directors };
-    }, [movie, movieDetails?.crew]);
+            return {
+                resolution: safeParse<Resolution>(movie?.resolution, DEFAULT_RESOLUTION),
+                extension: getExtension(movie?.videoFile || null),
+                audioCodecs: safeParse<string[]>(movie?.audioCodecs, []),
+                audioLanguagesItems: safeParse<string[]>(movie?.audioLanguages, []).map(toLanguageItem),
+                subtitleFiles,
+                subtitleLanguagesItems: buildSubtitleItems(
+                    safeParse<string[]>(movie?.subtitleLanguages, []),
+                    subtitleFiles.map(file => file.language),
+                ),
+                torrents: sources.filter(source => source.type === "torrent"),
+                links: sources.filter(source => source.type === "link"),
+                genres: safeParse<Genre[]>(movie?.genres, []),
+                countries: safeParse<string[]>(movie?.countries, []).map(country => getCountryName(country) || country),
+                directors: crew.filter(member => member.job === "Director").map(member => member.name),
+            };
+        }, [movie, movieDetails?.crew]);
 
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
@@ -244,30 +228,23 @@ const MovieDetailsPage = () => {
         setOpenBackgroundSelection(true);
     };
 
-    const durationInSeconds = useMemo(() => {
-        const match = movie?.duration?.match(/(\d+)h\s*(\d+)m/i);
-        return match ? (Number(match[1]) * 60 + Number(match[2])) * 60 : 0;
-    }, [movie?.duration]);
-
-    const playbackProgress = durationInSeconds > 0 && movie?.lastPlaytime
-        ? Math.min(100, Math.round((movie.lastPlaytime / durationInSeconds) * 100))
+    const playbackProgress = movie?.duration && movie?.lastPlaytime
+        ? Math.min(100, Math.round((movie.lastPlaytime / (movie.duration * 60)) * 100))
         : 0;
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
     const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
-
-    useEffect(() => {
-        if (!movie) return;
-        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
-        setAudioLanguage(movie.selectedAudioLanguage || "");
-    }, [movie]);
 
     const subtitleFile = useMemo(
         () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
         [subtitleFiles, subtitleLanguage]
     );
 
-    const handleSubtitleChange = (value: string) => setSubtitleLanguage(value);
+    useEffect(() => {
+        if (!movie) return;
+        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
+        setAudioLanguage(movie.selectedAudioLanguage || "");
+    }, [movie]);
 
     const updateFiles = useUpdateMovieFiles();
 
@@ -289,16 +266,6 @@ const MovieDetailsPage = () => {
         }
     }
 
-    const handleOpenLocalFile = async (file: string | null) => {
-        if (!movie || !movie.folder || !file) return;
-        const result = await window.electron.openLocalFile("movies", movie.folder, file, (movie.root || undefined));
-        if (!result.success) showToast({
-            title: "Error opening file",
-            message: result.message,
-            type: "error",
-        });
-    }
-
     const subtitleInputRef = useRef<HTMLInputElement>(null);
 
     const addSubtitleFile = useAddSubtitleFile();
@@ -306,7 +273,7 @@ const MovieDetailsPage = () => {
     const handleAddSubtitleFile = async (file: File) => {
         if (!movie) return;
         try {
-            const result = await addSubtitleFile.mutateAsync({ movieId: movie.id, subtitleFile: file });
+            const result = await addSubtitleFile.mutateAsync({ mediaId: movie.id, type: "movie", subtitleFile: file });
             showToast({
                 title: "Subtitle file added",
                 message: result.message,
@@ -438,9 +405,9 @@ const MovieDetailsPage = () => {
 
     const movieMetadataRows: [LucideIcon, string, string][] = [
         [HardDrive, "File", movie.filesize ? `${prettyBytes(movie.filesize)} · ${extension.toLocaleUpperCase()}` : "No video file"],
-        [Video, "Resolution", resolution.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No video file"],
-        [MonitorPlay, "Codecs", (!movie.videoCodec && audioCodecs.length === 0) ? "No codecs" : `${movie.videoCodec || "No video codec"} - ${audioCodecs.length > 0 ? audioCodecs.join(", ") : "No audio codec"}`],
-        [Subtitles, "Local subtitle file", subtitleFile?.split(/[\\/]/).pop() || "No subtitle file selected"],
+        [Video, "Resolution", resolution?.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No video file"],
+        [Clapperboard, "Video codec", (movie.videoCodec ? `${movie.videoCodec}` : "No data")],
+        [Headphones, "Audio codec", (audioCodecs ? `${audioCodecs.join(", ")}` : "No data")],
     ];
 
     return (
@@ -503,7 +470,7 @@ const MovieDetailsPage = () => {
                                 <p className="mt-3 max-w-2xl text-sm text-white/60 font-semibold">{movie.tagline}</p>
                                 <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/50">
                                     <span className="flex items-center gap-1.5">
-                                        <Clock3 size={14} />{movie.duration || "Runtime unavailable"}
+                                        <Clock3 size={14} />{formatDuration(movie.duration) || "Unknown"}
                                     </span>
                                     <span className="flex items-center gap-1.5">
                                         <CalendarDays size={14} /> {formatDate(movie.releaseDate)}
@@ -642,7 +609,7 @@ const MovieDetailsPage = () => {
                                 <p className="mt-1 text-xs text-white/55">{movie.videoFile?.split(/[\\/]/).pop() || "Main feature"}</p>
                             </div>
                             <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
-                                <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{movie.duration || "Runtime unavailable"}
+                                <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{formatDuration(movie.duration) || "Unknown"}
                             </span>
                         </div>
                     </div>
@@ -664,8 +631,8 @@ const MovieDetailsPage = () => {
                         </div>
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
                             <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movie?.lastPlaytime || 0)}</span></span>
-                            {durationInSeconds > 0 && (
-                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(durationInSeconds - (movie?.lastPlaytime || 0), 0))}</span> remaining</span>
+                            {movie?.duration && (
+                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max((movie.duration * 60) - (movie?.lastPlaytime || 0), 0))}</span> remaining</span>
                             )}
                         </div>
                     </div>
@@ -681,6 +648,7 @@ const MovieDetailsPage = () => {
                                     type="button"
                                     variant="ghost"
                                     size="xs"
+                                    disabled={updateFiles.isPending}
                                     onClick={handleUpdateFiles}
                                     className="h-7 gap-1.5 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
                                 >
@@ -695,27 +663,9 @@ const MovieDetailsPage = () => {
                                 </span>
                                 <span className="min-w-0 flex-1">
                                     <span className="block text-[9px] uppercase tracking-wider text-white/35">{label}</span>
-                                    {label === "Movie file" && movie.videoFile ? (
-                                        <button
-                                            type="button"
-                                            title={movie.videoFile}
-                                            onClick={() => handleOpenLocalFile(movie.videoFile)}
-                                            className="mt-1 block w-full truncate text-left text-xs text-white/75 hover:text-white hover:underline"
-                                        >
-                                            {value}
-                                        </button>
-                                    ) : label === "Local subtitle file" && subtitleFile ? (
-                                        <button
-                                            type="button"
-                                            title={subtitleFile}
-                                            onClick={() => handleOpenLocalFile(subtitleFile)}
-                                            className="mt-1 block w-full truncate text-left text-xs text-white/75 hover:text-white hover:underline"
-                                        >
-                                            {value}
-                                        </button>
-                                    ) : (
-                                        <span className="mt-1 block truncate text-xs text-white/75" title={value}>{value}</span>
-                                    )}
+
+                                    <span className="mt-1 block truncate text-xs text-white/75" title={value}>{value}</span>
+
                                 </span>
                             </div>
                         ))}
@@ -757,7 +707,7 @@ const MovieDetailsPage = () => {
                                 </div>
                                 <Select
                                     value={subtitleLanguage}
-                                    onValueChange={(value) => handleSubtitleChange(String(value))}
+                                    onValueChange={(value) => setSubtitleLanguage(value ?? "none")}
                                     disabled={!movie.folder || subtitleLanguagesItems.length <= 1}
                                     items={subtitleLanguagesItems}
                                 >
@@ -786,7 +736,7 @@ const MovieDetailsPage = () => {
                                     size="sm"
                                     className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => subtitleInputRef.current?.click()}
-                                    disabled={!movie.videoFile}
+                                    disabled={!movie.folder}
                                 >
                                     <FilePlus2 size={13} /> Add file
                                 </Button>
@@ -1175,7 +1125,8 @@ const MovieDetailsPage = () => {
                 <SubtitlesSearchModal
                     open={openSubtitleSearch}
                     onOpenChange={setOpenSubtitleSearch}
-                    movie={movie}
+                    media={movie}
+                    type="movie"
                     onClose={() => setOpenSubtitleSearch(false)}
                 />
             )}
@@ -1183,7 +1134,8 @@ const MovieDetailsPage = () => {
                 <SourcesListModal
                     open={openSourcesList}
                     onOpenChange={setOpenSourcesList}
-                    movie={movie}
+                    type="movie"
+                    media={movie}
                 />
             )}
             {openLocalReview && (

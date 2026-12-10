@@ -18,7 +18,7 @@ import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
 import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList, getLocalEpisodeFiles } from './services/anime/anime-service';
-import { changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, selectLocalAnimeImage } from './actions/anime';
+import { changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, selectLocalAnimeImage, updateAnimeFiles } from './actions/anime';
 import { searchTvShows } from './services/tv/tmdb-tv-service';
 import { importDataFromAnilist, searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
@@ -88,7 +88,7 @@ async function createWindow() {
   ipcMainHandle("getTrendingMovies", async () => await getTrendingMovies());
 
   // Anime services
-  ipcMainHandle("getAnimeList", async () => await getAnimeList());
+  ipcMainHandle("getAnimeList", async (args) => await getAnimeList(args.update));
   ipcMainHandle("getAnimeDetails", async (args) => await getAnimeDetails(args.animeId));
   ipcMainHandle("getAnimeEpisodes", async (args) => await getAnimeEpisodes(args.animeId));
   ipcMainHandle("getAnimeImages", async (args) => await getAnimeImages(args.tmbdId, args.format, args.type));
@@ -104,7 +104,7 @@ async function createWindow() {
   ipcMainHandle("getTvShowEpisodeGroup", async (args) => await getTvShowEpisodeGroup(args.groupId));
 
   // Subtitles services
-  ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.movieId, args.language));
+  ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.mediaId, args.language));
 
   // Options services
   ipcMainHandle("getConfig", async () => getConfig());
@@ -134,8 +134,9 @@ async function createWindow() {
   ipcMainHandle("makeReviewOnLetterboxd", async (args) => await makeReviewOnLetterboxd(win, args.movieId));
 
   // Anime actions
-  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.animeId, args.episodeId, args.continuePlaying));
+  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.animeId, args.episodeId, args.audio, args.subtitle, args.continuePlaying));
   ipcMainHandle("changeAnime", async (args) => await changeAnime(args.animeId, args.kitsuId));
+  ipcMainHandle("updateAnimeFiles", async (args) => await updateAnimeFiles(args.animeId));
   ipcMainHandle("changeAnimeImage", async (args) => await changeAnimeImage(args.animeId, args.imagePath, args.type));
   ipcMainHandle("selectLocalAnimeImage", async (args) => await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type));
   ipcMainHandle("changeAnimeTMDBId", async (args) => await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title, args.type));
@@ -143,14 +144,14 @@ async function createWindow() {
   ipcMainHandle("changeAnimeEpisodeSource", async (args) => await changeAnimeEpisodeSource(args.animeId, args.data));
 
   // Subtitles actions
-  ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.movieId, args.sourcePath));
-  ipcMainHandle("testSubtitle", async (args) => await testSubtitle(args.movieId, args.subtitleFileId));
-  ipcMainHandle("saveSubtitleFile", async (args) => await saveSubtitleFile(args.movieId, args.subtitleFileId, args.subtitleFileName));
+  ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.mediaId, args.type, args.sourcePath));
+  ipcMainHandle("testSubtitle", async (args) => await testSubtitle(args.mediaId, args.type, args.subtitleFileId));
+  ipcMainHandle("saveSubtitleFile", async (args) => await saveSubtitleFile(args.mediaId, args.type, args.subtitleFileId, args.subtitleFileName));
 
   // Source actions
-  ipcMainHandle("addTorrentFile", async (args) => await addTorrentFile(args.movieId, args.sourcePath));
-  ipcMainHandle("addDownloadLink", async (args) => await addDownloadLink(args.movieId, args.link));
-  ipcMainHandle("deleteSource", async (args) => await deleteSource(args.movieId, args.sourceType, args.sourceValue));
+  ipcMainHandle("addTorrentFile", async (args) => await addTorrentFile(args.mediaId, args.type, args.sourcePath));
+  ipcMainHandle("addDownloadLink", async (args) => await addDownloadLink(args.mediaId, args.type, args.link));
+  ipcMainHandle("deleteSource", async (args) => await deleteSource(args.mediaId, args.type, args.sourceType, args.sourceValue));
 
   // Activity actions
   ipcMainHandle("makeLocalReview", async (args) => await makeLocalReview(args.reviewInput, args.activityId));
@@ -168,8 +169,6 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 app.whenReady().then(async () => {
-
-  //Create a cache directory in the user data path
   const cacheDir = path.join(app.getPath("userData"), "Cache");
   protocol.handle("cache", (request) => {
     const url = new URL(request.url);
@@ -182,7 +181,14 @@ app.whenReady().then(async () => {
     return net.fetch(pathToFileURL(filePath).toString());
   });
 
-  initializeDatabase();
+  try {
+    initializeDatabase();
+  } catch (error) {
+    console.error("Failed to initialize database:", error);
+    app.quit();
+    return;
+  }
+
   await loadMapping().catch((err) => {
     console.error("Failed to load anime mapping:", err);
   });

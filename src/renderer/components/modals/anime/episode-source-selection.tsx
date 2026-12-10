@@ -290,13 +290,6 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
     const [openTMDBSelection, setOpenTMDBSelection] = useState(false);
 
-    const addScrollbar = activeTab == "seasons" && seasons && seasons.length >= 7
-        || activeTab == "seasons" && selectedSeason && episodeList && episodeList.length >= 6
-        || activeTab == "groups" && episodeGroups && episodeGroups.length >= 3
-        || activeTab == "groups" && selectedGroup && selectedGroup.episodes.length >= 5
-        || activeTab == "groups" && selectedEpisodeGroup && episodeList && episodeList.length >= 5
-        || activeTab == "files" && localVideoFiles && localVideoFiles.length >= 3;
-
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="grid h-[min(94vh,900px)] max-h-[94vh] w-[min(94vw,920px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
@@ -337,7 +330,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                             </Button>
                         ))}
                     </div>
-                    <div className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-5 ${addScrollbar ? "soft-scrollbar" : ""}`}>
+                    <div className={`min-h-0 flex-1 overflow-y-auto p-4 md:p-5 soft-scrollbar`}>
                         {activeTab === "seasons" && (
                             !tmdbMatch.tmdbId ? (
                                 <TMDBFallback onChoose={() => setOpenTMDBSelection(true)} />

@@ -9,17 +9,18 @@ import { showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useAddDownloadLink } from "#hooks/actions/sources/useAddDownloadLink";
 import { useDeleteSource } from "#hooks/actions/sources/useDeleteSource";
+import { Anime } from "#types/anime";
 
-const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie }) => {
-    const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];
+const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; onOpenChange: (open: boolean) => void; media: Movie | Anime; type: string }) => {
+    const sources = JSON.parse(media.sources || "[]") as DownloadSource[];
 
     const torrentInputRef = useRef<HTMLInputElement>(null);
     const addTorrentFile = useAddTorrentFile();
 
     const handleAddTorrentFile = async (file: File) => {
-        if (!movie) return;
+        if (!media) return;
         try {
-            const result = await addTorrentFile.mutateAsync({ movieId: movie.id, torrentFile: file });
+            const result = await addTorrentFile.mutateAsync({ mediaId: media.id, type: type, torrentFile: file });
             showToast({
                 title: "Torrent file added",
                 message: result.message,
@@ -45,10 +46,10 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
     const addDownloadLink = useAddDownloadLink();
 
     const handleAddDownloadLink = async (link: string) => {
-        if (!movie) return;
+        if (!media) return;
         if (!link.trim()) return;
         try {
-            const result = await addDownloadLink.mutateAsync({ movieId: movie.id, link });
+            const result = await addDownloadLink.mutateAsync({ mediaId: media.id, type: type, link });
             showToast({
                 title: "Download link added",
                 message: result.message,
@@ -66,7 +67,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
     };
 
     const handleOpenSource = async (source: DownloadSource) => {
-        if (!movie) return;
+        if (!media) return;
         if (source.type === "link") {
             const result = await window.electron.openExternalLink(source.source);
             if (!result.success) showToast({
@@ -74,9 +75,9 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                 message: result.message,
                 type: "error",
             });
-        } else if (source.type === "torrent" && movie.folder) {
+        } else if (source.type === "torrent" && media.folder) {
             const file = source.source;
-            const result = await window.electron.openLocalFile("movies", movie.folder, file, (movie.root || undefined));
+            const result = await window.electron.openLocalFile(type, media.folder, file, (media.root || undefined));
             if (!result.success) showToast({
                 title: "Error opening file",
                 message: result.message,
@@ -88,9 +89,9 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
     const deleteSource = useDeleteSource();
 
     const handleDeleteSource = async (source: DownloadSource) => {
-        if (!movie) return;
+        if (!media) return;
         try {
-            const result = await deleteSource.mutateAsync({ movieId: movie.id, sourceType: source.type, sourceValue: source.source });
+            const result = await deleteSource.mutateAsync({ mediaId: media.id, type: type, sourceType: source.type, sourceValue: source.source });
             showToast({
                 title: "Source deleted",
                 message: result.message,
@@ -114,7 +115,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                     </div>
                     <DialogTitle className="text-xl font-light tracking-tight">Sources list</DialogTitle>
                     <DialogDescription className="text-sm text-white/45">
-                        Manage download links and torrent files for <span className="text-white/75">{movie.title}</span>
+                        Manage download links and torrent files for <span className="text-white/75">{media.title}</span>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="flex items-center justify-between gap-3 border-b border-white/8 px-6 py-3">
@@ -146,7 +147,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                         </Button>
                     </div>
                 </div>
-                <div className={`min-h-65 space-y-2 p-4 ${sources.length === 0 ? "" : "soft-scrollbar overflow-y-auto"}`}>
+                <div className={`min-h-80 flex flex-col space-y-2 p-4 soft-scrollbar overflow-y-auto`}>
                     {showLinkInput && (
                         <div className="flex gap-2 rounded-xl border border-cyan-100/15 bg-cyan-100/[0.035] p-3">
                             <Input
@@ -166,7 +167,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                         </div>
                     )}
                     {sources.length === 0 && (
-                        <div className="flex h-full flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 px-6 text-center">
+                        <div className="flex min-h-0 flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 px-6 text-center">
                             <div className="mb-3 flex size-11 items-center justify-center rounded-xl border border-white/8 bg-white/4 text-white/35">
                                 <FolderOpen size={19} />
                             </div>
@@ -211,7 +212,7 @@ const SourcesListModal = ({ open, onOpenChange, movie }: { open: boolean; onOpen
                 </div>
                 <DialogFooter className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-3 text-[10px] text-white/35">
                     <span>Links and files are preview data</span>
-                    <span className="truncate">{movie.folder}</span>
+                    <span className="truncate">{media.folder}</span>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

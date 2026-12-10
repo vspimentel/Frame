@@ -9,13 +9,14 @@ import { AudioLines, CalendarDays, Clock3, Languages, Monitor, Play, Star, Subti
 import { useEffect, useMemo, useState } from "react";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
-import { calculateRating, formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/common";
+import { formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
 import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
 import { useRemoveMovieEntry } from "#hooks/actions/movies/useRemoveMovieEntry";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
+import { calculateRating, formatDuration } from "#utils/details";
 
 const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Movie; onChangeMovie: (movie: Movie) => void; onChangePoster: (movie: Movie) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -144,7 +145,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     </Link>
                                     <div className="flex justify-between items-center w-full">
                                         <div className="text-[11px] font-light tracking-wide text-white/40">
-                                            {movie.duration}
+                                            {formatDuration(movie.duration) || "Unknown"}
                                         </div>
                                         <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
                                             <CalendarDays size={12} className="inline-block mr-1" />
@@ -172,7 +173,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     </div>
                                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/45">
                                         <span className="flex items-center gap-1.5">
-                                            <Clock3 size={14} />{movie.duration || "Runtime unavailable"}
+                                            <Clock3 size={14} />{formatDuration(movie.duration) || "Unknown"}
                                         </span>
                                         <span className="flex items-center gap-1.5">
                                             <CalendarDays size={14} /> {formatDate(movie.releaseDate)}
@@ -228,7 +229,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                         </p>
                                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                             {[
-                                                ["Runtime", movie.duration || "—"],
+                                                ["Runtime", formatDuration(movie.duration) || "—"],
                                                 ["Release date", formatDate(movie.releaseDate)],
                                                 ["Language", movie?.originalLanguage && getLanguageName(movie.originalLanguage) || "Unknown"],
                                                 ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],

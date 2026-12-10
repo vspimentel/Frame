@@ -4,7 +4,7 @@ export type ParsedEpisode = {
     season?: number;
 };
 
-export type EpisodeIndex = {
+export type EpisodeFileIndex = {
     byNumber: Map<number, string[]>;
     bySeasonNumber: Map<string, string[]>;
     unmatched: string[];

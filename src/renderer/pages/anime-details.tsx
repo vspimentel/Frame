@@ -2,20 +2,20 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2, Pencil, Trash2 } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { useGetAnimeDetails } from "#hooks/services/anime/useGetAnimeDetails";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
-import { calculateRating, formatDate, formatDateShort, formatMinutes, formatSeconds, getLanguageName, getMostFrequent, safeParse, showToast } from "#utils/common";
+import { formatDate, formatDateShort, formatMinutes, formatSeconds, getLanguageName, safeParse, showToast } from "#utils/common";
 import DOMPurify from "dompurify";
 import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
 import AnimeBackgroundSelectionModal from "#components/modals/anime/background-selection";
 import AnimeEpisodeSourceSelectionModal from "#components/modals/anime/episode-source-selection";
 import { ANIME_SEASONS_LABELS } from "#utils/constants";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
-import { DownloadSource, PlaybackResult } from "../../main/types/common";
+import { DownloadSource, PlaybackResult, SubtitleFile } from "../../main/types/common";
 import type { AnimeEpisode } from "#types/anime";
 import { useMarkAnimeEpisodeAsWatched } from "#hooks/actions/anime/useMarkAnimeEpisodeAsWatched";
 import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
@@ -24,48 +24,12 @@ import prettyBytes from "pretty-bytes";
 import { AnilistCharacter, AnilistCrew, AnilistRecommendation, AnilistReview } from "../../main/types/anilist";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
-function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguage, selectedSubtitleLanguage }: { episode: AnimeEpisode; commonResolution: string; selectedAudioLanguage: string; selectedSubtitleLanguage: string; }) {
-    const video = safeParse<{ width: number; height: number; tag: string }>(episode.resolution, { width: 0, height: 0, tag: "Unknown" });
-    const resolutionTag = video.tag || "Unknown";
-
-    const audioLanguages = safeParse<string[]>(episode.audioLanguages, []);
-
-    const subtitleLanguages = safeParse<string[]>(episode.subtitleLanguages, []);
-
-    const uncommonResolution = resolutionTag.toLowerCase() !== commonResolution.toLowerCase();
-    const audioUnavailable = selectedAudioLanguage && !audioLanguages.some((language) => language.toLowerCase() === selectedAudioLanguage.toLowerCase());
-    const subtitleUnavailable = selectedSubtitleLanguage && !subtitleLanguages.some((language) => language.toLowerCase() === selectedSubtitleLanguage.toLowerCase())
-    const audioPreferenceLabel = getLanguageName(selectedAudioLanguage) || selectedAudioLanguage || "Not selected";
-    const subtitlePreferenceLabel = getLanguageName(selectedSubtitleLanguage) || selectedSubtitleLanguage || "Not selected";
-
-    return (
-        <div className="flex min-w-0 flex-wrap gap-1.5" aria-label="Episode media metadata">
-            <span
-                title={`${video.width} × ${video.height}`}
-                className={`inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] ${uncommonResolution ? "border-amber-200/25 bg-amber-200/8 text-amber-100/85" : "border-white/8 bg-white/4 text-white/50"}`}
-            >
-                <Video size={11} className="shrink-0 opacity-70" />
-                <span className="truncate">{resolutionTag}</span>
-            </span>
-            <span
-                title={audioUnavailable ? `${audioPreferenceLabel} was not found` : `Audio: ${audioPreferenceLabel}`}
-                className={`inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] ${audioUnavailable ? "border-amber-200/25 bg-amber-200/8 text-amber-100/85" : "border-white/8 bg-white/4 text-white/50"}`}
-            >
-                <Headphones size={11} className="shrink-0 opacity-70" />
-                <span className="truncate">{audioUnavailable ? `Not found` : audioPreferenceLabel}</span>
-            </span>
-            {selectedSubtitleLanguage != 'none' &&
-                <span
-                    title={subtitleUnavailable ? `${subtitlePreferenceLabel} was not found` : `Subtitles: ${subtitlePreferenceLabel}`}
-                    className={`inline-flex max-w-full items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] ${subtitleUnavailable ? "border-amber-200/25 bg-amber-200/8 text-amber-100/85" : "border-white/8 bg-white/4 text-white/50"}`}
-                >
-                    <Languages size={11} className="shrink-0 opacity-70" />
-                    <span className="truncate">{subtitleUnavailable ? `Not found` : subtitlePreferenceLabel}</span>
-                </span>
-            }
-        </div>
-    );
-}
+import { useUpdateAnimeFiles } from "#hooks/actions/anime/useUpdateAnimeFiles";
+import EpisodeStreamMetadata from "#components/tv/episode-metadata";
+import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, getExtension, mostFrequent, toLanguageItem } from "#utils/details";
+import { Resolution } from "#types/common";
+import SourcesListModal from "#components/modals/movies/sources-list";
+import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -93,47 +57,50 @@ const AnimeDetailsPage = () => {
 
     const { data: episodes, isLoading: isLoadingEpisodes } = useGetAnimeEpisodes(animeId ? parseInt(animeId) : 0);
 
-    const { movieEpisode, movieProgress, filesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch } = useMemo(() => {
+    const mediaInfo = useMemo(() => {
+        const available = (episodes ?? []).filter(ep => !!ep.filename);
 
-        const movieEpisode = isMovie ? episodes?.[0] : undefined;
-        const movieProgress = isMovie && movieEpisode?.duration && movieEpisode.duration > 0 && movieEpisode.lastPlaytime
+        const movieEpisode = isMovie ? available[0] : undefined;
+        const movieProgress = movieEpisode?.duration && movieEpisode.duration > 0 && movieEpisode.lastPlaytime
             ? Math.min(100, Math.round((movieEpisode.lastPlaytime / movieEpisode.duration) * 100))
             : 0;
 
-        const filesize = episodes?.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0) ?? 0;
-        const extension = getMostFrequent(episodes?.map(ep => ep.filename?.split('.').pop() ?? "Unknown") ?? [])?.toLocaleUpperCase();
+        const audioLanguages = mostFrequent(available.map(ep => ep.audioLanguages || "[]"));
+        const subtitleLanguages = mostFrequent(available.map(ep => ep.subtitleLanguages || "[]"));
+        const subtitleFileLanguages = mostFrequent(available.map(ep => ep.subtitleFiles || "[]"));
 
-        const resolution = safeParse<{ width: number, height: number, tag: string }>(getMostFrequent(episodes?.map(ep => ep.resolution ?? "{}") ?? []) || "null", { width: 0, height: 0, tag: "unknown" });
-        const videoCodec = getMostFrequent(episodes?.map(ep => ep.videoCodec ?? "Unknown") ?? []);
-        const audioCodecs = safeParse<string[]>(getMostFrequent(episodes?.map(ep => ep.audioCodecs ?? "[]") ?? []) || "null", []);
-        const subtitleLanguages = safeParse<string[]>(getMostFrequent(episodes?.map(ep => ep.subtitleLanguages ?? "[]") ?? []) || "null", []);
-        const audioLanguages = safeParse<string[]>(getMostFrequent(episodes?.map(ep => ep.audioLanguages ?? "[]") ?? []) || "null", []);
+        const parsedAudio = safeParse<string[]>(audioLanguages, []);
+        const parsedSubtitle = safeParse<string[]>(subtitleLanguages, []);
+        const parsedSubtitleFiles = safeParse<SubtitleFile[]>(subtitleFileLanguages, []).map(file => file.language);
 
-        const audioLanguagesItems: SelectItem[] = [
-            ...audioLanguages?.map((language) => ({
-                value: language,
-                label: language != "und" ? getLanguageName(language) || language : "Unknown",
-            })) || [],
-        ]
+        return {
+            movieEpisode,
+            movieProgress,
+            availableCount: available.length,
+            filesize: available.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0),
+            extension: mostFrequent(available.map(ep => getExtension(ep.filename))),
+            resolution: safeParse<Resolution>(mostFrequent(available.map(ep => ep.resolution || "{}")), DEFAULT_RESOLUTION),
+            videoCodec: mostFrequent(available.map(ep => ep.videoCodec || "")),
+            audioCodecs: safeParse<string[]>(mostFrequent(available.map(ep => ep.audioCodecs || "[]")), []),
+            audioLanguagesItems: parsedAudio.map(toLanguageItem),
+            subtitleLanguagesItems: buildSubtitleItems(parsedSubtitle, parsedSubtitleFiles),
+            hasEpisodeListMismatch: !isMovie && (episodes?.length === 0 || (anime?.episodes != null && anime.episodes !== episodes?.length)),
+        };
+    }, [episodes, isMovie, anime?.episodes]);
 
-        const subtitleLanguagesItems: SelectItem[] = [
-            {
-                value: "none",
-                label: "None",
-            },
-            ...subtitleLanguages?.map((language) => ({
-                value: language,
-                label: language != "und" ? getLanguageName(language) || language : "Unknown",
-            })) || [],
-        ]
-
-        const hasEpisodeListMismatch = !isMovie && (episodes?.length === 0 || anime?.episodes !== episodes?.length);
-
-        return { movieEpisode, movieProgress, filesize, extension, resolution, videoCodec, audioCodecs, subtitleLanguagesItems, audioLanguagesItems, hasEpisodeListMismatch };
-    }, [episodes])
-
-    const [audioLanguage, setAudioLanguage] = useState<string>("");
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+    const {
+        movieEpisode,
+        movieProgress,
+        filesize,
+        extension,
+        resolution,
+        availableCount,
+        videoCodec,
+        audioCodecs,
+        audioLanguagesItems,
+        subtitleLanguagesItems,
+        hasEpisodeListMismatch
+    } = mediaInfo;
 
     useEffect(() => {
         if (!anime) return;
@@ -209,8 +176,11 @@ const AnimeDetailsPage = () => {
             setWatchWithoutTracking(true);
         }
 
+        const subtitleFile: string | null = episode.subtitleFiles ? JSON.parse(episode.subtitleFiles)
+            .find((file: SubtitleFile) => file.language === subtitleLanguage)?.file || null : null;
+
         try {
-            const result = await window.electron.playAnimeEpisode(anime.id, episode.id, continuePlaying);
+            const result = await window.electron.playAnimeEpisode(anime.id, episode.id, subtitleFile || subtitleLanguage, audioLanguage, continuePlaying);
             if (!result.success) {
                 setPlayingEpisode(null);
                 showToast({
@@ -268,6 +238,70 @@ const AnimeDetailsPage = () => {
             });
         }
     };
+
+    const handleOpenFolder = async () => {
+        if (!anime || !anime.folder) return;
+        const result = await window.electron.openFolder("anime", anime.folder, (anime.root || undefined));
+        if (!result.success) showToast({
+            title: "Error opening folder",
+            message: result.message,
+            type: "error",
+        });
+    }
+
+    const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+
+    useEffect(() => {
+        if (!anime) return;
+        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
+        setAudioLanguage(anime.selectedAudioLanguage || "");
+    }, [anime]);
+
+    const updateFiles = useUpdateAnimeFiles();
+
+    const handleUpdateFiles = async () => {
+        if (!anime) return;
+        try {
+            const result = await updateFiles.mutateAsync({ animeId: anime.id });
+            showToast({
+                title: result.success ? "Files updated" : "Files not updated",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Files not updated",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+    const subtitleInputRef = useRef<HTMLInputElement>(null);
+
+    const addSubtitleFile = useAddSubtitleFile();
+
+    const handleAddSubtitleFile = async (file: File) => {
+        if (!anime) return;
+        try {
+            const result = await addSubtitleFile.mutateAsync({ mediaId: anime.id, type: "anime", subtitleFile: file });
+            showToast({
+                title: "Subtitle file added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+
+        } catch (error) {
+            showToast({
+                title: "Subtitle file not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
+    const [openSourcesList, setOpenSourcesList] = useState(false);
 
     const [openBackdropMenu, setOpenBackdropMenu] = useState(false);
     const [openPosterMenu, setOpenPosterMenu] = useState(false);
@@ -442,6 +476,7 @@ const AnimeDetailsPage = () => {
                                     {anime.folder ? (
                                         <Button
                                             type="button" variant="ghost"
+                                            onClick={handleOpenFolder}
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Open folder
@@ -657,7 +692,7 @@ const AnimeDetailsPage = () => {
                                                             <div className="mt-2">
                                                                 <EpisodeStreamMetadata
                                                                     episode={episode}
-                                                                    commonResolution={resolution.tag}
+                                                                    commonResolution={resolution?.tag ?? ""}
                                                                     selectedAudioLanguage={audioLanguage}
                                                                     selectedSubtitleLanguage={subtitleLanguage}
                                                                 />
@@ -709,6 +744,8 @@ const AnimeDetailsPage = () => {
                                         type="button"
                                         variant="ghost"
                                         size="xs"
+                                        disabled={updateFiles.isPending}
+                                        onClick={handleUpdateFiles}
                                         className="h-7 gap-1.5 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
                                     >
                                         <RefreshCcw size={11} /> Update
@@ -716,10 +753,10 @@ const AnimeDetailsPage = () => {
                                 )}
                             </div>
                             {[
-                                [HardDrive, "Filesize", (!filesize ? "No data" : isMovie ? `${prettyBytes(filesize)} (${extension})` : `${prettyBytes(filesize)} (${episodes?.length} eps)`)],
-                                [Video, "Resolution", (resolution ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No data")],
-                                [Clapperboard, "Video codec", (videoCodec ? `${videoCodec}` : "No data")],
-                                [Headphones, "Audio codec", (audioCodecs ? `${audioCodecs.join(", ")}` : "No data")]
+                                [HardDrive, "Filesize", !filesize ? "No data" : isMovie ? `${prettyBytes(filesize)}${extension ? ` (${extension})` : ""}` : `${prettyBytes(filesize)} (${availableCount} of ${episodes?.length} eps)`],
+                                [Video, "Resolution", !resolution ? "No data" : resolution.width && resolution.height ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : resolution.tag],
+                                [Clapperboard, "Video codec", videoCodec ?? "No data"],
+                                [Headphones, "Audio codec", audioCodecs.length ? audioCodecs.join(", ") : "No data"],
                             ].map(([Icon, label, value]) =>
                                 <div key={label as string} className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
                                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
@@ -785,26 +822,25 @@ const AnimeDetailsPage = () => {
                                         </SelectContent>
                                     </Select>
                                 </div>
-                                <div className="grid grid-cols-2 gap-2 mt-2.5">
+                                <div className="w-full">
                                     <input
+                                        ref={subtitleInputRef}
                                         type="file"
                                         accept=".srt,.vtt,.ass,.ssa,.sub,.idx,.txt"
                                         className="hidden"
-
+                                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                            const file = event.target.files?.[0];
+                                            if (file) handleAddSubtitleFile(file);
+                                        }}
                                     />
                                     <Button
                                         type="button" variant="ghost" size="sm"
                                         className="cursor-pointer h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                        onClick={() => subtitleInputRef.current?.click()}
+                                        disabled={!anime.folder}
                                     >
                                         <FilePlus2 size={13} />
-                                        Add file
-                                    </Button>
-                                    <Button
-                                        type="button" variant="ghost" size="sm"
-                                        className="cursor-pointer h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                                    >
-                                        <Search size={13} /> Find online
-
+                                        Add subtitle file
                                     </Button>
                                 </div>
                             </div>
@@ -828,6 +864,7 @@ const AnimeDetailsPage = () => {
                             </div>
                             <Button
                                 variant="ghost"
+                                onClick={() => setOpenSourcesList(true)}
                                 className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                             >
                                 <Link2 size={13} />Manage sources list
@@ -1178,6 +1215,14 @@ const AnimeDetailsPage = () => {
                     onOpenChange={setOpenBackgroundSelection}
                     anime={anime}
                     onClose={() => setOpenBackgroundSelection(false)}
+                />
+            )}
+            {openSourcesList && (
+                <SourcesListModal
+                    open={openSourcesList}
+                    onOpenChange={setOpenSourcesList}
+                    type="anime"
+                    media={anime}
                 />
             )}
         </div>

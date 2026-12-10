@@ -7,17 +7,23 @@ export function useSetConfig() {
     return useMutation({
         mutationFn: async ({ config }: { config: AppConfig }) => {
             const result = await window.electron.setConfig(JSON.stringify(config));
-
             if (!result.success) throw new Error(result.message || "Failed to set config");
-
             return result;
         },
-        onSuccess: async (_result) => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["config"] }),
-                queryClient.invalidateQueries({ queryKey: ["animeList"] }),
-                queryClient.invalidateQueries({ queryKey: ["movies"] }),
-            ]);
-        }
+        onMutate: ({ config }) => {
+            const previous = queryClient.getQueryData<AppConfig>(["config"]);
+            return { previous };
+        },
+        onSuccess: (_result, { config }, context) => {
+            queryClient.setQueryData(["config"], config);
+
+            const previous = context?.previous;
+            if (previous?.moviesFolder !== config.moviesFolder) {
+                void queryClient.invalidateQueries({ queryKey: ["movies"] });
+            }
+            if (previous?.animeFolder !== config.animeFolder) {
+                void queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            }
+        },
     });
 }

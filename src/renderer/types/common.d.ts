@@ -28,3 +28,10 @@ export type MediaCounts = {
     galleries: number;
 }
 
+type Resolution = {
+    width: number;
+    height: number;
+    tag: string
+};
+
+

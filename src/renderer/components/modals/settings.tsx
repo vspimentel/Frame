@@ -31,7 +31,7 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
     ]
 
     const handleAddLanguage = () => {
-        if (selectedLanguage && COMMON_LANGUAGES.includes(selectedLanguage)) {
+        if (selectedLanguage && (selectedLanguage === "original" || COMMON_LANGUAGES.includes(selectedLanguage))) {
             onChange([...languages, selectedLanguage]);
             setSelectedLanguage(null);
         }

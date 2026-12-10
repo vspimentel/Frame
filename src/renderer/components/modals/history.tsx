@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { Activity, ActivityFilters, Review } from "#types/history";
 import { activityIcon, activityLabel, activityTone, categoryLabel, createDescription, dateHeading } from "#utils/history";
-import { calculateRating, formatTime, showToast } from "#utils/common";
+import { formatTime, showToast } from "#utils/common";
 import { useGetActivities } from "#hooks/services/activity/useGetActivities";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
@@ -19,6 +19,7 @@ import { MAX_RATING_VALUES } from "#utils/constants";
 import LocalReviewModal from "./movies/local-review";
 import { Movie } from "#types/movies";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
+import { calculateRating } from "#utils/details";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();

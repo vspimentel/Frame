@@ -17,7 +17,6 @@ export type Movie = {
   lastWatched: string | null;
   ohash: string | null;
   rating: number | null;
-  cacheKey: string;
   tmbdId: number | null;
   title: string | null;
   originalTitle: string | null;
@@ -25,7 +24,7 @@ export type Movie = {
   tagline: string | null;
   overview: string | null;
   releaseDate: string | null;
-  duration: string | null;
+  duration: number | null;
   poster: string | null;
   posterFilename: string | null;
   backdrop: string | null;

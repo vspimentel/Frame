@@ -28,7 +28,7 @@ export async function searchMedia(query: string, year: number | undefined = unde
     url.searchParams.append("page", "1");
 
     if (year) {
-        url.searchParams.append("year", year.toString());
+        url.searchParams.append("year", String(year));
     }
 
     const results = await queue<TMDBMultiSearch>(() =>

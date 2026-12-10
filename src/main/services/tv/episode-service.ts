@@ -1,4 +1,8 @@
-import { EpisodeIndex, ParsedEpisode } from "../../types/episodes";
+import path from "node:path";
+import { AnimeFolder } from "../../types/anime";
+import { EpisodeFileIndex, ParsedEpisode } from "../../types/episodes";
+import { getSubtitleLanguage } from "../metadata-service";
+import { SubtitleFile } from "../../types/common";
 
 const NOISE: RegExp[] = [
     /\[[0-9a-f]{8}\]/gi,
@@ -84,14 +88,14 @@ const push = <K>(map: Map<K, string[]>, key: K, file: string) => {
     else map.set(key, [file]);
 };
 
-export function buildEpisodeIndex(videoFiles: string[]): EpisodeIndex {
-    const index: EpisodeIndex = {
+export function buildEpisodeFileIndex(files: string[]): EpisodeFileIndex {
+    const index: EpisodeFileIndex = {
         byNumber: new Map(),
         bySeasonNumber: new Map(),
         unmatched: [],
     };
 
-    for (const parsed of parseEpisodeNumbers(videoFiles)) {
+    for (const parsed of parseEpisodeNumbers(files)) {
         if (parsed.number === undefined) {
             index.unmatched.push(parsed.file);
             continue;
@@ -110,7 +114,24 @@ export function buildEpisodeIndex(videoFiles: string[]): EpisodeIndex {
 }
 
 
-export function findEpisodeFile(index: EpisodeIndex, episodeNumber: number, season?: number): string | undefined {
-    if (season) return index.bySeasonNumber.get(seasonKey(season, episodeNumber))?.[0] ?? undefined;
-    return index.byNumber.get(episodeNumber)?.[0] ?? undefined;
+
+export function findEpisodeFile(index: EpisodeFileIndex, episodeNumber: number, season?: number): string[] {
+    if (season) return index.bySeasonNumber.get(seasonKey(season, episodeNumber)) ?? [];
+    return index.byNumber.get(episodeNumber) ?? [];
+}
+
+export function findSubtitleFiles(index: EpisodeFileIndex, episodeNumber: number, folder: AnimeFolder, season?: number): SubtitleFile[] {
+    if (!folder.subtitleFolder) return [];
+    const results = new Set(findEpisodeFile(index, episodeNumber, season));
+    const subtitleFolderPath = path.join(folder.path, folder.subtitleFolder);
+
+    const subtitleFiles = Array.from(results).map((file, index) => {
+        try {
+            return { file: file, language: `${getSubtitleLanguage(subtitleFolderPath, file)}-${index + 1}` };
+        } catch (error) {
+            console.error(`Failed to read subtitle language for movie "${folder.name}" and subtitle file "${file}":`, error);
+            return { file: file, language: `und-${index + 1}` };
+        }
+    });
+    return subtitleFiles;
 }

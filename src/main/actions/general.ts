@@ -4,15 +4,16 @@ import { getConfig } from "../services/config-service";
 import { ResultResponse } from "../types/common";
 import { BrowserWindow, dialog, shell, webUtils } from "electron";
 import { VIDEO_EXTENSIONS } from "../utils/constants";
-
-const config = getConfig();
-
-const MOVIES_FOLDER = config.moviesFolder;
 export async function openLocalFile(library: string, folder: string, file: string, root?: string): Promise<ResultResponse> {
+    const MOVIES_FOLDER = getConfig().moviesFolder;
+    const ANIME_FOLDER = getConfig().animeFolder;
+
     let libraryFolder: string;
 
     if (library === "movies") {
         libraryFolder = MOVIES_FOLDER;
+    } else if (library === "anime") {
+        libraryFolder = ANIME_FOLDER;
     } else {
         return { success: false, message: "Invalid library type" };
     }
@@ -35,10 +36,15 @@ export async function openExternalLink(url: string): Promise<ResultResponse> {
 }
 
 export async function openFolder(library: string, folder: string, root?: string): Promise<ResultResponse> {
+    const MOVIES_FOLDER = getConfig().moviesFolder;
+    const ANIME_FOLDER = getConfig().animeFolder;
+
     let libraryFolder: string;
 
     if (library === "movies") {
         libraryFolder = MOVIES_FOLDER;
+    } else if (library === "anime") {
+        libraryFolder = ANIME_FOLDER;
     } else {
         return { success: false, message: "Invalid library type" };
     }
@@ -57,7 +63,7 @@ export async function getFilePath(file: File): Promise<string> {
     return path;
 }
 
-const validators: Record<string, (folder: string) => boolean> = {
+export const validators: Record<string, (folder: string) => boolean> = {
     "movie": (folder: string) => {
         const videoFiles = fs.readdirSync(folder).filter((file) => {
             const ext = path.extname(file).toLowerCase();
@@ -65,6 +71,16 @@ const validators: Record<string, (folder: string) => boolean> = {
         });
 
         if (videoFiles.length === 0 || videoFiles.length > 1) {
+            return false;
+        }
+        return true;
+    },
+    "anime": (folder: string) => {
+        const videoFiles = fs.readdirSync(folder).filter((file) => {
+            const ext = path.extname(file).toLowerCase();
+            return VIDEO_EXTENSIONS.includes(ext);
+        });
+        if (videoFiles.length === 0) {
             return false;
         }
         return true;

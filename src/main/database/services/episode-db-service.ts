@@ -58,7 +58,7 @@ export function updateEpisodes(episodes: Partial<NewEpisode>[]): number {
     });
 }
 
-export function deleteEpisodes(where: SQL): number {
+export function deleteEpisodes(where?: SQL): number {
     const result = db().delete(Episode).where(where).run();
     return result.changes;
 }

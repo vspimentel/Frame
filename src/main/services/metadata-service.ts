@@ -191,7 +191,7 @@ export function trackVLC(child: ChildProcess, port: number, password: string, st
                 headers: { Authorization: auth },
                 signal: AbortSignal.timeout(1500),
             });
-            if (!response.ok) throw new Error(response.status.toString());
+            if (!response.ok) throw new Error(String(response.status));
             const status = await response.json();
             if (closed) return;
             if (status.length) length = status.length;
@@ -256,7 +256,7 @@ export async function saveFrame(filePath: string, seconds: number, mediaId: numb
 
     const dir = path.join(cacheRoot(), "images", type);
     await ensureDirectory(dir);
-    const dest = path.join(dir, `${hash(mediaId.toString())}.jpg`);
+    const dest = path.join(dir, `${hash(String(mediaId))}.jpg`);
 
     await execFileAsync(ffmpegPath, [
         "-v", "error", "-y",

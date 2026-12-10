@@ -1,5 +1,5 @@
 import path from "node:path";
-import { copyFile } from "node:fs/promises";
+import { copyFile, stat } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Anime } from "../database/schema/anime";
 import { getAnime, updateAnime } from "../database/services/anime-db-service";
@@ -7,7 +7,7 @@ import { cacheRoot } from "../services/cache-service";
 import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
-import { ResultResponse, VideoMetadata } from "../types/common";
+import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
 import { addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
 import { deleteEpisodes, saveEpisodes } from "../database/services/episode-db-service";
@@ -24,12 +24,13 @@ import { getConfig } from "../services/config-service";
 import { BrowserWindow } from "electron";
 import { Activity } from "../database/schema/activity";
 import { AnilistActivity } from "../types/anilist";
-import { EpisodeIndex, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
+import { EpisodeFileIndex, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
 import { TMDBEpisode } from "../types/tmdb";
 import { AnimeFolder } from "../types/anime";
-import { buildEpisodeIndex, findEpisodeFile } from "../services/tv/episode-service";
+import { buildEpisodeFileIndex, findEpisodeFile, findSubtitleFiles } from "../services/tv/episode-service";
 import { getTvShowEpisodeGroup, getTvShowEpisodes } from "../services/tv/tv-service";
 import console from "node:console";
+import langs from "langs";
 
 const config = getConfig();
 
@@ -37,7 +38,7 @@ const VLC_PATH = config.VLCPath;
 
 const MERGE_TIME = 3600 * 12;
 
-export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, episodeId: number, continuePlaying: boolean): Promise<ResultResponse> {
+export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, episodeId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
     const anime = getAnime(eq(Anime.id, animeId));
     const episode = getEpisodes(eq(Episode.id, episodeId)).find((item) => item.mediaId === animeId && item.type === "anime");
 
@@ -72,6 +73,26 @@ export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, e
         `--start-time=${startTime}`,
     ];
 
+    if (audio !== "und" && audio !== "") {
+        const audioCode = langs.where("1", audio)?.["2B"] || audio;
+        args.push(`--audio-language=${audioCode}`);
+    }
+
+    args.push("--no-sub-autodetect-file");
+
+    if (subtitle.includes('.')) {
+        const subtitleFilePath = anime.subtitleFolder
+            ? path.resolve(anime.root, anime.subtitleFolder, subtitle)
+            : path.resolve(anime.root, anime.folder, subtitle);
+        if (!subtitleFilePath.startsWith(root + path.sep)) {
+            return { success: false, message: "Invalid subtitle file path" };
+        }
+        args.push(`--sub-file=${subtitleFilePath}`);
+    } else if (subtitle !== "und" && subtitle !== "none") {
+        const subtitlesCode = langs.where("1", subtitle)?.["2B"] || subtitle;
+        args.push(`--sub-language=${subtitlesCode}`);
+    }
+
     try {
         const vlc = spawn(VLC_PATH, args, { stdio: "ignore" });
 
@@ -91,6 +112,67 @@ export async function playAnimeEpisode(parent: BrowserWindow, animeId: number, e
     } catch (error) {
         return { success: false, message: `Failed to play anime episode: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
+}
+
+export async function updateAnimeFiles(animeId: number): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+    const episodes = getEpisodes(and(
+        eq(Episode.type, "anime"),
+        eq(Episode.mediaId, animeId)
+    ));
+
+    if (!anime) {
+        return { success: false, message: "Anime not found" };
+    }
+
+    try {
+        if (!anime.folder || !anime.root) {
+            return { success: false, message: "Anime folder or root is not set" };
+        }
+        await stat(path.join(anime.root, anime.folder));
+    } catch (error) {
+        const sources = JSON.parse(anime.sources || "[]");
+        sources.filter((source: any) => source.type !== "torrent")
+        updateAnime(animeId, {
+            folder: null,
+            root: null,
+            sources: JSON.stringify(sources),
+            metadataRead: 0,
+        });
+        episodes.forEach((episode) => {
+            updateEpisode(episode.id, {
+                filename: null,
+                filesize: null,
+                resolution: "{}",
+                videoCodec: null,
+                audioCodecs: "[]",
+                audioLanguages: "[]",
+                subtitleLanguages: "[]",
+                subtitleFiles: "[]",
+                ohash: null,
+                lastPlaytime: null,
+            });
+        })
+        return { success: false, message: error instanceof Error ? error.message : "Anime folder not found" };
+    }
+
+    const folder = formatAnimeFolder(anime.folder, anime.root);
+
+    if (!folder) return { success: false, message: "Invalid anime folder" };
+
+    deleteEpisodes(and(
+        eq(Episode.type, "anime"),
+        eq(Episode.mediaId, animeId)
+    ));
+    updateAnime(animeId, { metadataRead: 0 });
+
+    if (anime.format === "MOVIE") {
+        await addAnimeMovie(anime);
+    } else {
+        await addAnimeEpisodes(anime);
+    }
+
+    return { success: true, message: "Movie data updated successfully" };
 }
 
 function computeProgress(anime: Anime, episodeNumber: number) {
@@ -216,9 +298,8 @@ export async function changeAnime(animeId: number, anilistId: number): Promise<R
     if (!animeDetails) return { success: false, message: `Failed to retrieve anime info for ID ${anilistId}` };
 
     const animeData = await formatAnimeInfo(animeDetails, anime?.folder || undefined,);
-    const cacheKey = (anime?.folder || animeDetails?.id?.toString() || "unknown").trim().toLowerCase();
 
-    const updatedAnime = updateAnime(animeId, { ...animeData, cacheKey, metadataRead: 0 });
+    const updatedAnime = updateAnime(animeId, { ...animeData, metadataRead: 0 });
 
     if (!updatedAnime) return { success: false, message: "Failed to update anime" };
 
@@ -288,16 +369,24 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
 
     if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
 
-    let episodeFiles: EpisodeIndex | undefined;
+    let episodeIndex: EpisodeFileIndex | undefined;
+    let subtitleIndex: EpisodeFileIndex | undefined;
     if (folder) {
-        episodeFiles = buildEpisodeIndex(folder.videoFiles);
+        episodeIndex = buildEpisodeFileIndex(folder.videoFiles);
+        subtitleIndex = buildEpisodeFileIndex(folder.subtitleFiles);
     }
 
     const newEpisodes = await Promise.all(episodes.map(async (episode, index) => {
         let episodeFile: string | undefined;
 
-        if (episodeFiles) {
-            episodeFile = findEpisodeFile(episodeFiles, index + 1);
+        if (episodeIndex) {
+            episodeFile = findEpisodeFile(episodeIndex, index + 1)[0];
+        }
+
+        let subtitleFiles: SubtitleFile[] = [];
+
+        if (subtitleIndex && folder?.subtitleFolder) {
+            subtitleFiles = findSubtitleFiles(subtitleIndex, index + 1, folder);
         }
 
         let thumbnail: string | undefined;
@@ -310,6 +399,7 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
             mediaId: anime.id,
             type: "anime",
             filename: episodeFile,
+            subtitleFiles: JSON.stringify(subtitleFiles),
             title: episode.name,
             number: index + 1,
             duration: episode.runtime,
@@ -319,18 +409,18 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
         }
     }))
 
-    if (!anime.anilistId) {
-        updateAnime(anime.id, { episodes: newEpisodes.length });
-    }
-
+    updateAnime(anime.id, {
+        subtitleFolder: folder?.subtitleFolder,
+        ...(!anime.anilistId && { episodes: newEpisodes.length }),
+    });
     return newEpisodes;
 }
 
 async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): Promise<NewEpisode[]> {
-    let folder: string | undefined;
+    let folder: AnimeFolder | undefined;
 
     if (anime.folder && anime.root) {
-        folder = path.join(anime.root, anime.folder);
+        folder = formatAnimeFolder(anime.folder, anime.root);
     }
 
     if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
@@ -339,9 +429,17 @@ async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): 
         let metadata: VideoMetadata | undefined;
 
         try {
-            metadata = await getVideoMetadata(folder, episode.file);
+            metadata = await getVideoMetadata(folder.path, episode.file);
         } catch (error) {
             console.error(`Failed to read metadata for episode "${episode.file}" of anime "${anime.title || anime.folder}":`, error);
+        }
+
+        let subtitleIndex = buildEpisodeFileIndex(folder.subtitleFiles);
+
+        let subtitleFiles: SubtitleFile[] = [];
+
+        if (subtitleIndex && folder?.subtitleFolder) {
+            subtitleFiles = findSubtitleFiles(subtitleIndex, episode.number, folder);
         }
 
         return {
@@ -351,6 +449,7 @@ async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): 
             title: episode.title,
             number: episode.number,
             duration: metadata?.duration ? metadata.duration / 60 : undefined,
+            subtitleFiles: JSON.stringify(subtitleFiles),
             filesize: metadata?.filesize,
             resolution: JSON.stringify(metadata?.resolution || {}),
             videoCodec: metadata?.videoCodec,
@@ -363,6 +462,7 @@ async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): 
 
     updateAnime(anime.id, {
         metadataRead: 1,
+        subtitleFolder: folder?.subtitleFolder,
         ...(!anime.anilistId && { episodes: newEpisodes.length }),
     });
 

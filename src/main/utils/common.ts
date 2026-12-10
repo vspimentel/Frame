@@ -202,14 +202,18 @@ export function createRequestQueue(options: RequestQueueOptions = {}) {
   };
 }
 
-export function getMostFrequent(items: string[]): string | null {
+const PLACEHOLDERS = new Set(["", "{}", "[]", "null", "unknown"]);
+
+export function mostFrequent(items: string[]): string | null {
   if (items.length === 0) return null;
+
+  const valid = items.filter((i): i is string => !!i && !PLACEHOLDERS.has(i.trim().toLowerCase()));
 
   const counts = new Map<string, number>();
   let maxCount = 0;
   let mostFrequent: string | null = null;
 
-  for (const item of items) {
+  for (const item of valid) {
     const count = (counts.get(item) ?? 0) + 1;
     counts.set(item, count);
 
@@ -221,6 +225,15 @@ export function getMostFrequent(items: string[]): string | null {
 
   return mostFrequent;
 }
+
+export function safeParse<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+};
 
 export function unpackedPath(p: string): string {
   return p.replace("app.asar", "app.asar.unpacked");

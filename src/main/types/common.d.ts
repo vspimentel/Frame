@@ -51,3 +51,4 @@ export type SubtitleFile = {
 }
 
 
+export type MediaListed = Movie | Anime;

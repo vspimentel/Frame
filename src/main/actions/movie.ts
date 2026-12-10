@@ -2,11 +2,10 @@ import path from "node:path";
 import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
 import { ohash, trackVLC } from "../services/metadata-service";
 import { addMovie, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata } from "../services/movies/movies-service";
-import { PlaybackResult, ResultResponse } from "../types/common";
+import { ResultResponse } from "../types/common";
 import crypto from "node:crypto";
 import { getConfig } from "../services/config-service";
-import { getMovieInfo as getMovieTMDBInfo } from "../services/movies/tmdb-movie-service";
-import { ChildProcess, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import langs from "langs";
 import { and, eq } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
@@ -61,15 +60,18 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
         if (!movie.folder || !movie.root) {
             return { success: false, message: "Movie folder or root is not set" };
         }
+
         await stat(path.join(movie.root, movie.folder));
     } catch (error) {
+        const sources = JSON.parse(movie.sources || "[]");
+        sources.filter((source: any) => source.type !== "torrent")
         updateMovie(movieId, {
             folder: null,
             root: null,
             filesize: null,
             videoFile: null,
             subtitleFiles: JSON.stringify([]),
-            sources: JSON.stringify([]),
+            sources: JSON.stringify(sources),
             resolution: JSON.stringify({ tag: "", width: 0, height: 0 }),
             videoCodec: null,
             audioCodecs: JSON.stringify([]),
@@ -81,22 +83,21 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
         return { success: false, message: error instanceof Error ? error.message : "Movie folder not found" };
     }
 
-    const formattedFolder = formatMovieFolder(movie.folder, movie.root);
+    const folder = formatMovieFolder(movie.folder, movie.root);
 
-    if (!formattedFolder) return { success: false, message: "Invalid movie folder" };
+    if (!folder) return { success: false, message: "Invalid movie folder" };
 
-    const { cacheKey, movieInfo } = await getMovieInfo(formattedFolder.name, movie.tmbdId || undefined);
-    const movieData = await formatMovieInfo(movieInfo);
-    const metadata = await getMovieMetadata(formattedFolder, movieInfo);
+    const metadata = await getMovieMetadata(folder, movie.originalLanguage || undefined);
 
     try {
-        updateMovie(movieId, { cacheKey, ...movieData, ...metadata });
+        updateMovie(movieId, metadata);
     } catch (error) {
         return { success: false, message: `Failed to update movie files: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
     return { success: true, message: "Movie data updated successfully" };
 }
+
 export async function playMovie(parent: BrowserWindow, movieId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 
@@ -175,13 +176,13 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
 
     if (!movie) return { success: false, message: "Movie not found" };
 
-    const { cacheKey, movieInfo } = await getMovieInfo(undefined, tmbdId);
+    const movieInfo = await getMovieInfo(undefined, tmbdId);
 
     if (!movieInfo) return { success: false, message: `Failed to retrieve movie info for ID ${tmbdId}` };
 
     const movieData = await formatMovieInfo(movieInfo);
 
-    const updatedMovie = updateMovie(movieId, { ...movieData, cacheKey });
+    const updatedMovie = updateMovie(movieId, movieData);
 
     if (!updatedMovie) return { success: false, message: "Failed to update movie" };
 

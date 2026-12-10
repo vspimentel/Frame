@@ -226,16 +226,23 @@ async function importAndUpdateActivities(file: string): Promise<number> {
 
     for (const row of activityRows) {
         const letterboxdId = extractId(row["Letterboxd URI"]);
+
+        if (!letterboxdId) continue;
+
         const date = toISO(row.Date);
 
-        if (!date || !letterboxdId) continue;
+        if (!date) continue;
 
         const reviewRow = remoteReviews.get(letterboxdId);
 
-        const rating = reviewRow?.Rating ? toStoredRating(reviewRow.Rating) :
-            row.Rating ? toStoredRating(row.Rating) : null;
+        const rating = reviewRow?.Rating
+            ? toStoredRating(reviewRow.Rating)
+            : row.Rating
+                ? toStoredRating(row.Rating)
+                : null;
+
         const text = reviewRow?.Review || null;
-        const hasRemoteReview = !rating || !text;
+        const hasRemoteReview = rating !== null || text !== null;
 
         const localActivity = localActivities.get(letterboxdId);
 

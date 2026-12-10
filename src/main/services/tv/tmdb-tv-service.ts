@@ -27,7 +27,7 @@ export async function searchTvShows(query: string, year: number | undefined = un
     url.searchParams.append("page", "1");
 
     if (year) {
-        url.searchParams.append("year", year.toString());
+        url.searchParams.append("year", String(year));
     }
 
     const results = await queue<TMDBTvShowSearch>(() =>
@@ -73,7 +73,7 @@ export async function getTvShowsImages(tmdbId: number): Promise<TMDBImages> {
         throw new Error(`TMDB request failed (${tmdbId}): No response data returned`);
     }
 
-    await writeSafeCache<TMDBImages>("movies-images", tmdbId.toString(), images);
+    await writeSafeCache<TMDBImages>("movies-images", String(tmdbId), images);
 
     return images;
 }
@@ -90,7 +90,7 @@ export function formatTvShowImages(images: TMDBImage[], type: "poster" | "backdr
 }
 
 
-export async function getTVShowInfo(tmdbId: number, cacheKey: string): Promise<TMDBTvShowDetails> {
+export async function getTVShowInfo(tmdbId: number): Promise<TMDBTvShowDetails> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}`;
 
     const info = await queue<TMDBTvShowDetails>(() =>
@@ -102,12 +102,12 @@ export async function getTVShowInfo(tmdbId: number, cacheKey: string): Promise<T
         })
     );
 
-    await writeSafeCache<TMDBTvShowDetails>("tv-shows", cacheKey, info);
+    await writeSafeCache<TMDBTvShowDetails>("tv-shows", String(tmdbId), info);
 
     return info;
 }
 
-export async function getTvShowSeason(tmdbId: number, seasonNumber: number, cacheKey: string): Promise<TMDBSeasonDetails> {
+export async function getTvShowSeason(tmdbId: number, seasonNumber: number): Promise<TMDBSeasonDetails> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}`;
 
     const season = await queue<TMDBSeasonDetails>(() =>
@@ -119,13 +119,13 @@ export async function getTvShowSeason(tmdbId: number, seasonNumber: number, cach
         })
     );
 
-    await writeSafeCache<TMDBSeasonDetails>("tv-shows-seasons", cacheKey, season);
+    await writeSafeCache<TMDBSeasonDetails>("tv-shows-seasons", `${tmdbId}-${seasonNumber}`, season);
 
     return season;
 }
 
 
-export async function getTvShowEpisodeGroups(tmdbId: number, cacheKey: string): Promise<TMDBEpisodeGroups> {
+export async function getTvShowEpisodeGroups(tmdbId: number): Promise<TMDBEpisodeGroups> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}/episode_groups`;
 
     const groups = await queue<TMDBEpisodeGroups>(() =>
@@ -137,12 +137,12 @@ export async function getTvShowEpisodeGroups(tmdbId: number, cacheKey: string): 
         })
     );
 
-    await writeSafeCache<TMDBEpisodeGroups>("tv-shows-episode-groups", cacheKey, groups);
+    await writeSafeCache<TMDBEpisodeGroups>("tv-shows-episode-groups", String(tmdbId), groups);
 
     return groups;
 }
 
-export async function getTvShowEpisodeGroup(groupId: number, cacheKey: string): Promise<TMDBEpisodeGroupDetails> {
+export async function getTvShowEpisodeGroup(groupId: number): Promise<TMDBEpisodeGroupDetails> {
     const url = `https://api.themoviedb.org/3/tv/episode_group/${groupId}`;
 
     const group = await queue<TMDBEpisodeGroupDetails>(() =>
@@ -154,7 +154,7 @@ export async function getTvShowEpisodeGroup(groupId: number, cacheKey: string): 
         })
     );
 
-    await writeSafeCache<TMDBEpisodeGroupDetails>("tv-shows-episode-group", cacheKey, group);
+    await writeSafeCache<TMDBEpisodeGroupDetails>("tv-shows-episode-group", String(groupId), group);
 
     return group;
 }

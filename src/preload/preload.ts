@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld("electron", {
   getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
 
   // Anime services
-  getAnimeList: () => ipcInvoke("getAnimeList"),
+  getAnimeList: (update = false) => ipcInvoke("getAnimeList", { update }),
   getAnimeDetails: (animeId: number) => ipcInvoke("getAnimeDetails", { animeId }),
   getAnimeEpisodes: (animeId: number) => ipcInvoke("getAnimeEpisodes", { animeId }),
   getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
@@ -70,21 +70,22 @@ contextBridge.exposeInMainWorld("electron", {
   changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
   selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
   changeAnime: (animeId: number, kitsuId: number) => ipcInvoke("changeAnime", { animeId, kitsuId }),
+  updateAnimeFiles: (animeId: number) => ipcInvoke("updateAnimeFiles", { animeId }),
   changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title, type }),
-  playAnimeEpisode: (animeId: number, episodeId: number, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { animeId, episodeId, continuePlaying }),
+  playAnimeEpisode: (animeId: number, episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { animeId, episodeId, audio, subtitle, continuePlaying }),
   markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId, tracking }),
   changeAnimeEpisodeSource: (animeId: number, data: string) => ipcInvoke("changeAnimeEpisodeSource", { animeId, data }),
 
   // Subtitles actions
-  searchSubtitles: (movieId: number, language: string) => ipcInvoke("searchSubtitles", { movieId, language }),
-  addSubtitleFile: (movieId: number, file: File) => ipcInvoke("addSubtitleFile", { movieId, sourcePath: webUtils.getPathForFile(file) }),
-  testSubtitle: (movieId: number, subtitleFileId: number) => ipcInvoke("testSubtitle", { movieId, subtitleFileId }),
-  saveSubtitleFile: (movieId: number, subtitleFileId: number, subtitleFileName: string) => ipcInvoke("saveSubtitleFile", { movieId, subtitleFileId, subtitleFileName }),
+  searchSubtitles: (mediaId: number, language: string) => ipcInvoke("searchSubtitles", { mediaId, language }),
+  addSubtitleFile: (mediaId: number, type: string, file: File) => ipcInvoke("addSubtitleFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
+  testSubtitle: (mediaId: number, type: string, subtitleFileId: number) => ipcInvoke("testSubtitle", { mediaId, type, subtitleFileId }),
+  saveSubtitleFile: (mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string) => ipcInvoke("saveSubtitleFile", { mediaId, type, subtitleFileId, subtitleFileName }),
 
   // Source actions
-  addTorrentFile: (movieId: number, file: File) => ipcInvoke("addTorrentFile", { movieId, sourcePath: webUtils.getPathForFile(file) }),
-  addDownloadLink: (movieId: number, link: string) => ipcInvoke("addDownloadLink", { movieId, link }),
-  deleteSource: (movieId: number, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { movieId, sourceType, sourceValue }),
+  addTorrentFile: (mediaId: number, type: string, file: File) => ipcInvoke("addTorrentFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
+  addDownloadLink: (mediaId: number, type: string, link: string) => ipcInvoke("addDownloadLink", { mediaId, type, link }),
+  deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { mediaId, type, sourceType, sourceValue }),
 
   // Activity actions
   makeLocalReview: (reviewInput: string, activityId?: number) => ipcInvoke("makeLocalReview", { reviewInput, activityId }),

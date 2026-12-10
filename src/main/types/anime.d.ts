@@ -5,6 +5,9 @@ export type AnimeFolder = {
     root: string;
     name: string;
     videoFiles: string[];
+    subtitleFolder?: string;
+    subtitleFiles: string[];
+    torrentFiles: string[];
 };
 
 export type AnimeDetails = {

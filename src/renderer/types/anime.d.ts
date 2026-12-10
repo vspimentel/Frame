@@ -5,7 +5,6 @@ export type Anime = {
     tmdbTitle: string | null,
     folder: string | null,
     root: string | null,
-    cacheKey: string,
     rating: number | null,
     title: string | null,
     format: string | null,

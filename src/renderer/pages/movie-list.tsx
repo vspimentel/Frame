@@ -7,7 +7,7 @@ import { Search, SlidersHorizontal, RefreshCw, ArrowDownWideNarrow, ArrowUpWideN
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
-import { getCountryName, getLanguageName, normalizeTitle, safeParse, showToast } from "#utils/common";
+import { getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
 import { Movie, MovieListPreferences } from "#types/movies";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "#components/ui/popover";
 import { MovieResolution } from "../../main/types/movies";
@@ -17,6 +17,7 @@ import ListSidebar from "#components/layout/list-sidebar";
 import ManualAdditionModal from "#components/modals/movies/manual-addition";
 import { Field, FieldLabel } from "#components/ui/field";
 import { useAppContext } from "#hooks/common/usePageContext";
+import { normalizeTitle } from "#utils/details";
 
 const MOVIE_LIST_PREFERENCES_KEY = "movie-library-preferences";
 const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
@@ -365,7 +366,7 @@ const MovieListPage = () => {
                             onScroll={(event) => {
                                 sessionStorage.setItem(MOVIE_LIST_SCROLL_KEY, String(event.currentTarget.scrollTop));
                             }}
-                            className="soft-scrollbar min-h-0 flex-1 overflow-y-auto p-5 pt-4 md:p-7 md:pt-6"
+                            className="soft-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto p-5 pt-4 md:p-7 md:pt-6"
                         >
                             <div className="mb-5 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 text-xs text-white/45">
@@ -421,15 +422,15 @@ const MovieListPage = () => {
                                     </Button>
                                 </div>
                             </div>
-                            <div className={preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:gap-x-4 md:gap-y-6 xl:grid-cols-5 2xl:grid-cols-6" : "flex flex-col gap-3"}>
-                                {isLoading && counts?.movies <= 0 && (
-                                    <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
-                                        <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
-                                        <p>
-                                            If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
-                                        </p>
-                                    </div>
-                                )}
+                            {(isLoading || isRefetching) && counts?.movies <= 0 && (
+                                <div role="status" className="mb-5 flex items-center gap-3 rounded-xl border border-cyan-100/10 bg-cyan-100/4 px-4 py-3 text-xs text-white/60">
+                                    <RefreshCw size={15} className="shrink-0 animate-spin text-cyan-100/60" />
+                                    <p>
+                                        If this is the first time you are loading your library, it may take approximately <span className="font-medium text-white/80">1 minute per 30 directories</span> to load.
+                                    </p>
+                                </div>
+                            )}
+                            <div className={`${preferences.layout === "poster" ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:gap-x-5 md:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5" : preferences.layout === "compact" ? "grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 md:gap-x-4 md:gap-y-6 xl:grid-cols-5 2xl:grid-cols-6" : "flex flex-col gap-3"} relative min-h-0 flex-1`}>
                                 {filteredOrderedMovies.map((movie) => (
                                     <MovieCard
                                         key={movie.id}
@@ -439,14 +440,14 @@ const MovieListPage = () => {
                                         layout={preferences.layout}
                                     />
                                 ))}
-                                {!isLoading && !error && filteredOrderedMovies.length === 0 && (
-                                    <div className="col-span-full flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
+                                {!isLoading && !isRefetching && !error && filteredOrderedMovies.length === 0 && (
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-white/2 text-center">
                                         <Search size={22} className="mb-3 text-white/25" />
                                         <p className="text-sm text-white/60">No movies match your search</p>
                                         <p className="mt-1 text-xs text-white/35">Try changing your search or filters.</p>
                                     </div>
                                 )}
-                                {isLoading && Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact"
+                                {(isLoading || isRefetching) && Array.from({ length: preferences.layout === "poster" || preferences.layout === "compact" ? 10 : 8 }, (_, index) => preferences.layout === "poster" || preferences.layout === "compact"
                                     ? (
                                         <div key={index} className="animate-pulse">
                                             <div className="aspect-2/3 rounded-xl border border-white/6 bg-white/4.5" />
@@ -458,7 +459,7 @@ const MovieListPage = () => {
                                     )
                                 )}
                                 {error && (
-                                    <div className="col-span-full rounded-xl border border-white/10 bg-white/4 p-6 text-sm text-white/50">Your movie library could not be loaded.</div>
+                                    <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-white/10 bg-white/4 p-6 text-center text-sm text-white/50">Your movie library could not be loaded.</div>
                                 )}
                             </div>
                         </div>

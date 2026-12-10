@@ -7,7 +7,7 @@ export type MovieFolder = {
   root: string;
   name: string;
   videoFile: string;
-  subtitlesFiles: string[];
+  subtitleFiles: string[];
   torrentFiles: string[];
 };
 

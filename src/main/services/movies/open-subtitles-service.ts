@@ -24,7 +24,7 @@ export async function searchSubtitles(movieId: number, language: string): Promis
 
     if (!movie || !movie.tmbdId || !movie.ohash) return { total_pages: 0, total_count: 0, page: 1, data: [] };
 
-    url.searchParams.append("tmdb_id", movie.tmbdId.toString());
+    url.searchParams.append("tmdb_id", String(movie.tmbdId));
     url.searchParams.append("languages", language);
     url.searchParams.append("moviehash", movie.ohash);
 
