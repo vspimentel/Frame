@@ -12,12 +12,6 @@ export type ActivityKind =
     | "game-finished"
     | "game-completed";
 
-export type Media =
-    | Movie
-    | MovieUnlisted
-    | Anime
-    | AnimeUnlisted
-
 export type ActivityEpisode = {
     id?: string;
     number: string;

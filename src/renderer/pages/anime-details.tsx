@@ -30,6 +30,7 @@ import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, getExtension, 
 import { Resolution } from "#types/common";
 import SourcesListModal from "#components/modals/movies/sources-list";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
+import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -238,6 +239,8 @@ const AnimeDetailsPage = () => {
             });
         }
     };
+
+    const [episodeForThumbnailSelection, setEpisodeForThumbnailSelection] = useState<AnimeEpisode | null>(null);
 
     const handleOpenFolder = async () => {
         if (!anime || !anime.folder) return;
@@ -461,16 +464,18 @@ const AnimeDetailsPage = () => {
                                     <Button
                                         type="button"
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950`}
-                                        disabled={!!playingEpisode}
+                                        disabled={!anime.folder || !!playingEpisode}
                                         onClick={handleWatchAnime}
                                     >
-                                        <Play size={16} fill="currentColor" /> {playingEpisode
-                                            ? "Watching..."
-                                            : anime.episodesWatched === 0
-                                                ? "Start watching"
-                                                : anime.episodesWatched == anime.episodes
-                                                    ? "Start rewatch"
-                                                    : "Continue watching"
+                                        <Play size={16} fill="currentColor" /> {!anime.folder
+                                            ? "No folder"
+                                            : playingEpisode
+                                                ? "Watching..."
+                                                : anime.episodesWatched === 0
+                                                    ? "Start watching"
+                                                    : anime.episodesWatched == anime.episodes
+                                                        ? "Start rewatch"
+                                                        : "Continue watching"
                                         }
                                     </Button>
                                     {anime.folder ? (
@@ -626,9 +631,12 @@ const AnimeDetailsPage = () => {
                                                 </span>
                                             </div>
                                         </ContextMenuTrigger>
-                                        <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/80 p-1 text-white shadow-2xl backdrop-blur-xl">
-                                            <ContextMenuItem className="rounded-lg px-2 py-1.5 text-sm text-white/75 data-highlighted:bg-white/10 data-highlighted:text-white">
-                                                <ImagePlus size={14} /> Change thumbnail
+                                        <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                                            <ContextMenuItem
+                                                onClick={() => setEpisodeForThumbnailSelection(movieEpisode)}
+                                                className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                            >
+                                                Change thumbnail image
                                             </ContextMenuItem>
                                         </ContextMenuContent>
                                     </ContextMenu>
@@ -714,6 +722,7 @@ const AnimeDetailsPage = () => {
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 title="Play episode"
+                                                                disabled={!anime.folder}
                                                                 className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
                                                             >
                                                                 <FilePlus2 size={13} />
@@ -721,9 +730,12 @@ const AnimeDetailsPage = () => {
                                                         )}
                                                     </article>
                                                 </ContextMenuTrigger>
-                                                <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/80 p-1 text-white shadow-2xl backdrop-blur-xl">
-                                                    <ContextMenuItem className="rounded-lg px-2 py-1.5 text-sm text-white/75 data-highlighted:bg-white/10 data-highlighted:text-white">
-                                                        <ImagePlus size={14} /> Change thumbnail
+                                                <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                                                    <ContextMenuItem
+                                                        onClick={() => setEpisodeForThumbnailSelection(episode)}
+                                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                                    >
+                                                        Change thumbnail image
                                                     </ContextMenuItem>
                                                 </ContextMenuContent>
                                             </ContextMenu>
@@ -754,7 +766,7 @@ const AnimeDetailsPage = () => {
                             </div>
                             {[
                                 [HardDrive, "Filesize", !filesize ? "No data" : isMovie ? `${prettyBytes(filesize)}${extension ? ` (${extension})` : ""}` : `${prettyBytes(filesize)} (${availableCount} of ${episodes?.length} eps)`],
-                                [Video, "Resolution", !resolution ? "No data" : resolution.width && resolution.height ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : resolution.tag],
+                                [Video, "Resolution", resolution.tag === 'unknown' ? "No data" : `${resolution.tag} (${resolution.width} × ${resolution.height})`],
                                 [Clapperboard, "Video codec", videoCodec ?? "No data"],
                                 [Headphones, "Audio codec", audioCodecs.length ? audioCodecs.join(", ") : "No data"],
                             ].map(([Icon, label, value]) =>
@@ -1149,13 +1161,10 @@ const AnimeDetailsPage = () => {
                     title="Continue watching?"
                     description={`Do you want to continue watching this episode from where you left off? (${formatSeconds(playingEpisode?.lastPlaytime || 0)})`}
                     actionLabel="Continue"
-                    onAction={() => {
-                        continuePlayingAlertProps.onAction()
-                    }}
+                    onAction={continuePlayingAlertProps.onAction}
                     secondaryAction={{
-                        label: "Restart", onSelect: () => {
-                            continuePlayingAlertProps.onSecondaryAction()
-                        }
+                        label: "Restart",
+                        onSelect: continuePlayingAlertProps.onSecondaryAction
                     }}
                 />
             )}
@@ -1189,9 +1198,7 @@ const AnimeDetailsPage = () => {
                             : "Mark this episode as watched and update your progress?"
                     }
                     actionLabel="Confirm"
-                    onAction={() => {
-                        confirmMarkEpisodeAlertProps.onAction()
-                    }}
+                    onAction={confirmMarkEpisodeAlertProps.onAction}
                 />
             )}
             {openPosterSelection && (
@@ -1223,6 +1230,16 @@ const AnimeDetailsPage = () => {
                     onOpenChange={setOpenSourcesList}
                     type="anime"
                     media={anime}
+                />
+            )}
+            {episodeForThumbnailSelection && (
+                <ThumbnailSelectionModal
+                    open={!!episodeForThumbnailSelection}
+                    onOpenChange={(open) => { if (!open) setEpisodeForThumbnailSelection(null); }}
+                    type="anime"
+                    media={anime}
+                    episode={episodeForThumbnailSelection}
+                    onClose={() => setEpisodeForThumbnailSelection(null)}
                 />
             )}
         </div>

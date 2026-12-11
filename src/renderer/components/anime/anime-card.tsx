@@ -16,6 +16,9 @@ import { ANIME_FORMATS_LABELS, ANIME_SEASONS_LABELS, MAX_RATING_VALUES } from "#
 import { showToast } from "#utils/common";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { calculateRating } from "#utils/details";
+import ConfirmationAlert from "#components/modals/confirmation-alert";
+import { useRemoveAnimeEntry } from "#hooks/actions/anime/useRemoveAnimeEntry";
+import { useAskAlert } from "#hooks/common/useAskAlert";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -28,11 +31,11 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
         return () => window.removeEventListener("scroll", handleScroll, true);
     }, []);
 
-    const handleOpenMovieFolder = async () => {
+    const handleOpenAnimeFolder = async () => {
         if (!anime || !anime.folder) return;
-        const result = await window.electron.openFolder("movies", anime.folder, (anime.root || undefined));
+        const result = await window.electron.openFolder("anime", anime.folder, (anime.root || undefined));
         if (!result.success) showToast({
-            title: "Error opening movie folder",
+            title: "Error opening anime folder",
             message: result.message,
             type: "error",
         });
@@ -56,225 +59,266 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
         return { isMovie, progress, episodes, episodesShort, genres };
     }, [anime]);
 
+    const { ask: confirmAsk, alertProps: confirmAlertProps } = useAskAlert("confirm");
+
+    const removeAnimeEntry = useRemoveAnimeEntry();
+
+    const handleRemoveAnimeEntry = async () => {
+        if (!anime) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer === 'cancel') return;
+        try {
+            const result = await removeAnimeEntry.mutateAsync({ animeId: anime.id });
+            showToast({
+                title: result.success ? "Anime entry removed" : "Anime entry not removed",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Anime entry not removed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+
     const navigate = useNavigate();
-    const handlePlayAnime = () => navigate(`/anime/${anime.id}?play=true`);
+    const handlePlayAnime = () => {
+        if (!anime) return;
+        navigate(`/anime/${anime.id}?play=true`);
+    }
 
     const ratingMax = MAX_RATING_VALUES[config?.animePreferences.ratingSystem || "over5"];
 
-
-    const Poster = ({ compact = false }: { compact?: boolean }) => (
-        <Link
-            to={`/anime/${anime.id}`}
-            className={`relative block aspect-2/3 w-full overflow-hidden border border-white/10 bg-white/4 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30 ${compact ? "rounded-lg shadow-md" : "rounded-xl shadow-xl shadow-black/30"}`}
-        >
-            {anime.poster
-                ? <img src={anime.poster} alt={`${anime.title ?? "Anime"} poster`} loading="lazy" className="h-full w-full object-cover" />
-                : <PosterFallback iconSize={compact ? 32 : 50} type="anime" />
-            }
-            <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
-            {anime.rating && (
-                <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
-                    <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
-                </span>
-            )}
-            {anime.title && !isMovie && (
-                <span className="absolute bottom-2 right-2 z-10 rounded-md border border-white/15 bg-black/65 px-1.5 py-1 text-[10px] font-medium tabular-nums text-white/80 shadow-sm backdrop-blur-md">
-                    {anime.episodesWatched}/{anime.episodes ?? "—"}
-                </span>
-            )}
-            {anime.folder && (
-                <div
-                    onClick={(event) => {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        handlePlayAnime();
-                    }}
-                    className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${compact ? "size-10" : "size-14"}`}
-                >
-                    <Play fill="currentColor" size={compact ? 20 : 32} />
-                </div>
-            )}
-        </Link>
-    );
-
-    const TitleAndFormat = ({ compact = false }: { compact?: boolean }) => (
-        <div className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
-            <Link to={`/anime/${anime.id}`} className={`${compact ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
-                {anime.title || anime.folder || "Untitled anime"}
-            </Link>
-            <div className="flex justify-between items-center w-full">
-                <div className="text-[11px] font-light tracking-wide text-white/40">
-                    {episodesShort}
-                </div>
-                <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
-                    <CalendarDays size={12} className="inline-block mr-1" />
-                    {anime.seasonYear ?? "—"}
-                </div>
-            </div>
-        </div>
-    );
-
-    const ProgressBar = () => (
-        <div className="mt-4">
-            <div className="h-1 overflow-hidden rounded-full bg-white/8">
-                <div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${progress}%` }} />
-            </div>
-            <p className="mt-1 text-[10px] text-white/30">
-                Episode {anime.episodesWatched} of {anime.episodes ?? "—"}
-            </p>
-        </div>
-    );
-
     return (
-        <ContextMenu open={openMenu} onOpenChange={setOpenMenu}>
-            <ContextMenuTrigger>
-                {layout === "poster" || layout === "compact" ? (
-                    <div className={`group flex flex-col ${layout === "compact" ? "gap-2" : "gap-3"}`}>
-                        <Poster compact={layout === "compact"} />
-                        <TitleAndFormat compact={layout === "compact"} />
-                    </div>
-                ) : layout === "list" ? (
-                    <Link to={`/anime/${anime.id}`} className="group flex min-h-32 items-center gap-5 rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:min-h-36 sm:gap-6 sm:p-5">
-                        <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5 sm:h-28 sm:w-19">
-                            {anime.poster
-                                ? <img src={anime.poster} loading="lazy" className="h-full w-full object-cover" />
-                                : <PosterFallback iconSize={22} type="anime" />
-                            }
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                <span className="min-w-0 truncate text-base font-medium tracking-tight text-white/90 transition group-hover:text-cyan-100 sm:text-lg">
-                                    {anime.title || anime.folder || "Untitled anime"}
-                                </span>
+        <>
+            <ContextMenu open={openMenu} onOpenChange={setOpenMenu}>
+                <ContextMenuTrigger>
+                    {layout === "poster" || layout === "compact" ? (
+                        <div className={`group flex flex-col ${layout === "compact" ? "gap-2" : "gap-3"}`}>
+                            <Link
+                                to={`/anime/${anime.id}`}
+                                className={`relative block aspect-2/3 w-full overflow-hidden border border-white/10 bg-white/4 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30 ${layout === "compact" ? "rounded-lg shadow-md" : "rounded-xl shadow-xl shadow-black/30"}`}
+                            >
+                                {anime.poster
+                                    ? <img src={anime.poster} alt={`${anime.title ?? "Anime"} poster`} loading="lazy" className="h-full w-full object-cover" />
+                                    : <PosterFallback iconSize={layout === "compact" ? 32 : 50} type="anime" />
+                                }
+                                <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
+                                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
                                 {anime.rating && (
-                                    <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                    <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
                                         <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                     </span>
                                 )}
+                                {anime.title && !isMovie && (
+                                    <span className="absolute bottom-2 right-2 z-10 rounded-md border border-white/15 bg-black/65 px-1.5 py-1 text-[10px] font-medium tabular-nums text-white/80 shadow-sm backdrop-blur-md">
+                                        {anime.episodesWatched}/{anime.episodes ?? "—"}
+                                    </span>
+                                )}
+                                {anime.folder && (
+                                    <div
+                                        onClick={(event) => {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            handlePlayAnime();
+                                        }}
+                                        className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`}
+                                    >
+                                        <Play fill="currentColor" size={layout === "compact" ? 20 : 32} />
+                                    </div>
+                                )}
+                            </Link>
+                            <div className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
+                                <Link to={`/anime/${anime.id}`} className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
+                                    {anime.title || anime.folder || "Untitled anime"}
+                                </Link>
+                                <div className="flex justify-between items-center w-full">
+                                    <div className="text-[11px] font-light tracking-wide text-white/40">
+                                        {episodesShort}
+                                    </div>
+                                    <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
+                                        <CalendarDays size={12} className="inline-block mr-1" />
+                                        {anime.seasonYear ?? "—"}
+                                    </div>
+                                </div>
                             </div>
-                            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/45">
-                                <span className="flex items-center gap-1.5">
-                                    <Clapperboard size={14} /> {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
-                                </span>
-                                <span className="flex items-center gap-1.5">
-                                    {anime.format === "movie" ? <Clock3 size={14} /> : <MonitorPlay size={14} />} {episodes !== "—" ? episodes : "Unknown"}
-                                </span>
-
-                                <span className="flex items-center gap-1.5">
-                                    <CalendarDays size={14} /> {anime.season ? `${ANIME_SEASONS_LABELS[anime.season]}` : "Unknown"} {anime.seasonYear ?? ""}
-                                </span>
-                            </div>
-                            <div className="review-content mt-3 line-clamp-2 text-xs leading-relaxed text-white/35">
-                                <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
-                            </div>
-                            {!isMovie && <ProgressBar />}
                         </div>
-                        {anime.folder &&
-                            <Button
-                                type="button" variant="ghost" size="icon"
-                                onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
-                                className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
-                            >
-                                <Play size={16} fill="currentColor" />
-                            </Button>
-                        }
-                    </Link>
-                ) : (
-                    <Link to={`/anime/${anime.id}`} className="group flex flex-col rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:p-5">
-                        <div className="flex flex-col gap-5 sm:flex-row">
-                            <div className="h-44 w-29 shrink-0 self-center overflow-hidden rounded-xl border border-white/10 bg-white/5 sm:self-start">
+                    ) : layout === "list" ? (
+                        <Link to={`/anime/${anime.id}`} className="group flex min-h-32 items-center gap-5 rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:min-h-36 sm:gap-6 sm:p-5">
+                            <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5 sm:h-28 sm:w-19">
                                 {anime.poster
                                     ? <img src={anime.poster} loading="lazy" className="h-full w-full object-cover" />
-                                    : <PosterFallback iconSize={30} type="anime" />
+                                    : <PosterFallback iconSize={22} type="anime" />
                                 }
                             </div>
                             <div className="min-w-0 flex-1">
-                                <div className="flex items-start justify-between gap-4">
-                                    <div className="min-w-0">
-                                        <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-cyan-100/45">Anime details</div>
-                                        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                            <span className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
-                                                {anime.title || anime.folder || "Untitled anime"}
-                                            </span>
-                                            {anime.rating && (
-                                                <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
-                                                    <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
-                                    {anime.folder &&
-                                        <Button
-                                            type="button" variant="ghost" size="icon"
-                                            onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
-                                            className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
-                                        >
-                                            <Play size={16} fill="currentColor" />
-                                        </Button>
-                                    }
+                                <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                    <span className="min-w-0 truncate text-base font-medium tracking-tight text-white/90 transition group-hover:text-cyan-100 sm:text-lg">
+                                        {anime.title || anime.folder || "Untitled anime"}
+                                    </span>
+                                    {anime.rating && (
+                                        <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                            <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
+                                        </span>
+                                    )}
                                 </div>
+                                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/45">
+                                    <span className="flex items-center gap-1.5">
+                                        <Clapperboard size={14} /> {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
+                                    </span>
+                                    <span className="flex items-center gap-1.5">
+                                        {anime.format === "movie" ? <Clock3 size={14} /> : <MonitorPlay size={14} />} {episodes !== "—" ? episodes : "Unknown"}
+                                    </span>
 
-                                <div className="review-content mt-2 max-w-3xl line-clamp-3 text-sm leading-relaxed text-white/40">
+                                    <span className="flex items-center gap-1.5">
+                                        <CalendarDays size={14} /> {anime.season ? `${ANIME_SEASONS_LABELS[anime.season]}` : "Unknown"} {anime.seasonYear ?? ""}
+                                    </span>
+                                </div>
+                                <div className="review-content mt-3 line-clamp-2 text-xs leading-relaxed text-white/35">
                                     <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
                                 </div>
-
-                                <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                    {[
-                                        ["Format", anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"],
-                                        ["Season", `${anime.season ? ANIME_SEASONS_LABELS[anime.season] : "Unknown"} ${anime.seasonYear ?? ""}`],
-                                        [`${isMovie ? "Duration" : "Episodes"}`, episodes !== "—" ? episodes : "Unknown"],
-                                        ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
-                                    ].map(([label, value]) => (
-                                        <div key={label} className="rounded-xl border border-white/6 bg-black/15 px-3 py-2.5">
-                                            <div className="text-[10px] uppercase tracking-[0.12em] text-white/30">{label}</div>
-                                            <div className="mt-1 truncate text-xs text-white/70">{value}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                                {!isMovie && <ProgressBar />}
+                                {!isMovie && <div className="mt-4">
+                                    <div className="h-1 overflow-hidden rounded-full bg-white/8">
+                                        <div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${progress}%` }} />
+                                    </div>
+                                    <p className="mt-1 text-[10px] text-white/30">
+                                        Episode {anime.episodesWatched} of {anime.episodes ?? "—"}
+                                    </p>
+                                </div>}
                             </div>
-                        </div>
-                    </Link>
-                )}
-            </ContextMenuTrigger>
-            <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
-                {anime.folder &&
+                            {anime.folder &&
+                                <Button
+                                    type="button" variant="ghost" size="icon"
+                                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
+                                    className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
+                                >
+                                    <Play size={16} fill="currentColor" />
+                                </Button>
+                            }
+                        </Link>
+                    ) : (
+                        <Link to={`/anime/${anime.id}`} className="group flex flex-col rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:p-5">
+                            <div className="flex flex-col gap-5 sm:flex-row">
+                                <div className="h-44 w-29 shrink-0 self-center overflow-hidden rounded-xl border border-white/10 bg-white/5 sm:self-start">
+                                    {anime.poster
+                                        ? <img src={anime.poster} loading="lazy" className="h-full w-full object-cover" />
+                                        : <PosterFallback iconSize={30} type="anime" />
+                                    }
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-start justify-between gap-4">
+                                        <div className="min-w-0">
+                                            <div className="mb-2 text-[10px] font-medium uppercase tracking-[0.18em] text-cyan-100/45">Anime details</div>
+                                            <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+                                                <span className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
+                                                    {anime.title || anime.folder || "Untitled anime"}
+                                                </span>
+                                                {anime.rating && (
+                                                    <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
+                                                        <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {anime.folder &&
+                                            <Button
+                                                type="button" variant="ghost" size="icon"
+                                                onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
+                                                className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
+                                            >
+                                                <Play size={16} fill="currentColor" />
+                                            </Button>
+                                        }
+                                    </div>
+
+                                    <div className="review-content mt-2 max-w-3xl line-clamp-3 text-sm leading-relaxed text-white/40">
+                                        <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
+                                    </div>
+
+                                    <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                        {[
+                                            ["Format", anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"],
+                                            ["Season", `${anime.season ? ANIME_SEASONS_LABELS[anime.season] : "Unknown"} ${anime.seasonYear ?? ""}`],
+                                            [`${isMovie ? "Duration" : "Episodes"}`, episodes !== "—" ? episodes : "Unknown"],
+                                            ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
+                                        ].map(([label, value]) => (
+                                            <div key={label} className="rounded-xl border border-white/6 bg-black/15 px-3 py-2.5">
+                                                <div className="text-[10px] uppercase tracking-[0.12em] text-white/30">{label}</div>
+                                                <div className="mt-1 truncate text-xs text-white/70">{value}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {!isMovie && <div className="mt-4">
+                                        <div className="h-1 overflow-hidden rounded-full bg-white/8">
+                                            <div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${progress}%` }} />
+                                        </div>
+                                        <p className="mt-1 text-[10px] text-white/30">
+                                            Episode {anime.episodesWatched} of {anime.episodes ?? "—"}
+                                        </p>
+                                    </div>}
+                                </div>
+                            </div>
+                        </Link>
+                    )}
+                </ContextMenuTrigger>
+                <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                    {anime.folder &&
+                        <ContextMenuItem
+                            onClick={handleOpenAnimeFolder}
+                            className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                        >
+                            Open folder
+                        </ContextMenuItem>
+                    }
+                    <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
+                        {anime.folder ? "Change folder" : "Select folder"}
+                    </ContextMenuItem>
+                    <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
-                        onClick={handleOpenMovieFolder}
+                        onClick={() => {
+                            setOpenMenu(false);
+                            onChangeMovie(anime);
+                        }}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        Open folder
+                        Change anime
                     </ContextMenuItem>
-                }
-                <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
-                    {anime.folder ? "Select folder" : "Change folder"}
-                </ContextMenuItem>
-                <ContextMenuSeparator className="bg-white/10" />
-                <ContextMenuItem
-                    onClick={() => {
-                        setOpenMenu(false);
-                        onChangeMovie(anime);
-                    }}
-                    className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                >
-                    Change anime
-                </ContextMenuItem>
-                <ContextMenuItem
-                    onClick={() => {
-                        setOpenMenu(false);
-                        onChangePoster(anime);
-                    }}
-                    className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                >
-                    Change anime poster
-                </ContextMenuItem>
-                <ContextMenuSeparator className="bg-white/10" />
-                <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300">
-                    Remove entry
-                </ContextMenuItem>
-            </ContextMenuContent>
-        </ContextMenu>
+                    <ContextMenuItem
+                        onClick={() => {
+                            setOpenMenu(false);
+                            onChangePoster(anime);
+                        }}
+                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                    >
+                        Change anime poster
+                    </ContextMenuItem>
+                    <ContextMenuSeparator className="bg-white/10" />
+                    <ContextMenuItem
+                        onClick={() => {
+                            setOpenMenu(false);
+                            handleRemoveAnimeEntry();
+                        }}
+                        className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
+                    >
+                        Remove entry
+                    </ContextMenuItem>
+                </ContextMenuContent>
+            </ContextMenu>
+            {confirmAlertProps.open && (
+                <ConfirmationAlert
+                    open={confirmAlertProps.open}
+                    onOpenChange={confirmAlertProps.onOpenChange}
+                    title="Delete this anime?"
+                    description="This will remove this anime from your anime collection. Your files will not be deleted from your computer."
+                    actionLabel="Delete"
+                    destructive
+                    onAction={confirmAlertProps.onAction}
+                />
+            )}
+        </>
     );
 };
 

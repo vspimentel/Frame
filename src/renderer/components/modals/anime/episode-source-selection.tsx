@@ -155,7 +155,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
     const { data: seasons, isLoading: seasonsLoading } = useGetTvSeasons(tmdbMatch.tmdbId || 0);
     const { data: episodeGroups, isLoading: groupsLoading } = useGetTvEpisodeGroups(tmdbMatch.tmdbId || 0);
-    const { data: localVideoFiles, isLoading: localFilesLoading } = useGetLocalEpisodeFiles(anime.id);
+    const { data: localVideoFiles, isLoading: localFilesLoading } = anime.folder ? useGetLocalEpisodeFiles(anime.id) : { data: null, isLoading: false };
 
     const [activeTab, setActiveTab] = useState<string>("seasons");
 
@@ -324,6 +324,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                 key={id}
                                 type="button" variant="ghost"
                                 onClick={() => handleTabChange(id)}
+                                disabled={id === 'files' && !anime.folder}
                                 className={`h-10 gap-2 rounded-lg border px-2 text-[11px] sm:text-xs ${activeTab === id ? "border-cyan-100/20 bg-cyan-100/8 text-cyan-50" : "border-white/8 bg-white/3 text-white/45 hover:bg-white/8 hover:text-white/75"}`}
                             >
                                 <Icon size={14} /> <span className="truncate">{label}</span>
@@ -514,7 +515,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
                         {activeTab === "files" && (
                             <>
-                                {localFilesLoading ? (
+                                {anime.folder && localFilesLoading ? (
                                     <LoadingFallback label="local video files" />
                                 ) : localVideoFiles?.length ? (
                                     <div>

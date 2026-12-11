@@ -19,6 +19,24 @@ const queue = createRequestQueue({
 
 });
 
+async function TMDBSerializedRequest<T>(url: string): Promise<T> {
+    const TMDB_API_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_API_KEY) throw new Error("TMDB API key is not set in the configuration.");
+
+    const response = await queue<T>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
+
+    return response;
+}
+
+
 export async function searchMedia(query: string, year: number | undefined = undefined): Promise<TMDBMultiResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/multi");
 
@@ -27,18 +45,9 @@ export async function searchMedia(query: string, year: number | undefined = unde
     url.searchParams.append("include_adult", "false");
     url.searchParams.append("page", "1");
 
-    if (year) {
-        url.searchParams.append("year", String(year));
-    }
+    if (year) url.searchParams.append("year", String(year));
 
-    const results = await queue<TMDBMultiSearch>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const results = await TMDBSerializedRequest<TMDBMultiSearch>(String(url));
 
     return results.results;
 }

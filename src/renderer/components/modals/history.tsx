@@ -20,6 +20,7 @@ import LocalReviewModal from "./movies/local-review";
 import { Movie } from "#types/movies";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 import { calculateRating } from "#utils/details";
+import { useAskAlert } from "#hooks/common/useAskAlert";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();
@@ -174,15 +175,14 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
         setOpenLocalReview(true);
     };
 
-    const [activityToDelete, setActivityToDelete] = useState<Activity | undefined>(undefined);
 
-    const handleOpenDeleteActivityAlert = (activity: Activity) => {
-        setActivityToDelete(activity);
-    };
+    const { ask: confirmAsk, alertProps: confirmAlertProps } = useAskAlert("confirm");
 
     const deleteActivity = useDeleteActivity();
 
     const handleDeleteActivity = async (activity: Activity) => {
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer === 'cancel') return;
         try {
             const result = await deleteActivity.mutateAsync({ activity });
             showToast({
@@ -302,7 +302,7 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                                         key={activity.id}
                                         activity={activity}
                                         onManageReview={() => handleOpenLocalReview(activity)}
-                                        onDeleteActivity={() => handleOpenDeleteActivityAlert(activity)}
+                                        onDeleteActivity={() => handleDeleteActivity(activity)}
                                     />
                                 ))}
                             </div>
@@ -345,15 +345,15 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                         setSelectedReview(undefined)
                     }}
                 />)}
-            {activityToDelete && (
+            {confirmAlertProps.open && (
                 <ConfirmationAlert
-                    open={!!activityToDelete}
-                    onOpenChange={(open) => { if (!open) setActivityToDelete(undefined) }}
+                    open={confirmAlertProps.open}
+                    onOpenChange={confirmAlertProps.onOpenChange}
                     title="Delete this activity?"
                     description="This will remove this activity from your activity history."
                     actionLabel="Delete activity"
                     destructive
-                    onAction={() => { if (activityToDelete) void handleDeleteActivity(activityToDelete); }}
+                    onAction={confirmAlertProps.onAction}
                 />
             )}
         </Dialog>

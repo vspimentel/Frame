@@ -7,17 +7,17 @@ import { Search, SlidersHorizontal, RefreshCw, ArrowDownWideNarrow, ArrowUpWideN
 import MovieSelectionModal from "#components/modals/movies/movie-selection";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import { useGetMovies } from "#hooks/services/movies/useGetMovies";
-import { getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
-import { Movie, MovieListPreferences } from "#types/movies";
+import { getCountryName, safeParse, showToast } from "#utils/common";
+import { Genre, Movie, MovieListPreferences } from "#types/movies";
 import { Popover, PopoverContent, PopoverTrigger, PopoverTitle } from "#components/ui/popover";
 import { MovieResolution } from "../../main/types/movies";
-import SliderInput from "#components/ui/slider-input";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ListSidebar from "#components/layout/list-sidebar";
-import ManualAdditionModal from "#components/modals/movies/manual-addition";
 import { Field, FieldLabel } from "#components/ui/field";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { normalizeTitle } from "#utils/details";
+import DoubleSliderInput from "#components/ui/double-slider-input";
+import ManualMovieAdditionModal from "#components/modals/movies/manual-addition";
 
 const MOVIE_LIST_PREFERENCES_KEY = "movie-library-preferences";
 const MOVIE_LIST_SCROLL_KEY = "movie-library-scroll";
@@ -32,8 +32,8 @@ const DEFAULT_PREFERENCES: MovieListPreferences = {
     query: "",
     yearRange: [MIN_YEAR, MAX_YEAR],
     country: "",
-    language: "",
-    resolution: ""
+    resolution: "",
+    genre: "",
 };
 
 const resolutionItems: SelectItem[] = [
@@ -54,7 +54,8 @@ const layoutItems: SelectItem[] = [
 const sortItems: SelectItem[] = [
     { value: "title", label: "Title" },
     { value: "releaseDate", label: "Release date" },
-    { value: "rating", label: "Rating" }
+    { value: "rating", label: "Rating" },
+    { value: "duration", label: "Duration" }
 ];
 
 function readMovieListPreferences(): MovieListPreferences {
@@ -71,8 +72,8 @@ function readMovieListPreferences(): MovieListPreferences {
                 Math.min(MAX_YEAR, Number(to) || MAX_YEAR)
             ],
             country: saved.country ?? "",
-            language: saved.language ?? "",
-            resolution: saved.resolution ?? ""
+            resolution: saved.resolution ?? "",
+            genre: saved.genre ?? ""
         };
     } catch {
         return DEFAULT_PREFERENCES;
@@ -82,28 +83,28 @@ function readMovieListPreferences(): MovieListPreferences {
 const MovieListPage = () => {
     const { counts } = useAppContext();
 
-
     const { data: movies, update, isLoading, isRefetching, error } = useGetMovies();
 
-    const { languageItems, countryItems } = useMemo(() => {
+    const { genreItems, countryItems } = useMemo(() => {
         const countriesSet = new Set<string>();
-        const languagesSet = new Set<string>();
+        const genresSet = new Set<string>();
 
         (movies ?? []).forEach((movie) => {
             const countries = JSON.parse(movie.countries ?? "[]") as string[];
             countries.forEach((country) => countriesSet.add(country));
-            if (movie.originalLanguage) languagesSet.add(movie.originalLanguage);
+            const genres = JSON.parse(movie.genres ?? "[]") as Genre[];
+            genres.forEach((genre) => genresSet.add(genre.name));
         });
 
         const countryItems: SelectItem[] = [...countriesSet]
             .map((country) => ({ value: country, label: getCountryName(country) }))
             .sort((a, b) => (a.label || "").localeCompare(b.label || ""));
 
-        const languageItems: SelectItem[] = [...languagesSet]
-            .map((language) => ({ value: language, label: getLanguageName(language) }))
+        const genreItems: SelectItem[] = [...genresSet]
+            .map((genre) => ({ value: genre, label: genre }))
             .sort((a, b) => (a.label || "").localeCompare(b.label || ""));
 
-        return { languageItems, countryItems };
+        return { genreItems, countryItems };
     }, [movies]);
 
     const [preferences, setPreferences] = useState<MovieListPreferences>(readMovieListPreferences);
@@ -116,7 +117,7 @@ const MovieListPage = () => {
         let count = 0;
         if (preferences.yearRange[0] !== MIN_YEAR || preferences.yearRange[1] !== MAX_YEAR) count++;
         if (preferences.country) count++;
-        if (preferences.language) count++;
+        if (preferences.genre) count++;
         if (preferences.resolution) count++;
         return count;
     }, [preferences]);
@@ -149,8 +150,11 @@ const MovieListPage = () => {
             });
         }
 
-        if (preferences.language) {
-            filtered = filtered.filter((movie) => movie.originalLanguage === preferences.language);
+        if (preferences.genre) {
+            filtered = filtered.filter((movie) => {
+                const genres = JSON.parse(movie.genres ?? "[]") as Genre[];
+                return genres.some((g) => g.name === preferences.genre);
+            });
         }
 
         if (preferences.resolution) {
@@ -163,11 +167,14 @@ const MovieListPage = () => {
         return [...filtered].sort((a, b) => {
             const aValue = preferences.sortBy === "title" ? (a.title || a.folder) : a[preferences.sortBy as keyof Movie];
             const bValue = preferences.sortBy === "title" ? (b.title || b.folder) : b[preferences.sortBy as keyof Movie];
+
             const aEmpty = aValue === null || aValue === undefined;
             const bEmpty = bValue === null || bValue === undefined;
+
             if (aEmpty && bEmpty) return 0;
             if (aEmpty) return 1;
             if (bEmpty) return -1;
+
             if (typeof aValue === "string" && typeof bValue === "string") {
                 return preferences.sortDirection === "asc"
                     ? normalizeTitle(aValue).localeCompare(normalizeTitle(bValue))
@@ -175,6 +182,7 @@ const MovieListPage = () => {
             } else if (typeof aValue === "number" && typeof bValue === "number") {
                 return preferences.sortDirection === "asc" ? aValue - bValue : bValue - aValue;
             }
+
             return 0;
         });
     }, [movies, preferences]);
@@ -184,7 +192,7 @@ const MovieListPage = () => {
             ...preferences,
             yearRange: [MIN_YEAR, MAX_YEAR],
             country: "",
-            language: "",
+            genre: "",
             resolution: ""
         });
     };
@@ -273,7 +281,7 @@ const MovieListPage = () => {
                                             <RotateCcw size={12} /> Clear
                                         </Button>
                                     </div>
-                                    <SliderInput
+                                    <DoubleSliderInput
                                         label="Year range"
                                         value={preferences.yearRange}
                                         min={MIN_YEAR}
@@ -301,18 +309,18 @@ const MovieListPage = () => {
                                     </Field>
                                     <Field>
                                         <FieldLabel>
-                                            Language
+                                            Genre
                                         </FieldLabel>
                                         <Select
-                                            value={preferences.language}
-                                            items={languageItems}
-                                            onValueChange={(value) => setPreferences({ ...preferences, language: (value || "") })}
+                                            value={preferences.genre}
+                                            items={genreItems}
+                                            onValueChange={(value) => setPreferences({ ...preferences, genre: (value || "") })}
                                         >
                                             <SelectTrigger className="h-9 w-full border-white/10 bg-white/4 text-sm text-white/80">
-                                                <SelectValue placeholder="Select a language..." />
+                                                <SelectValue placeholder="Select a genre..." />
                                             </SelectTrigger>
                                             <SelectContent>
-                                                {languageItems.map((item) =>
+                                                {genreItems.map((item) =>
                                                     <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
                                                 )}
                                             </SelectContent>
@@ -486,12 +494,11 @@ const MovieListPage = () => {
                 />
             }
             {showAddMovieModal && (
-                <ManualAdditionModal
+                <ManualMovieAdditionModal
                     open={showAddMovieModal}
                     onOpenChange={setShowAddMovieModal}
                 />
-            )
-            }
+            )}
             {movieForPosterChange &&
                 <MoviePosterSelectionModal
                     open={!!movieForPosterChange}

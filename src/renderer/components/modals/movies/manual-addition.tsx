@@ -5,26 +5,24 @@ import { Field, FieldLabel } from "#components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "#components/ui/input-group";
 import useDebounce from "#hooks/common/useDebounce";
 import { useSearchMovies } from "#hooks/services/movies/useSearchMovies";
-import { Clapperboard, FolderOpen, FolderSearch, Search } from "lucide-react";
+import { CalendarDays, Clapperboard, FolderOpen, Globe, Search } from "lucide-react";
 import { useState } from "react";
-import { getLanguageName, showToast } from "#utils/common";
+import { getLanguageName, getYearFromDate, showToast } from "#utils/common";
 import { useGetTrendingMovies } from "#hooks/services/movies/useGetTrendingMovies";
 import ConfirmationAlert from "../confirmation-alert";
 import { useAddMovieManually } from "#hooks/actions/movies/useAddMovieManually";
+import { useAskAlert } from "#hooks/common/useAskAlert";
 
-const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => {
-    const { data: trending, isLoading: isLoadingTrending } = useGetTrendingMovies();
-
+const ManualMovieAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) => {
     const [query, setQuery] = useState("");
     const debouncedQuery = useDebounce(query, 500);
 
+    const { data: trending, isLoading: isLoadingTrending } = useGetTrendingMovies();
     const { data: results, isLoading: isLoadingResults } = useSearchMovies(debouncedQuery);
 
-    const [folder, setFolder] = useState("");
-
-    const { mutateAsync: addMovie, isPending: isAddingMovie } = useAddMovieManually();
-
     const movies = debouncedQuery.trim() ? results : trending;
+
+    const [folder, setFolder] = useState("");
 
     const handleBrowseFolder = async () => {
         const selectedFolder = await window.electron.selectDirectory("movie");
@@ -39,15 +37,15 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
         }
     }
 
-    const [openNotFolderAlert, setOpenNotFolderAlert] = useState(false);
+    const { mutateAsync: addMovie, isPending: isAddingMovie } = useAddMovieManually();
     const [selectedMovieId, setSelectedMovieId] = useState<number | null>(null);
 
-    const handleAddMovie = async (movieId: number | null = selectedMovieId) => {
-        if (movieId === null) return;
-
+    const handleAddMovie = async (movieId: number) => {
+        const confirmAnswer = await confirmAsk()
+        if (confirmAnswer === 'cancel') return;
+        setSelectedMovieId(movieId);
         try {
             const result = await addMovie({ tmdbId: movieId, folderPath: folder });
-
             showToast({
                 title: "Action successful",
                 message: result.message,
@@ -64,14 +62,7 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
         }
     }
 
-    const handleConfirmAddMovie = (tmbdId: number) => {
-        setSelectedMovieId(tmbdId);
-        if (!folder) {
-            setOpenNotFolderAlert(true);
-            return;
-        }
-        handleAddMovie(tmbdId);
-    }
+    const { ask: confirmAsk, alertProps: confirmAlertProps } = useAskAlert("confirm");
 
     return (
         <>
@@ -143,17 +134,19 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
                                             }
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <div className="truncate text-sm font-medium text-white/85">
-                                                {movie.title}
+                                            <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{movie.title}</div>
+                                            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
+                                                <CalendarDays size={13} />
+                                                {getYearFromDate(movie.release_date)}
+                                                <span className="px-0.5">·</span>
+                                                <Globe size={13} />
+                                                {movie.original_language ? getLanguageName(movie.original_language) || "Unknown" : "Unknown"}
                                             </div>
-                                            <p className="mt-1.5 text-xs text-white/40">
-                                                {movie.release_date?.slice(0, 4) || "Unknown"} · {movie.original_language ? getLanguageName(movie.original_language) : "Unknown"}
-                                            </p>
-                                            <p className="mt-2 line-clamp-2 text-xs text-white/35">{movie.overview}</p>
+                                            <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">{movie.overview}</div>
                                         </div>
                                         <Button
                                             type="button" variant="ghost" size="sm"
-                                            onClick={() => handleConfirmAddMovie(movie.id)}
+                                            onClick={() => handleAddMovie(movie.id)}
                                             disabled={isAddingMovie}
                                             className="cursor-pointer rounded-lg border border-white/10 px-3 text-xs text-white/55 hover:bg-white/10 hover:text-white"
                                         >
@@ -174,19 +167,18 @@ const ManualAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpenChan
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-            <ConfirmationAlert
-                open={openNotFolderAlert}
-                onOpenChange={setOpenNotFolderAlert}
-                title="Add movie without a folder?"
-                description="This movie will be added without a folder, which means it won't be playable. Are you sure you want to continue?"
-                actionLabel="Add movie"
-                onAction={() => {
-                    setOpenNotFolderAlert(false);
-                    handleAddMovie();
-                }}
-            />
+            {confirmAlertProps.open && (
+                <ConfirmationAlert
+                    open={confirmAlertProps.open}
+                    onOpenChange={confirmAlertProps.onOpenChange}
+                    title="Add movie without a folder?"
+                    description="This movie will be added without a folder, which means it won't be playable. Are you sure you want to continue?"
+                    actionLabel="Add movie"
+                    onAction={confirmAlertProps.onAction}
+                />
+            )}
         </>
     );
 }
 
-export default ManualAdditionModal;
+export default ManualMovieAdditionModal;

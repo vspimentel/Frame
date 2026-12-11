@@ -4,20 +4,20 @@ import { Button } from "#components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "#components/ui/input-group"
 import { CalendarDays, Play, Search, Sparkles } from "lucide-react"
 import { useState } from "react";
+import DOMPurify from "dompurify";
 import useDebounce from "#hooks/common/useDebounce";
 import { useSearchAnime } from "#hooks/services/anime/useSearchAnime";
 import { Anime } from "#types/anime";
-import { dateToSeason } from "#utils/anime";
 import { useChangeAnime } from "#hooks/actions/anime/useChangeAnime";
 import { showToast } from "#utils/common";
 import { ANIME_FORMATS_LABELS } from "#utils/constants";
 
 const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void }) => {
-    const [query, setQuery] = useState(anime.folder);
+    const [query, setQuery] = useState(anime.folder || anime.title || "");
 
     const debouncedQuery = useDebounce(query, 500);
 
-    const { data: animeList, isLoading, error } = useSearchAnime(debouncedQuery);
+    const { data: animeList, isLoading } = useSearchAnime(debouncedQuery);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);
@@ -30,13 +30,11 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
         setSelectedAnimeId(kitsuId);
         try {
             const result = await changeAnime.mutateAsync({ animeId: anime.id, kitsuId });
-
             showToast({
                 title: "Action successful",
                 message: result.message,
                 type: "success",
             });
-
             onClose();
         } catch (error) {
             showToast({
@@ -46,7 +44,6 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
             });
         }
     };
-
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -85,7 +82,7 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                             <div className="h-8 w-16 shrink-0 rounded-lg bg-white/[0.07]" />
                         </div>
                     )) : animeList && animeList.map((anime) => {
-                        const title = anime.title?.romaji || anime.title?.english || anime.title?.native || "Unknown Title";
+                        const title = anime.title?.romaji || anime.title?.english || "Unknown Title";
                         return (
                             <div
                                 key={anime.id}
@@ -112,7 +109,7 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                                         {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
                                     </div>
                                     <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
-                                        {anime.description || "No description available."}
+                                        <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
                                     </div>
                                 </div>
                                 <Button

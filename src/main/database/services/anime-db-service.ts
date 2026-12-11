@@ -37,3 +37,12 @@ export function updateAnime(id: number, input: Partial<NewAnime>): Anime | undef
         .get();
     return result;
 }
+
+
+export function deleteAnime(id: number): void {
+    const result = db()
+        .delete(Anime)
+        .where(eq(Anime.id, id))
+        .run();
+    if (result.changes === 0) throw new Error(`No anime found with ID ${id} to delete.`);
+}

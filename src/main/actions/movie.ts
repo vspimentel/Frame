@@ -14,11 +14,9 @@ import { BrowserWindow } from "electron";
 import { ipcWebContentsSend } from "../utils/electron";
 import { copyFile, stat } from "node:fs/promises";
 import { getActivities, updateActivity } from "../database/services/activity-db-service";
-import { deleteMovieUnlisted, getMovieUnlisted, saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
+import { saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
 import { Activity } from "../database/schema/activity";
-import { MovieUnlisted } from "../database/schema/movies-unlisted";
-import { getReview, updateReview } from "../database/services/review-db-service";
-import { Review } from "../database/schema/review";
+import { updateReview } from "../database/services/review-db-service";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { cacheRoot } from "../services/cache-service";
 
@@ -262,10 +260,7 @@ export async function calculateMovieHash(movieId: number): Promise<ResultRespons
     return { success: true };
 }
 
-
-
 export async function addMovieManually(tmdbId: number, folderPath?: string): Promise<ResultResponse> {
-
     if (folderPath) {
         const folder = path.basename(folderPath);
         const root = path.dirname(folderPath);
@@ -275,42 +270,11 @@ export async function addMovieManually(tmdbId: number, folderPath?: string): Pro
         }
     }
 
-    let movie: Movie;
-
     try {
-        movie = await addMovie(folderPath, tmdbId);
+        await addMovie(folderPath, tmdbId);
     } catch (error) {
         return { success: false, message: `Failed to add movie: ${(error as Error).message}` };
     }
-
-    if (movie.tmbdId) {
-        const activities = getActivities(eq(Activity.mediaApiId, movie.tmbdId));
-        if (activities.length > 0) {
-            const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
-
-            if (!movieUnlisted) {
-                return { success: false, message: "Failed to find unlisted movie entry" };
-            }
-
-            deleteMovieUnlisted(movieUnlisted.id);
-
-            for (const activity of activities) {
-                updateActivity(activity.id, {
-                    mediaId: movie.id,
-                    mediaApiId: movie.tmbdId,
-                });
-                if (activity.reviewId) {
-                    const review = getReview(eq(Review.id, activity.reviewId));
-                    if (review) {
-                        updateReview(review.id, { mediaId: movie.id });
-                        updateMovie(movie.id, { rating: review.rating });
-                    }
-                }
-            }
-        }
-    }
-
-
 
     return { success: true, message: "Movie added successfully" };
 }
@@ -320,7 +284,10 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
 
     if (!movie) return { success: false, message: "Movie not found" };
 
-    const activities = getActivities(and(eq(Activity.mediaId, movie.id), eq(Activity.mediaApiId, (movie.tmbdId || movie.id))));
+    const activities = getActivities(and(
+        eq(Activity.mediaId, movie.id),
+        eq(Activity.mediaApiId, (movie.tmbdId || movie.id))
+    ));
 
     if (activities.length > 0) {
         const movieUnlisted = saveMovieUnlisted({
@@ -336,8 +303,11 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
         for (const activity of activities) {
             updateActivity(activity.id, {
                 mediaId: movieUnlisted.id,
-                mediaApiId: movieUnlisted.tmbdId,
+                mediaApiId: movieUnlisted.tmbdId || movieUnlisted.id,
             });
+            if (activity.reviewId) {
+                updateReview(activity.reviewId, { mediaId: movieUnlisted.id });
+            }
         }
     }
 

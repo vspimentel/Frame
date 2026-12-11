@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld("electron", {
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
   searchMedia: (query: string) => ipcInvoke("searchMedia", { query }),
   getLocalEpisodeFiles: (animeId: number) => ipcInvoke("getLocalEpisodeFiles", { animeId }),
+  getTrendingAnime: () => ipcInvoke("getTrendingAnime"),
 
   // TV Shows services
   searchTvShows: (query: string) => ipcInvoke("searchTvShows", { query }),
@@ -40,6 +41,7 @@ contextBridge.exposeInMainWorld("electron", {
   getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => ipcInvoke("getTvShowEpisodes", { tmdbId, seasonNumber }),
   getTvShowEpisodeGroups: (tmdbId: number) => ipcInvoke("getTvShowEpisodeGroups", { tmdbId }),
   getTvShowEpisodeGroup: (groupId: number) => ipcInvoke("getTvShowEpisodeGroup", { groupId }),
+  getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("getFramePreview", { mediaId, type, seconds, episodeId }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -50,6 +52,9 @@ contextBridge.exposeInMainWorld("electron", {
   loginToAnilist: () => ipcInvoke("loginToAnilist"),
   logoutFromAnilist: () => ipcInvoke("logoutFromAnilist"),
   importDataFromAnilist: () => ipcInvoke("importDataFromAnilist"),
+
+  // Subtitles services
+  searchSubtitles: (mediaId: number, language: string) => ipcInvoke("searchSubtitles", { mediaId, language }),
 
   // Activity services
   getActivities: (page: number, pageSize: number, filters: string) => ipcInvoke("getActivities", { page, pageSize, filters }),
@@ -75,9 +80,14 @@ contextBridge.exposeInMainWorld("electron", {
   playAnimeEpisode: (animeId: number, episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { animeId, episodeId, audio, subtitle, continuePlaying }),
   markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId, tracking }),
   changeAnimeEpisodeSource: (animeId: number, data: string) => ipcInvoke("changeAnimeEpisodeSource", { animeId, data }),
+  removeAnimeEntry: (animeId: number) => ipcInvoke("removeAnimeEntry", { animeId }),
+  addAnimeManually: (anilistId: number, folderPath?: string) => ipcInvoke("addAnimeManually", { anilistId, folderPath }),
+
+  // TV Shows actions
+  saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("saveThumbnail", { mediaId, type, seconds, episodeId }),
+  selectLocalThumbnail: (mediaId: number, type: string, image: File, episodeId?: number) => ipcInvoke("selectLocalThumbnail", { mediaId, type, sourcePath: webUtils.getPathForFile(image), episodeId }),
 
   // Subtitles actions
-  searchSubtitles: (mediaId: number, language: string) => ipcInvoke("searchSubtitles", { mediaId, language }),
   addSubtitleFile: (mediaId: number, type: string, file: File) => ipcInvoke("addSubtitleFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
   testSubtitle: (mediaId: number, type: string, subtitleFileId: number) => ipcInvoke("testSubtitle", { mediaId, type, subtitleFileId }),
   saveSubtitleFile: (mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string) => ipcInvoke("saveSubtitleFile", { mediaId, type, subtitleFileId, subtitleFileName }),

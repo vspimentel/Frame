@@ -7,6 +7,7 @@ import { AppConfig, ResultResponse } from "../types/common";
 const defaultConfig: AppConfig = {
   tmdbApiKey: "",
   openSubtitlesApiKey: "",
+  anilistKey: "",
   moviesFolder: "",
   animeFolder: "",
   VLCPath: "",
@@ -41,6 +42,7 @@ export function getConfig(): AppConfig {
   return {
     tmdbApiKey: config.tmdbApiKey ? config.tmdbApiKey : "",
     openSubtitlesApiKey: config.openSubtitlesApiKey ? config.openSubtitlesApiKey : "",
+    anilistKey: config.anilistKey ? config.anilistKey : "",
     moviesFolder: config.moviesFolder ? config.moviesFolder : "",
     animeFolder: config.animeFolder ? config.animeFolder : "",
     VLCPath: config.VLCPath ? config.VLCPath : "",
@@ -80,6 +82,7 @@ export function setConfig(newConfig: string): ResultResponse {
     tmdbApiKey: parsedConfig.tmdbApiKey ?? config.tmdbApiKey,
     openSubtitlesApiKey: parsedConfig.openSubtitlesApiKey ?? config.openSubtitlesApiKey,
     moviesFolder: parsedConfig.moviesFolder ?? config.moviesFolder,
+    anilistKey: parsedConfig.anilistKey ?? config.anilistKey,
     animeFolder: parsedConfig.animeFolder ?? config.animeFolder,
     VLCPath: parsedConfig.VLCPath ?? config.VLCPath,
     moviePreferences: {

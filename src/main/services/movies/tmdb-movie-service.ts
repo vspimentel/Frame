@@ -3,9 +3,6 @@ import { createRequestQueue, normalizeTitle, } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 
-const config = getConfig();
-
-const TMDB_API_KEY = config.tmdbApiKey;
 
 const queue = createRequestQueue({
     intervalMs: 0,
@@ -18,6 +15,45 @@ const queue = createRequestQueue({
 
 });
 
+async function TMDBSerializedRequest<T>(url: string): Promise<T> {
+    const TMDB_API_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_API_KEY) throw new Error("TMDB API key is not set in the configuration.");
+
+    const response = await queue<T>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
+
+    return response;
+}
+
+
+async function TMDBRequest<T>(url: string): Promise<T> {
+    const TMDB_API_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_API_KEY) throw new Error("TMDB API key is not set in the configuration.");
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const data = await response.json() as T;
+
+    return data;
+}
+
 export async function searchMovies(query: string, year: number | undefined = undefined): Promise<TMDBMovieResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/movie");
 
@@ -26,18 +62,9 @@ export async function searchMovies(query: string, year: number | undefined = und
     url.searchParams.append("include_adult", "false");
     url.searchParams.append("page", "1");
 
-    if (year) {
-        url.searchParams.append("year", String(year));
-    }
+    if (year) url.searchParams.append("year", String(year));
 
-    const results = await queue<TMDBMovieSearch>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const results = await TMDBSerializedRequest<TMDBMovieSearch>(url.toString());
 
     return results.results;
 }
@@ -54,20 +81,7 @@ export function pickBestMatch(title: string, candidates: TMDBMovieResult[]): TMD
 export async function getMovieImages(tmdbId: number): Promise<TMDBImages> {
     const url = new URL(`https://api.themoviedb.org/3/movie/${tmdbId}/images`);
 
-    const response = await fetch(url,
-        {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        },
-    );
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const images = await response.json() as TMDBImages;
+    const images = await TMDBRequest<TMDBImages>(String(url));
 
     await writeSafeCache<TMDBImages>("movies-images", String(tmdbId), images);
 
@@ -87,14 +101,7 @@ export function formatMovieImages(images: TMDBImage[], type: "poster" | "backdro
 export async function getMovieInfo(tmdbId: number): Promise<TMDBMovieDetails> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}`;
 
-    const info = await queue<TMDBMovieDetails>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const info = await TMDBSerializedRequest<TMDBMovieDetails>(url);
 
     await writeSafeCache<TMDBMovieDetails>("movies", String(tmdbId), info);
 
@@ -104,18 +111,7 @@ export async function getMovieInfo(tmdbId: number): Promise<TMDBMovieDetails> {
 export async function getMovieReviews(tmdbId: number): Promise<TMDBReviews> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/reviews`;
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const results = await response.json() as TMDBReviews;
+    const results = await TMDBRequest<TMDBReviews>(url);
 
     await writeSafeCache<TMDBReviews>("movie-reviews", String(tmdbId), results);
 
@@ -125,18 +121,7 @@ export async function getMovieReviews(tmdbId: number): Promise<TMDBReviews> {
 export async function getMovieCredits(tmdbId: number): Promise<TMDBCredits> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/credits`;
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const credits = await response.json() as TMDBCredits;
+    const credits = await TMDBRequest<TMDBCredits>(url);
 
     await writeSafeCache<TMDBCredits>("movie-credits", String(tmdbId), credits);
 
@@ -146,18 +131,7 @@ export async function getMovieCredits(tmdbId: number): Promise<TMDBCredits> {
 export async function getSimilarMovies(tmdbId: number): Promise<TMDBSimilarMovies> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/recommendations`;
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const similar = await response.json() as TMDBSimilarMovies;
+    const similar = await TMDBRequest<TMDBSimilarMovies>(url);
 
     await writeSafeCache<TMDBSimilarMovies>("movie-similar", String(tmdbId), similar);
 
@@ -167,18 +141,7 @@ export async function getSimilarMovies(tmdbId: number): Promise<TMDBSimilarMovie
 export async function getTrendingMovies(): Promise<TMDBMovieResult[]> {
     const url = `https://api.themoviedb.org/3/trending/movie/week`;
 
-    const response = await fetch(url, {
-        headers: {
-            accept: "application/json",
-            Authorization: `Bearer ${TMDB_API_KEY}`,
-        },
-    });
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const trending = await response.json() as TMDBTrendingMovies;
+    const trending = await TMDBRequest<TMDBTrendingMovies>(url);
 
     return trending.results;
 }
@@ -186,14 +149,7 @@ export async function getTrendingMovies(): Promise<TMDBMovieResult[]> {
 export async function findByExternalId(externalId: number, source: string): Promise<TMDBMovieResult | TMDBTvShowResult | null> {
     const url = `https://api.themoviedb.org/3/find/${externalId}?external_source=${source}`;
 
-    const results = await queue<TMDBExternalSearch>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const results = await TMDBSerializedRequest<TMDBExternalSearch>(url);
 
     for (const key in results) {
         if (results[key].length > 0) {

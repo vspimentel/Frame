@@ -14,16 +14,41 @@ import { useAppContext } from "#hooks/common/usePageContext";
 import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
 import AnimeSelectionModal from "#components/modals/anime/anime-selection";
 import { normalizeTitle } from "#utils/details";
+import { Field, FieldLabel } from "#components/ui/field";
+import DoubleSliderInput from "#components/ui/double-slider-input";
+import ManualAnimeAdditionModal from "#components/modals/anime/manual-aditon";
 
 const ANIME_LIST_PREFERENCES_KEY = "anime-library-preferences";
 const ANIME_LIST_SCROLL_KEY = "anime-library-scroll";
+
+const MIN_YEAR = 1950;
+const MAX_YEAR = 2030;
 
 const DEFAULT_PREFERENCES: AnimeListPreferences = {
     layout: "poster",
     sortBy: "title",
     sortDirection: "asc",
     query: "",
+    yearRange: [MIN_YEAR, MAX_YEAR],
+    season: "",
+    format: "",
+    genre: "",
 };
+
+const formatItems: SelectItem[] = [
+    { value: "TV", label: "TV Series" },
+    { value: "MOVIE", label: "Movie" },
+    { value: "OVA", label: "OVA" },
+    { value: "SPECIAL", label: "Special" },
+    { value: "ONA", label: "ONA" }
+];
+
+const seasonItems: SelectItem[] = [
+    { value: "WINTER", label: "Winter" },
+    { value: "SPRING", label: "Spring" },
+    { value: "SUMMER", label: "Summer" },
+    { value: "FALL", label: "Fall" }
+];
 
 const layoutItems: SelectItem[] = [
     { value: "poster", label: { text: "Poster grid", icon: <LayoutGrid size={13} className="text-cyan-100/55" /> } },
@@ -34,9 +59,9 @@ const layoutItems: SelectItem[] = [
 
 const sortItems: SelectItem[] = [
     { value: "title", label: "Title" },
-    { value: "format", label: "Format" },
     { value: "episodes", label: "Episodes" },
-    { value: "year", label: "Release year" },
+    { value: "seasonYear", label: "Release year" },
+    { value: "rating", label: "Rating" }
 ];
 function readAnimeListPreferences(): AnimeListPreferences {
     try {
@@ -45,7 +70,11 @@ function readAnimeListPreferences(): AnimeListPreferences {
             layout: saved.layout,
             sortBy: saved.sortBy,
             sortDirection: saved.sortDirection,
-            query: saved.query ?? ""
+            query: saved.query ?? "",
+            yearRange: saved.yearRange ?? [MIN_YEAR, MAX_YEAR],
+            season: saved.season ?? "",
+            format: saved.format ?? "",
+            genre: saved.genre ?? ""
         };
     } catch {
         return DEFAULT_PREFERENCES;
@@ -57,6 +86,21 @@ const AnimeListPage = () => {
 
     const { data: animeList, update, isLoading, isRefetching, error } = useGetAnimeList();
 
+    const { genreItems } = useMemo(() => {
+        const genresSet = new Set<string>();
+
+        (animeList ?? []).forEach((anime) => {
+            const genres = JSON.parse(anime.genres ?? "[]") as string[];
+            genres.forEach((genre) => genresSet.add(genre));
+        });
+
+        const genreItems: SelectItem[] = [...genresSet]
+            .map((genre) => ({ value: genre, label: genre }))
+            .sort((a, b) => (a.label || "").localeCompare(b.label || ""));
+
+        return { genreItems };
+    }, [animeList]);
+
     const [preferences, setPreferences] = useState<AnimeListPreferences>(readAnimeListPreferences);
 
     useEffect(() => {
@@ -65,7 +109,10 @@ const AnimeListPage = () => {
 
     const activeFilterCount = useMemo(() => {
         let count = 0;
-
+        if (preferences.yearRange[0] !== MIN_YEAR || preferences.yearRange[1] !== MAX_YEAR) count++;
+        if (preferences.season) count++;
+        if (preferences.format) count++;
+        if (preferences.genre) count++;
         return count;
     }, [preferences]);
 
@@ -75,21 +122,50 @@ const AnimeListPage = () => {
 
         if (preferences.query) {
             const query = preferences.query.toLowerCase();
-            filtered = filtered.filter((movie) => {
-                const title = movie.title?.toLowerCase() ?? "";
-                const originalTitle = movie.originalTitle?.toLowerCase() ?? "";
+            filtered = filtered.filter((anime) => {
+                const title = anime.title?.toLowerCase() ?? "";
+                const originalTitle = anime.originalTitle?.toLowerCase() ?? "";
                 return title.includes(query) || originalTitle.includes(query);
+            });
+        }
+
+        if (preferences.yearRange[0] !== MIN_YEAR || preferences.yearRange[1] !== MAX_YEAR) {
+            const [startYear, endYear] = preferences.yearRange;
+            filtered = filtered.filter((anime) => {
+                return anime.seasonYear && !Number.isNaN(anime.seasonYear) && anime.seasonYear >= startYear && anime.seasonYear <= endYear;
+            });
+        }
+
+        if (preferences.season) {
+            filtered = filtered.filter((anime) => {
+                return anime.season === preferences.season;
+            });
+        }
+
+        if (preferences.genre) {
+            filtered = filtered.filter((anime) => {
+                const genres = JSON.parse(anime.genres ?? "[]") as string[];
+                return genres.includes(preferences.genre);
+            });
+        }
+
+        if (preferences.format) {
+            filtered = filtered.filter((anime) => {
+                return anime.format === preferences.format;
             });
         }
 
         return [...filtered].sort((a, b) => {
             const aValue = preferences.sortBy === "title" ? (a.title || a.folder) : a[preferences.sortBy as keyof Anime];
             const bValue = preferences.sortBy === "title" ? (b.title || b.folder) : b[preferences.sortBy as keyof Anime];
+
             const aEmpty = aValue === null || aValue === undefined;
             const bEmpty = bValue === null || bValue === undefined;
+
             if (aEmpty && bEmpty) return 0;
             if (aEmpty) return 1;
             if (bEmpty) return -1;
+
             if (typeof aValue === "string" && typeof bValue === "string") {
                 return preferences.sortDirection === "asc"
                     ? normalizeTitle(aValue).localeCompare(normalizeTitle(bValue))
@@ -97,9 +173,22 @@ const AnimeListPage = () => {
             } else if (typeof aValue === "number" && typeof bValue === "number") {
                 return preferences.sortDirection === "asc" ? aValue - bValue : bValue - aValue;
             }
+
             return 0;
         });
     }, [animeList, preferences]);
+
+    const clearFilters = () => {
+        setPreferences({
+            ...preferences,
+            yearRange: [MIN_YEAR, MAX_YEAR],
+            season: "",
+            format: "",
+            genre: ""
+        });
+    };
+
+    const [showAddAnimeModal, setShowAddAnimeModal] = useState(false);
 
     const handleUpdateList = async () => {
         const result = await update();
@@ -178,17 +267,81 @@ const AnimeListPage = () => {
                                         </PopoverTitle>
                                         <Button
                                             type="button" variant="ghost" size="xs"
-                                            className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
+                                            onClick={clearFilters} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                         >
                                             <RotateCcw size={12} /> Clear
                                         </Button>
                                     </div>
+                                    <DoubleSliderInput
+                                        label="Year range"
+                                        value={preferences.yearRange}
+                                        min={MIN_YEAR}
+                                        max={MAX_YEAR}
+                                        onCommit={(value) => setPreferences({ ...preferences, yearRange: value })}
+                                    />
+                                    <Field>
+                                        <FieldLabel>
+                                            Season
+                                        </FieldLabel>
+                                        <Select
+                                            value={preferences.season}
+                                            items={seasonItems}
+                                            onValueChange={(value) => setPreferences({ ...preferences, season: (value || "") })}
+                                        >
+                                            <SelectTrigger className="h-9 w-full border-white/10 bg-white/4 text-sm text-white/80">
+                                                <SelectValue placeholder="Select a season..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {seasonItems.map((item) =>
+                                                    <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel>
+                                            Genre
+                                        </FieldLabel>
+                                        <Select
+                                            value={preferences.genre}
+                                            items={genreItems}
+                                            onValueChange={(value) => setPreferences({ ...preferences, genre: (value || "") })}
+                                        >
+                                            <SelectTrigger className="h-9 w-full border-white/10 bg-white/4 text-sm text-white/80">
+                                                <SelectValue placeholder="Select a genre..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {genreItems.map((item) =>
+                                                    <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
+                                    <Field>
+                                        <FieldLabel>
+                                            Format
+                                        </FieldLabel>
+                                        <Select
+                                            value={preferences.format}
+                                            items={formatItems}
+                                            onValueChange={(value) => setPreferences({ ...preferences, format: (value || "") })}
+                                        >
+                                            <SelectTrigger className="h-9 w-full border-white/10 bg-white/4 text-sm text-white/80">
+                                                <SelectValue placeholder="Select a format..." />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {formatItems.map((item) =>
+                                                    <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                    </Field>
                                 </PopoverContent>
                             </Popover>
                             <Button
                                 type="button" variant="ghost" size="icon"
-                                title="Add movie"
-                                aria-label="Add movie"
+                                title="Add anime"
+                                onClick={() => setShowAddAnimeModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             >
                                 <Plus size={16} />
@@ -320,6 +473,12 @@ const AnimeListPage = () => {
                     onClose={() => setAnimeForChange(null)}
                 />
             }
+            {showAddAnimeModal && (
+                <ManualAnimeAdditionModal
+                    open={showAddAnimeModal}
+                    onOpenChange={setShowAddAnimeModal}
+                />
+            )}
             {animeForPosterChange &&
                 <AnimePosterSelectionModal
                     open={!!animeForPosterChange}

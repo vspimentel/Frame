@@ -113,8 +113,6 @@ export function buildEpisodeFileIndex(files: string[]): EpisodeFileIndex {
     return index;
 }
 
-
-
 export function findEpisodeFile(index: EpisodeFileIndex, episodeNumber: number, season?: number): string[] {
     if (season) return index.bySeasonNumber.get(seasonKey(season, episodeNumber)) ?? [];
     return index.byNumber.get(episodeNumber) ?? [];

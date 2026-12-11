@@ -3,13 +3,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { BadgeCheck, Download, Languages, Loader2, Play, Subtitles } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Movie } from "#types/movies";
 import { useSearchSubtitles } from "#hooks/services/subtitles/useSearchSubtitles";
 import { getLanguageName, showToast, } from "#utils/common";
 import { LANGUAGE_OS_CODES, OS_CODES_NAMES } from "#utils/constants";
 import { usSaveSubtitleFile } from "#hooks/actions/subtitles/useSaveSubtitleFile";
 import { useAppContext } from "#hooks/common/usePageContext";
-import { Media } from "#types/history";
+import { Media } from "#types/common";
 
 const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Media; type: string; onClose: () => void }) => {
     const { config } = useAppContext();
@@ -87,8 +86,6 @@ const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { op
                 type: "error",
             });
         }
-
-
     };
 
     return (

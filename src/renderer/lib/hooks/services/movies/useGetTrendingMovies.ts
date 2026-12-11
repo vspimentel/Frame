@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-export function useGetTrendingMovies(enabled = true) {
+export function useGetTrendingMovies() {
     return useQuery({
         queryKey: ["trendingMovies"],
         queryFn: () => window.electron.getTrendingMovies(),

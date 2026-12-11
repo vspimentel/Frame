@@ -2,8 +2,8 @@ import { Anime } from "../../database/schema/anime";
 import { getConfig } from "../config-service";
 import fs from "fs";
 import { getAnime as getAnimeDB, getAnimeList as getAnimeListDB, saveAnime, updateAnime as updateAnimeDB } from "../../database/services/anime-db-service";
-import { getEpisodes as getEpisodesDB, updateEpisodes } from "../../database/services/episode-db-service";
-import { eq } from "drizzle-orm";
+import { getEpisode, getEpisodes as getEpisodesDB, updateEpisodes } from "../../database/services/episode-db-service";
+import { and, eq } from "drizzle-orm";
 import path from "node:path";
 import { AnimeDetails, AnimeFolder } from "../../types/anime";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
@@ -21,12 +21,21 @@ import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { AnilistMedia, AnilistRecommendation, AnimeExtras } from "../../types/anilist";
 import { getAnimeMapping } from "./mapping-service";
 import { pickBestMatch, searchMedia } from "./tmdb-multi-service";
-import { EpisodeFileIndex } from "../../types/episodes";
+import { ActivityEpisode, EpisodeFileIndex } from "../../types/episodes";
 import { AnimeEpisode } from "#types/anime";
 import { readSafeCache } from "../cache-service";
-import { getReviewsForMedia } from "../../database/services/review-db-service";
+import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
 import { validators } from "../../actions/general";
+import { Activity } from "../../database/schema/activity";
+import { MovieUnlisted } from "../../database/schema/movies-unlisted";
+import { deleteMovieUnlisted, getMovieUnlisted } from "../../database/services/movie-unlisted-db-service";
+import { Review } from "../../database/schema/review";
+import { getActivities, updateActivity } from "../../database/services/activity-db-service";
 export async function getAnimeList(update: boolean): Promise<Anime[]> {
+    const TMDB_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_KEY) return getAnimeListDB();
+
     const anime = getAnimeListDB();
     if (anime.length === 0 || update) return getAnimeFromFolder();
     return anime;
@@ -300,18 +309,15 @@ const chooseLanguage = (available: string[], preferred: string[]): string => {
 };
 
 export async function addAnimeEpisodes(anime: Anime): Promise<void> {
+    console.log(`Adding episodes for anime "${anime.title || anime.folder}"`);
+
     let folder: AnimeFolder | undefined;
     if (anime.folder && anime.root) {
         folder = formatAnimeFolder(anime.folder, anime.root);
-        if (!folder) {
-            console.error(`Cannot add episodes for anime "${anime.title || anime.folder}" because the folder is invalid or does not exist.`);
-            return;
-        }
     }
 
     if (!anime.tmdbId || anime.seasonNumber === null) {
-        console.error(`Cannot add episodes for anime "${anime.title || anime.folder}" because it is missing required TMDB ID or season number.`);
-        return;
+        throw new Error(`Cannot add episodes for anime "${anime.title || anime.folder}" because it is missing required TMDB ID or season number.`);
     }
 
     let episodeIndex: EpisodeFileIndex | undefined;
@@ -326,9 +332,10 @@ export async function addAnimeEpisodes(anime: Anime): Promise<void> {
     try {
         tmdbEpisodes = (await getTvShowSeason(anime.tmdbId, anime.seasonNumber))?.episodes || [];
     } catch (error) {
-        console.error(`Failed to fetch episodes for anime "${anime.title || anime.folder}" from TMDB`);
-        return;
+        throw new Error(`Failed to fetch episodes for anime "${anime.title || anime.folder}" from TMDB`);
     }
+
+    console.log(`Found ${tmdbEpisodes.length} episodes for anime "${anime.title || anime.folder}"`);
 
     let episodes: NewEpisode[] = await Promise.all(tmdbEpisodes.map(async (episode, index) => {
         let episodeFile: string | undefined;
@@ -364,6 +371,7 @@ export async function addAnimeEpisodes(anime: Anime): Promise<void> {
         }
     }))
 
+    console.log(episodes)
 
     try {
         saveEpisodes(episodes);
@@ -381,7 +389,6 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
 
     if (anime.folder && anime.root) {
         folder = formatAnimeFolder(anime.folder, anime.root);
-        if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
     }
 
     let metadata: VideoMetadata | undefined;
@@ -391,7 +398,7 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
         try {
             metadata = await getVideoMetadata(folder.path, folder.videoFiles[0]);
         } catch (error) {
-            console.error(`Failed to get metadata for anime movie "${folder.name}":`, error);
+            throw new Error(`Failed to get metadata for anime movie "${folder.name}"`);
         }
 
         subtitleFiles = fs.readdirSync(folder.path, { withFileTypes: true })
@@ -433,7 +440,60 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
         selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, preferredSubtitleLanguages),
     });
 }
-async function addAnime(folderPath?: string, anilistData?: AnilistMedia): Promise<Anime> {
+
+export async function updateActivities(anime: Anime): Promise<void> {
+    const activities = getActivities(eq(Activity.mediaApiId, anime.anilistId!));
+    if (activities.length > 0) {
+        const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
+
+        if (!movieUnlisted) throw new Error("Failed to find unlisted movie entry");
+
+        deleteMovieUnlisted(movieUnlisted.id);
+
+        const sortedActivities = activities.sort(
+            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+        );
+
+        let latestReview: Review | undefined;
+
+        for (const activity of sortedActivities) {
+            updateActivity(activity.id, {
+                mediaId: anime.id,
+                mediaApiId: anime.anilistId,
+            });
+            if (activity.reviewId) {
+                const review = getReview(eq(Review.id, activity.reviewId));
+                if (review) {
+                    updateReview(review.id, { mediaId: anime.id });
+                    latestReview = review;
+                }
+            }
+            if (activity.kind === 'episodes-watched') {
+                const episodes = JSON.parse(activity.episodes || '[]') as ActivityEpisode[];
+                const newEpisodes = episodes.map((episode) => {
+                    const episodeDB = getEpisode(and(
+                        eq(Episode.mediaId, anime.id),
+                        eq(Episode.number, episode.number)
+                    ));
+                    return {
+                        id: episodeDB?.id,
+                        number: episode.number,
+                        title: episodeDB?.title,
+                    }
+                })
+                updateActivity(activity.id, { episodes: JSON.stringify(newEpisodes) });
+            }
+            if (activity.kind === "series-completed") {
+                updateAnimeDB(anime.id, { episodesWatched: anime.episodes || 0 });
+            }
+        }
+
+        if (latestReview) {
+            updateAnimeDB(anime.id, { rating: latestReview.rating });
+        }
+    }
+}
+export async function addAnime(folderPath?: string, anilistData?: AnilistMedia): Promise<Anime> {
     const ANIME_FOLDER = getConfig().animeFolder;
 
     let root: string | undefined;
@@ -462,31 +522,32 @@ async function addAnime(folderPath?: string, anilistData?: AnilistMedia): Promis
 
     const sameAnime = animeData.id ? getAnimeDB(eq(Anime.anilistId, animeData.id)) : undefined;
 
+    let newAnime: Anime | undefined;
+
     if (!folder) {
         if (sameAnime) throw new Error("This anime is already in your library.");
-
-        return saveAnime(animeData);
-    }
-
-    const animeDataWithPath = {
-        ...animeData,
-        folder: folder.name,
-        root: folder.root,
-    };
-
-    if (sameAnime) {
-        const updated = updateAnimeDB(sameAnime.id, animeDataWithPath);
-        if (updated) return updated;
-    }
-
-    const anime = saveAnime(animeDataWithPath);
-
-    if (anime.format === "MOVIE") {
-        await addAnimeMovie(anime);
+        newAnime = saveAnime(animeData);
     } else {
-        await addAnimeEpisodes(anime);
+        const animeDataWithPath = { ...animeData, folder: folder.name, root: folder.root };
+
+        if (sameAnime && !sameAnime.folder) {
+            const updated = updateAnimeDB(sameAnime.id, animeDataWithPath);
+            if (updated) return updated;
+        }
+
+        newAnime = saveAnime(animeDataWithPath);
     }
-    return anime;
+
+    try {
+        if (newAnime.format === "MOVIE") await addAnimeMovie(newAnime);
+        else await addAnimeEpisodes(newAnime);
+    } catch (error) {
+        console.error(`Failed to add episodes for anime "${newAnime.title || newAnime.folder}":`, error);
+    }
+
+    if (newAnime.anilistId) await updateActivities(newAnime);
+
+    return newAnime;
 }
 
 export async function getAnimeEpisodes(animeId: number): Promise<AnimeEpisode[]> {
@@ -496,7 +557,7 @@ export async function getAnimeEpisodes(animeId: number): Promise<AnimeEpisode[]>
 
     let episodes = getEpisodesDB(eq(Episode.mediaId, anime.id));
 
-    if (!anime.anilistId || (anime.format !== "MOVIE" && !anime.metadataRead && episodes.length === anime.episodes)) {
+    if (anime.folder && anime.format !== "MOVIE" && !anime.metadataRead && episodes.length === anime.episodes) {
         episodes = await readEpisodesMetadata(anime, episodes);
     }
 

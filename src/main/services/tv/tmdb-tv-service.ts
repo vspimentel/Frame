@@ -1,11 +1,7 @@
-import { FormattedTMDBImage, TMDBEpisode, TMDBEpisodeGroupDetails, TMDBEpisodeGroups, TMDBImage, TMDBImages, TMDBMovieDetails, TMDBSeason, TMDBSeasonDetails, TMDBTvShowDetails, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBEpisodeGroupDetails, TMDBEpisodeGroups, TMDBImage, TMDBImages, TMDBSeasonDetails, TMDBTvShowDetails, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
-
-const config = getConfig();
-
-const TMDB_API_KEY = config.tmdbApiKey;
 
 const queue = createRequestQueue({
     intervalMs: 0,
@@ -18,6 +14,45 @@ const queue = createRequestQueue({
 
 });
 
+async function TMDBSerializedRequest<T>(url: string): Promise<T> {
+    const TMDB_API_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_API_KEY) throw new Error("TMDB API key is not set in the configuration.");
+
+    const response = await queue<T>(() =>
+        fetch(url, {
+            headers: {
+                accept: "application/json",
+                Authorization: `Bearer ${TMDB_API_KEY}`,
+            },
+        })
+    );
+
+    return response;
+}
+
+
+async function TMDBRequest<T>(url: string): Promise<T> {
+    const TMDB_API_KEY = getConfig().tmdbApiKey;
+
+    if (!TMDB_API_KEY) throw new Error("TMDB API key is not set in the configuration.");
+
+    const response = await fetch(url, {
+        headers: {
+            accept: "application/json",
+            Authorization: `Bearer ${TMDB_API_KEY}`,
+        },
+    });
+
+    if (!response.ok) {
+        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
+    }
+
+    const data = await response.json() as T;
+
+    return data;
+}
+
 export async function searchTvShows(query: string, year: number | undefined = undefined): Promise<TMDBTvShowResult[]> {
     const url = new URL("https://api.themoviedb.org/3/search/tv");
 
@@ -26,18 +61,9 @@ export async function searchTvShows(query: string, year: number | undefined = un
     url.searchParams.append("include_adult", "false");
     url.searchParams.append("page", "1");
 
-    if (year) {
-        url.searchParams.append("year", String(year));
-    }
+    if (year) url.searchParams.append("year", String(year));
 
-    const results = await queue<TMDBTvShowSearch>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const results = await TMDBSerializedRequest<TMDBTvShowSearch>(String(url));
 
     return results.results;
 }
@@ -54,24 +80,7 @@ export function pickBestMatch(title: string, candidates: TMDBTvShowResult[]): TM
 export async function getTvShowsImages(tmdbId: number): Promise<TMDBImages> {
     const url = new URL(`https://api.themoviedb.org/3/tv/${tmdbId}/images`);
 
-    const response = await fetch(url,
-        {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        },
-    );
-
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
-
-    const images = await response.json() as TMDBImages;
-
-    if (!images) {
-        throw new Error(`TMDB request failed (${tmdbId}): No response data returned`);
-    }
+    const images = await TMDBRequest<TMDBImages>(String(url));
 
     await writeSafeCache<TMDBImages>("movies-images", String(tmdbId), images);
 
@@ -93,14 +102,7 @@ export function formatTvShowImages(images: TMDBImage[], type: "poster" | "backdr
 export async function getTVShowInfo(tmdbId: number): Promise<TMDBTvShowDetails> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}`;
 
-    const info = await queue<TMDBTvShowDetails>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const info = await TMDBSerializedRequest<TMDBTvShowDetails>(url);
 
     await writeSafeCache<TMDBTvShowDetails>("tv-shows", String(tmdbId), info);
 
@@ -110,14 +112,7 @@ export async function getTVShowInfo(tmdbId: number): Promise<TMDBTvShowDetails> 
 export async function getTvShowSeason(tmdbId: number, seasonNumber: number): Promise<TMDBSeasonDetails> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}/season/${seasonNumber}`;
 
-    const season = await queue<TMDBSeasonDetails>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const season = await TMDBSerializedRequest<TMDBSeasonDetails>(url);
 
     await writeSafeCache<TMDBSeasonDetails>("tv-shows-seasons", `${tmdbId}-${seasonNumber}`, season);
 
@@ -128,14 +123,7 @@ export async function getTvShowSeason(tmdbId: number, seasonNumber: number): Pro
 export async function getTvShowEpisodeGroups(tmdbId: number): Promise<TMDBEpisodeGroups> {
     const url = `https://api.themoviedb.org/3/tv/${tmdbId}/episode_groups`;
 
-    const groups = await queue<TMDBEpisodeGroups>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const groups = await TMDBRequest<TMDBEpisodeGroups>(url);
 
     await writeSafeCache<TMDBEpisodeGroups>("tv-shows-episode-groups", String(tmdbId), groups);
 
@@ -145,14 +133,7 @@ export async function getTvShowEpisodeGroups(tmdbId: number): Promise<TMDBEpisod
 export async function getTvShowEpisodeGroup(groupId: number): Promise<TMDBEpisodeGroupDetails> {
     const url = `https://api.themoviedb.org/3/tv/episode_group/${groupId}`;
 
-    const group = await queue<TMDBEpisodeGroupDetails>(() =>
-        fetch(url, {
-            headers: {
-                accept: "application/json",
-                Authorization: `Bearer ${TMDB_API_KEY}`,
-            },
-        })
-    );
+    const group = await TMDBRequest<TMDBEpisodeGroupDetails>(url);
 
     await writeSafeCache<TMDBEpisodeGroupDetails>("tv-shows-episode-group", String(groupId), group);
 

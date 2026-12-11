@@ -5,19 +5,11 @@ import { getFileCache, writeFileCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
 
-const config = getConfig();
-
-const OPEN_SUBTITLES_API_KEY = config.openSubtitlesApiKey;
-
-/**
- * Searches for movies on OpenSubtitles based on the provided movie ID and language.
- * @async
- * @param {string} movieId - The ID of the movie to search for.
- * @param {string} language - The language of the subtitles to search for.
- * @returns {Promise<OpenSubtitlesSearchResult>} A promise that resolves to the search results.
- * @throws {Error} Throws an error if the OpenSubtitles request fails.
- */
 export async function searchSubtitles(movieId: number, language: string): Promise<OpenSubtitlesSearchResult> {
+    const OPEN_SUBTITLES_API_KEY = getConfig().openSubtitlesApiKey;
+
+    if (!OPEN_SUBTITLES_API_KEY) throw new Error("OpenSubtitles API key is not set in the configuration.");
+
     const url = new URL("https://api.opensubtitles.com/api/v1/subtitles");
 
     const movie = getMovie(eq(Movie.id, movieId));
@@ -31,6 +23,8 @@ export async function searchSubtitles(movieId: number, language: string): Promis
     const response = await fetch(url, {
         headers: {
             "Api-Key": OPEN_SUBTITLES_API_KEY,
+            "Accept": "application/json",
+            "Content-Type": "application/json",
         },
     });
 
@@ -44,6 +38,9 @@ export async function searchSubtitles(movieId: number, language: string): Promis
 }
 
 export async function getSubtitleFile(fileId: number): Promise<SubtitleDownloadResult> {
+    const OPEN_SUBTITLES_API_KEY = getConfig().openSubtitlesApiKey;
+
+    if (!OPEN_SUBTITLES_API_KEY) throw new Error("OpenSubtitles API key is not set in the configuration.");
 
     let filename = await getFileCache("subtitles", `${fileId}.srt`);
 

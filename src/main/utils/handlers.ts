@@ -1,11 +1,11 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import { Movie } from "../database/schema/movie";
 import { MovieUnlisted } from "../database/schema/movies-unlisted";
-import { getMovie, updateMovie } from "../database/services/movie-db-service";
+import { getMovie, updateMovie as updateMovieDB } from "../database/services/movie-db-service";
 import { deleteMovieUnlisted, getMovieUnlisted, saveMovieUnlisted } from "../database/services/movie-unlisted-db-service";
 import { getReviewsForMedia } from "../database/services/review-db-service";
 import { Anime } from "../database/schema/anime";
-import { getAnime, updateAnime } from "../database/services/anime-db-service";
+import { getAnime, updateAnime as updateAnimeDB } from "../database/services/anime-db-service";
 import { deleteAnimeUnlisted, getAnimeUnlisted, saveAnimeUnlisted } from "../database/services/anime-unlisted-db-service";
 import { AnimeUnlisted } from "../database/schema/anime-unlisted";
 
@@ -58,9 +58,13 @@ function findMovie(where: (table: typeof Movie | typeof MovieUnlisted) => SQL | 
     return movie;
 }
 
+function updateMovie(mediaId: number, data: Partial<Movie>) {
+    updateMovieDB(mediaId, data);
+}
+
 function onReviewSavedMovie(mediaId: number, mediaApiId: number | null, rating: number | null) {
     const r = resolveMovie(mediaId, mediaApiId);
-    if (r?.source === "listed") updateMovie(r.media.id, { rating });
+    if (r?.source === "listed") updateMovieDB(r.media.id, { rating });
 }
 
 function onReviewDeletedMovie(mediaId: number, mediaApiId: number | null) {
@@ -68,9 +72,9 @@ function onReviewDeletedMovie(mediaId: number, mediaApiId: number | null) {
     if (r?.source === "listed") {
         const reviews = getReviewsForMedia(mediaId, mediaApiId);
         if (reviews.length === 0) {
-            updateMovie(r.media.id, { rating: null })
+            updateMovieDB(r.media.id, { rating: null })
         } else {
-            updateMovie(r.media.id, { rating: reviews[0].rating || null })
+            updateMovieDB(r.media.id, { rating: reviews[0].rating || null })
         }
     };
 }
@@ -81,9 +85,9 @@ function onActivityDeletedMovie(mediaId: number, mediaApiId: number | null) {
     if (r.source === "listed") {
         const reviews = getReviewsForMedia(mediaId, mediaApiId);
         if (reviews.length === 0) {
-            updateMovie(r.media.id, { rating: null })
+            updateMovieDB(r.media.id, { rating: null })
         } else {
-            updateMovie(r.media.id, { rating: reviews[0].rating || null })
+            updateMovieDB(r.media.id, { rating: reviews[0].rating || null })
         }
     } else {
         deleteMovieUnlisted(r.media.id);
@@ -132,9 +136,13 @@ function findAnime(where: (table: typeof Anime | typeof AnimeUnlisted) => SQL | 
     return anime;
 }
 
+function updateAnime(mediaId: number, data: Partial<Anime>) {
+    updateAnimeDB(mediaId, data);
+}
+
 function onReviewSavedAnime(mediaId: number, mediaApiId: number | null, rating: number | null) {
     const r = resolveAnime(mediaId, mediaApiId);
-    if (r?.source === "listed") updateAnime(r.media.id, { rating });
+    if (r?.source === "listed") updateAnimeDB(r.media.id, { rating });
 }
 
 function onReviewDeletedAnime(mediaId: number, mediaApiId: number | null) {
@@ -142,9 +150,9 @@ function onReviewDeletedAnime(mediaId: number, mediaApiId: number | null) {
     if (r?.source === "listed") {
         const reviews = getReviewsForMedia(mediaId, mediaApiId);
         if (reviews.length === 0) {
-            updateAnime(r.media.id, { rating: null })
+            updateAnimeDB(r.media.id, { rating: null })
         } else {
-            updateAnime(r.media.id, { rating: reviews[0].rating || null })
+            updateAnimeDB(r.media.id, { rating: reviews[0].rating || null })
         }
     };
 }
@@ -155,19 +163,19 @@ function onActivityDeletedAnime(mediaId: number, mediaApiId: number | null) {
     if (r.source === "listed") {
         const reviews = getReviewsForMedia(mediaId, mediaApiId);
         if (reviews.length === 0) {
-            updateAnime(r.media.id, { rating: null })
+            updateAnimeDB(r.media.id, { rating: null })
         } else {
-            updateAnime(r.media.id, { rating: reviews[0].rating || null })
+            updateAnimeDB(r.media.id, { rating: reviews[0].rating || null })
         }
     } else {
         deleteAnimeUnlisted(r.media.id);
     }
 }
-
 export const mediaHandlers = {
     movie: {
         find: findMovie,
         resolve: resolveMovie,
+        update: updateMovie,
         findOrCreate: findOrCreateMovie,
         onReviewSaved: onReviewSavedMovie,
         onReviewDeleted: onReviewDeletedMovie,
@@ -176,6 +184,7 @@ export const mediaHandlers = {
     anime: {
         find: findAnime,
         resolve: resolveAnime,
+        update: updateAnime,
         findOrCreate: findOrCreateAnime,
         onReviewSaved: onReviewSavedAnime,
         onReviewDeleted: onReviewDeletedAnime,

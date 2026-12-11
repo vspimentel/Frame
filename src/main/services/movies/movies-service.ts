@@ -5,18 +5,27 @@ import pLimit from "p-limit";
 import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
-import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB, updateMovie as updateMovieDB } from "../../database/services/movie-db-service";
+import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB, updateMovie as updateMovieDB, updateMovie } from "../../database/services/movie-db-service";
 import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, searchMovies, formatMovieImages, pickBestMatch } from "./tmdb-movie-service";
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
-import { getReviewsForMedia } from "../../database/services/review-db-service";
+import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
 import { FormattedTMDBImage, TMDBCredits, TMDBImages, TMDBMovieDetails, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage } from "../../utils/common";
 import { validators } from "../../actions/general";
+import { getActivities, updateActivity } from "../../database/services/activity-db-service";
+import { Activity } from "../../database/schema/activity";
+import { MovieUnlisted } from "../../database/schema/movies-unlisted";
+import { deleteMovieUnlisted, getMovieUnlisted } from "../../database/services/movie-unlisted-db-service";
+import { Review } from "../../database/schema/review";
 
 export async function getMovies(update: boolean): Promise<Movie[]> {
+  const TMDB_KEY = getConfig().tmdbApiKey;
+
+  if (!TMDB_KEY) return getMoviesDB();
+
   const movies = getMoviesDB();
   if (movies.length == 0 || update) return getMoviesFromFolder();
   else return movies;
@@ -254,6 +263,40 @@ export async function getMovieMetadata(folder: MovieFolder, originalLanguage?: s
   };
 }
 
+export async function updateActivities(movie: Movie): Promise<void> {
+  const activities = getActivities(eq(Activity.mediaApiId, movie.tmbdId!));
+  if (activities.length > 0) {
+    const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
+
+    if (!movieUnlisted) throw new Error("Failed to find unlisted movie entry");
+
+    deleteMovieUnlisted(movieUnlisted.id);
+
+    const sortedActivities = activities.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+    );
+
+    let latestReview: Review | undefined;
+
+    for (const activity of sortedActivities) {
+      updateActivity(activity.id, {
+        mediaId: movie.id,
+        mediaApiId: movie.tmbdId,
+      });
+      if (activity.reviewId) {
+        const review = getReview(eq(Review.id, activity.reviewId));
+        if (review) {
+          updateReview(review.id, { mediaId: movie.id });
+          latestReview = review;
+        }
+      }
+    }
+
+    if (latestReview) {
+      updateMovieDB(movie.id, { rating: latestReview.rating });
+    }
+  }
+}
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
   const MOVIES_FOLDER = getConfig().moviesFolder;
 
@@ -283,24 +326,26 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   const movieData = await formatMovieInfo(movieInfo);
 
-  const sameMovie = movieInfo?.id ? getMoviesDB(eq(Movie.tmbdId, movieInfo.id)) : [];
+  const sameMovie = movieInfo?.id ? getMovieDB(eq(Movie.tmbdId, movieInfo.id)) : undefined;
 
+  let newMovie: Movie | undefined;
   if (!folder) {
-    if (sameMovie.length > 0) throw new Error("This movie is already in your library.");
+    if (sameMovie) throw new Error("This movie is already in your library.");
+    newMovie = saveMovie(movieData);
+  } else {
+    const metadata = await getMovieMetadata(folder, movieInfo?.original_language);
+    const movieDataWithMetadata = { ...movieData, ...metadata };
 
-    return saveMovie(movieData);
+    if (sameMovie && !sameMovie.folder) {
+      const updated = updateMovieDB(sameMovie.id, movieDataWithMetadata);
+      if (updated) return updated;
+    }
+    newMovie = saveMovie(movieDataWithMetadata);
   }
 
-  const metadata = await getMovieMetadata(folder, movieInfo?.original_language);
-  const movieDataWithMetadata = { ...movieData, ...metadata };
+  if (newMovie.tmbdId) await updateActivities(newMovie);
 
-  const existingUnlisted = sameMovie.find((existing) => !existing.folder);
-  if (existingUnlisted) {
-    const updated = updateMovieDB(existingUnlisted.id, movieDataWithMetadata);
-    if (updated) return updated;
-  }
-
-  return saveMovie(movieDataWithMetadata);
+  return newMovie;
 }
 
 export async function getMovieImages(tmdbId: number, type: string): Promise<FormattedTMDBImage[]> {

@@ -1,10 +1,11 @@
 
-import { Activity, ActivityEpisode, ActivityFilters, ActivityKind, Media } from "../../renderer/types/history";
+import { Activity, ActivityEpisode, ActivityFilters, ActivityKind } from "../../renderer/types/history";
 import { Review } from "../database/schema/review";
 import { getPagedActivities } from "../database/services/activity-db-service";
 import { getReview } from "../database/services/review-db-service";
 import { and, eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";
+import { Media } from "#types/common";
 
 export async function getActivities(page: number, pageSize: number, filters: string): Promise<Activity[]> {
     const parsedFilters = JSON.parse(filters) as ActivityFilters;

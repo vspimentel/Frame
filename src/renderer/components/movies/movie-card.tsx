@@ -17,6 +17,7 @@ import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
 import { useRemoveMovieEntry } from "#hooks/actions/movies/useRemoveMovieEntry";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { calculateRating, formatDuration } from "#utils/details";
+import { useAskAlert } from "#hooks/common/useAskAlert";
 
 const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Movie; onChangeMovie: (movie: Movie) => void; onChangePoster: (movie: Movie) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -68,12 +69,14 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         }
     }
 
-    const [openDeleteAlert, setOpenDeleteAlert] = useState(false);
+    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
 
     const removeMovieEntry = useRemoveMovieEntry();
 
     const handleRemoveMovieEntry = async () => {
         if (!movie) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer === 'cancel') return;
         try {
             const result = await removeMovieEntry.mutateAsync({ movieId: movie.id });
             showToast({
@@ -294,7 +297,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={handleSelectFolder}
                     >
-                        {movie.folder ? "Select folder" : "Change folder"}
+                        {movie.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
@@ -320,22 +323,22 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                         onClick={() => {
                             setOpenMenu(false);
-                            setOpenDeleteAlert(true);
+                            handleRemoveMovieEntry();
                         }}
                     >
                         Remove entry
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
-            {openDeleteAlert && (
+            {deleteAlertProps.open && (
                 <ConfirmationAlert
-                    open={openDeleteAlert}
-                    onOpenChange={setOpenDeleteAlert}
+                    open={deleteAlertProps.open}
+                    onOpenChange={deleteAlertProps.onOpenChange}
                     title="Delete this movie?"
                     description="This will remove this movie from your movie collection. Your files will not be deleted from your computer."
                     actionLabel="Delete"
                     destructive
-                    onAction={handleRemoveMovieEntry}
+                    onAction={deleteAlertProps.onAction}
                 />
             )}
         </>

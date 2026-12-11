@@ -2,20 +2,20 @@ import path from "node:path";
 import { copyFile, stat } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Anime } from "../database/schema/anime";
-import { getAnime, updateAnime } from "../database/services/anime-db-service";
+import { deleteAnime, getAnime, updateAnime } from "../database/services/anime-db-service";
 import { cacheRoot } from "../services/cache-service";
 import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
-import { addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
+import { addAnime, addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
-import { deleteEpisodes, saveEpisodes } from "../database/services/episode-db-service";
+import { deleteEpisodes, getEpisode, saveEpisodes } from "../database/services/episode-db-service";
 import { Episode, NewEpisode } from "../database/schema/episodes";
 import { getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { getVideoMetadata, trackVLC } from "../services/metadata-service";
 import { getAnilistUser, getLatestListActivity, updateProgress } from "../services/anime/anilist-auth-service";
-import { getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
+import { getActivities, getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { getFreePort } from "../utils/common";
@@ -24,13 +24,14 @@ import { getConfig } from "../services/config-service";
 import { BrowserWindow } from "electron";
 import { Activity } from "../database/schema/activity";
 import { AnilistActivity } from "../types/anilist";
-import { EpisodeFileIndex, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
+import { ActivityEpisode, EpisodeFileIndex, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
 import { TMDBEpisode } from "../types/tmdb";
 import { AnimeFolder } from "../types/anime";
 import { buildEpisodeFileIndex, findEpisodeFile, findSubtitleFiles } from "../services/tv/episode-service";
 import { getTvShowEpisodeGroup, getTvShowEpisodes } from "../services/tv/tv-service";
-import console from "node:console";
 import langs from "langs";
+import { saveAnimeUnlisted } from "../database/services/anime-unlisted-db-service";
+import { updateReview } from "../database/services/review-db-service";
 
 const config = getConfig();
 
@@ -303,9 +304,7 @@ export async function changeAnime(animeId: number, anilistId: number): Promise<R
 
     if (!updatedAnime) return { success: false, message: "Failed to update anime" };
 
-    const deletedEpisodes = deleteEpisodes(eq(Episode.mediaId, animeId));
-
-    if (deletedEpisodes <= 0) return { success: false, message: "Failed to delete existing episodes" };
+    deleteEpisodes(eq(Episode.mediaId, animeId));
 
     if (updatedAnime.format === "MOVIE") {
         await addAnimeMovie(updatedAnime);
@@ -363,11 +362,7 @@ export async function selectLocalAnimeImage(animeId: number, sourcePath: string,
 
 async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promise<NewEpisode[]> {
     let folder: AnimeFolder | undefined;
-    if (anime.folder && anime.root) {
-        folder = formatAnimeFolder(anime.folder, anime.root);
-    }
-
-    if (!folder) throw new Error("Invalid movie folder: it must exist and contain video files.");
+    if (anime.folder && anime.root) folder = formatAnimeFolder(anime.folder, anime.root);
 
     let episodeIndex: EpisodeFileIndex | undefined;
     let subtitleIndex: EpisodeFileIndex | undefined;
@@ -409,10 +404,12 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[]): Promis
         }
     }))
 
-    updateAnime(anime.id, {
-        subtitleFolder: folder?.subtitleFolder,
-        ...(!anime.anilistId && { episodes: newEpisodes.length }),
-    });
+    if (folder?.subtitleFolder) {
+        updateAnime(anime.id, {
+            subtitleFolder: folder?.subtitleFolder,
+            ...(!anime.anilistId && { episodes: newEpisodes.length }),
+        });
+    }
     return newEpisodes;
 }
 
@@ -502,9 +499,93 @@ export async function changeAnimeEpisodeSource(animeId: number, data: string): P
 
     try {
         saveEpisodes(newEpisodes);
+        const activities = getActivities(eq(Activity.mediaApiId, anime.anilistId!));
+        for (const activity of activities) {
+            if (activity.kind === 'episodes-watched') {
+                const episodes = JSON.parse(activity.episodes || '[]') as ActivityEpisode[];
+                const newEpisodes = episodes.map((episode) => {
+                    const episodeDB = getEpisode(and(
+                        eq(Episode.mediaId, anime.id),
+                        eq(Episode.number, episode.number)
+                    ));
+                    return {
+                        id: episodeDB?.id,
+                        number: episode.number,
+                        title: episodeDB?.title,
+                    }
+                })
+                updateActivity(activity.id, { episodes: JSON.stringify(newEpisodes) });
+            }
+        }
+
     } catch (error) {
         return { success: false, message: `Failed to save new episodes: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
     return { success: true, message: "Anime episode source updated successfully" };
+}
+
+export async function addAnimeManually(anilistId: number, folderPath?: string): Promise<ResultResponse> {
+    if (folderPath) {
+        const folder = path.basename(folderPath);
+        const root = path.dirname(folderPath);
+
+        if (getAnime(and(eq(Anime.folder, folder), eq(Anime.root, root)))) {
+            return { success: false, message: "This folder is already associated with another anime." };
+        }
+    }
+
+    try {
+        const details = await getAnilistDetails([anilistId]);
+        await addAnime(folderPath, details.get(anilistId));
+    } catch (error) {
+        return { success: false, message: `Failed to add anime: ${(error as Error).message}` };
+    }
+
+    return { success: true, message: "Anime added successfully" };
+}
+
+export async function removeAnimeEntry(animeId: number): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    const activities = getActivities(and(
+        eq(Activity.mediaId, anime.id),
+        eq(Activity.mediaApiId, (anime.anilistId || anime.id))
+    ));
+
+    if (activities.length > 0) {
+        const animeUnlisted = saveAnimeUnlisted({
+            anilistId: anime.anilistId,
+            title: anime.title,
+            poster: anime.poster,
+        });
+
+        if (!animeUnlisted) {
+            return { success: false, message: "Failed to save unlisted anime entry" };
+        }
+
+        for (const activity of activities) {
+            updateActivity(activity.id, {
+                mediaId: animeUnlisted.id,
+                mediaApiId: animeUnlisted.anilistId || animeUnlisted.id,
+            });
+            if (activity.reviewId) {
+                updateReview(activity.reviewId, { mediaId: animeUnlisted.id });
+            }
+        }
+    }
+
+    try {
+        deleteEpisodes(and(
+            eq(Episode.type, "anime"),
+            eq(Episode.mediaId, anime.id)
+        ));
+        deleteAnime(animeId);
+    } catch (error) {
+        return { success: false, message: `Failed to remove anime entry: ${(error as Error).message}` };
+    }
+
+    return { success: true, message: "Anime entry removed successfully" };
 }

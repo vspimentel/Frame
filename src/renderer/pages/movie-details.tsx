@@ -7,7 +7,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
-import { formatDate, formatDateShort, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
+import { formatDate, formatDateShort, formatMinutes, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
 import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
@@ -32,6 +32,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { TMDBCrewMember } from "../../main/types/tmdb";
 import { Resolution } from "#types/common";
 import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, formatDuration, getExtension, toLanguageItem } from "#utils/details";
+import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -71,9 +72,6 @@ const MovieDetailsPage = () => {
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
-
-    const reviewButtonRef = useRef<HTMLButtonElement>(null);
-
     const { ask: continuePlayingAsk, alertProps: continuePlayingAlertProps } = useAskAlert("continue", "restart");
 
     const handlePlayMovie = async () => {
@@ -105,11 +103,16 @@ const MovieDetailsPage = () => {
         }
     }
 
+    const { ask: confirmMarkMovieAsk, alertProps: markMovieAlertProps } = useAskAlert("mark-finished");
     const queryClient = useQueryClient();
 
     useEffect(() => {
-        return window.electron.movieClosed((payload: PlaybackResult) => {
-            if (payload.finished) setMovieFinished(true);
+        return window.electron.movieClosed(async (payload: PlaybackResult) => {
+            if (payload.finished) {
+                setMovieFinished(true);
+                const markAnswer = await confirmMarkMovieAsk();
+                if (markAnswer === "mark-finished") reviewButtonRef.current?.click();
+            }
             setPlayingMovie(false);
             queryClient.invalidateQueries({ queryKey: ["movie", movie?.id] });
         });
@@ -159,6 +162,8 @@ const MovieDetailsPage = () => {
             });
         }
     }
+
+    const reviewButtonRef = useRef<HTMLButtonElement>(null);
 
     const { mutateAsync: makeReviewOnLetterboxd, isPending: isMakingReviewOnLetterboxd } = useLetterboxdReview();
     const { username } = useLetterboxdSession();
@@ -215,6 +220,7 @@ const MovieDetailsPage = () => {
     };
 
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
+    const [openThumbnailSelection, setOpenThumbnailSelection] = useState(false);
 
     const handleOpenBackgroundSelection = () => {
         if (!movie || !movie.tmbdId) {
@@ -326,11 +332,14 @@ const MovieDetailsPage = () => {
         setOpenLocalReview(true);
     };
 
-    const [reviewToDelete, setReviewToDelete] = useState<Review | undefined>(undefined);
+    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
 
     const deleteReview = useDeleteLocalReview();
 
     const handleDeleteReview = async (review: Review) => {
+        if (!review) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer === 'cancel') return;
         try {
             const result = await deleteReview.mutateAsync({ review });
             showToast({
@@ -346,7 +355,6 @@ const MovieDetailsPage = () => {
                 type: "error",
             });
         }
-        setReviewToDelete(undefined);
     };
 
     const navigate = useNavigate();
@@ -564,76 +572,63 @@ const MovieDetailsPage = () => {
                 </ContextMenuContent>
             </ContextMenu>
             <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:auto-rows-min">
-
-
                 <section className="flex h-full min-h-140 flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1">
-                    <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/8 pb-4">
-                        <div>
-                            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
-                                <Film size={15} className="text-cyan-100/70" /> Feature film
-                            </h2>
-                            <p className="mt-1 text-[11px] text-white/35">Playback information</p>
-                        </div>
-                    </div>
-                    <div className="relative min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30">
-                        {movie.backdrop ? (
-                            <img src={movie.backdrop} className="absolute inset-0 size-full object-cover" />
-                        ) : movie.poster ? (
-                            <img src={movie.poster} className="absolute inset-0 size-full object-cover" />
-                        ) : (
-                            <div className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-cyan-100/10 via-zinc-900 to-black">
-                                <Film size={52} className="text-white/15" />
+                    <div className="flex flex-1 flex-col">
+                        <ContextMenu>
+                            <ContextMenuTrigger className="relative block min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left">
+                                {movie.thumbnail || movie.backdrop
+                                    ? <img src={movie.thumbnail || movie.backdrop || undefined} className="absolute inset-0 size-full object-cover" />
+                                    : <div className="absolute inset-0 bg-gray-800" />
+                                }
+                                <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-black/25" />
+                                <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
+                                    Feature film
+                                </span>
+                                <Button type="button" variant="ghost" size="icon" aria-label="Play movie" className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white">
+                                    <Play size={22} fill="currentColor" />
+                                </Button>
+                                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
+                                    <div className="min-w-0 flex-1">
+                                        <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/70">Movie file</p>
+                                        <h3 className="truncate text-lg font-medium text-white/90 md:text-xl">{movie.title}</h3>
+                                        <p className="mt-1 truncate text-xs text-white/55">{movie.videoFile || "Main feature"}</p>
+                                    </div>
+                                    <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
+                                        <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{formatMinutes(movie.duration ?? 0)}
+                                    </span>
+                                </div>
+                            </ContextMenuTrigger>
+                            <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                                <ContextMenuItem
+                                    onClick={() => setOpenThumbnailSelection(true)}
+                                    className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                >
+                                    Change thumbnail image
+                                </ContextMenuItem>
+                            </ContextMenuContent>
+                        </ContextMenu>
+                        <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-4 md:px-5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
+                                    <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
+                                </h3>
+                                <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
+                                    {movieFinished || !!movie.lastWatched ? "Completed" : movie.lastPlaytime ? "Resume available" : "Not started"}
+                                </span>
                             </div>
-                        )}
-                        <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/15 to-black/25" />
-                        <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
-                            Feature film
-                        </span>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            onClick={handlePlayMovie}
-                            disabled={!movie.videoFile || playingMovie}
-                            className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white disabled:opacity-50"
-                        >
-                            {playingMovie
-                                ? <LoaderCircle size={21} className="animate-spin" />
-                                : <Play size={22} fill="currentColor" />
-                            }
-                        </Button>
-                        <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
-                            <div className="min-w-0">
-                                <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/70">Movie file</p>
-                                <h3 className="truncate text-lg font-medium text-white/90 md:text-xl">{movie.title}</h3>
-                                <p className="mt-1 text-xs text-white/55">{movie.videoFile?.split(/[\\/]/).pop() || "Main feature"}</p>
+                            <div className="mt-4 flex items-center justify-between gap-3 text-xs">
+                                <span className="font-medium tabular-nums text-white/75">{movieFinished ? 100 : playbackProgress}% watched</span>
+                                <span className="text-white/35">Last watched · {movie.lastWatched ? formatDateShort(movie.lastWatched) : "Never"}</span>
                             </div>
-                            <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
-                                <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{formatDuration(movie.duration) || "Unknown"}
-                            </span>
-                        </div>
-                    </div>
-                    <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-4 md:px-5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
-                                <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
-                            </h3>
-                            <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
-                                {movieFinished || !!movie.lastWatched ? "Completed" : movie?.lastPlaytime ? "Resume available" : "Not started"}
-                            </span>
-                        </div>
-                        <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                            <span className="font-medium tabular-nums text-white/75">{movieFinished ? 100 : playbackProgress}% watched</span>
-                            <span className="text-white/35">Last watched · {movie.lastWatched ? formatDateShort(movie.lastWatched) : "Never"}</span>
-                        </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
-                            <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
-                        </div>
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
-                            <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movie?.lastPlaytime || 0)}</span></span>
-                            {movie?.duration && (
-                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max((movie.duration * 60) - (movie?.lastPlaytime || 0), 0))}</span> remaining</span>
-                            )}
+                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
+                                <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
+                            </div>
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
+                                <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movie.lastPlaytime || 0)}</span></span>
+                                {movie.duration && movie.duration > 0 && (
+                                    <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(movie.duration || 0 - (movie.lastPlaytime || 0), 0))}</span> remaining</span>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -665,7 +660,6 @@ const MovieDetailsPage = () => {
                                     <span className="block text-[9px] uppercase tracking-wider text-white/35">{label}</span>
 
                                     <span className="mt-1 block truncate text-xs text-white/75" title={value}>{value}</span>
-
                                 </span>
                             </div>
                         ))}
@@ -911,7 +905,7 @@ const MovieDetailsPage = () => {
                                                     type="button" variant="ghost" size="icon-lg"
                                                     title="Delete review"
                                                     className="size-9 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
-                                                    onClick={() => setReviewToDelete(review)}
+                                                    onClick={() => handleDeleteReview(review)}
                                                 >
                                                     <Trash2 size={16} />
                                                 </Button>
@@ -1067,25 +1061,25 @@ const MovieDetailsPage = () => {
                 <ArrowUp size={16} />
             </Button>
 
-            {reviewToDelete && (
+            {deleteAlertProps.open && (
                 <ConfirmationAlert
-                    open={!!reviewToDelete}
-                    onOpenChange={(open) => { if (!open) setReviewToDelete(undefined); }}
+                    open={deleteAlertProps.open}
+                    onOpenChange={deleteAlertProps.onOpenChange}
                     title="Delete review"
                     description="This review will be permanently removed from this movie."
                     actionLabel="Delete"
                     destructive
-                    onAction={() => { if (reviewToDelete) void handleDeleteReview(reviewToDelete); }}
+                    onAction={deleteAlertProps.onAction}
                 />
             )}
-            {movieFinished && (
+            {markMovieAlertProps.open && (
                 <ConfirmationAlert
-                    open={movieFinished}
-                    onOpenChange={setMovieFinished}
+                    open={markMovieAlertProps.open}
+                    onOpenChange={markMovieAlertProps.onOpenChange}
                     title="Movie finished"
                     description="It seems that you have finished watching this movie. Do you want to add it to review it and log it?"
                     actionLabel="Review"
-                    onAction={() => reviewButtonRef.current?.click()}
+                    onAction={markMovieAlertProps.onAction}
                 />
             )}
             {continuePlayingAlertProps.open && (
@@ -1095,13 +1089,10 @@ const MovieDetailsPage = () => {
                     title="Continue watching?"
                     description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(movie?.lastPlaytime || 0)})`}
                     actionLabel="Continue"
-                    onAction={() => {
-                        continuePlayingAlertProps.onAction()
-                    }}
+                    onAction={continuePlayingAlertProps.onAction}
                     secondaryAction={{
-                        label: "Restart", onSelect: () => {
-                            continuePlayingAlertProps.onSecondaryAction()
-                        }
+                        label: "Restart",
+                        onSelect: continuePlayingAlertProps.onSecondaryAction
                     }}
                 />
             )}
@@ -1111,6 +1102,15 @@ const MovieDetailsPage = () => {
                     onOpenChange={setOpenPosterSelection}
                     movie={movie}
                     onClose={() => setOpenPosterSelection(false)}
+                />
+            )}
+            {openThumbnailSelection && movie && (
+                <ThumbnailSelectionModal
+                    open={openThumbnailSelection}
+                    onOpenChange={setOpenThumbnailSelection}
+                    onClose={() => setOpenThumbnailSelection(false)}
+                    media={movie}
+                    type="movie"
                 />
             )}
             {openBackgroundSelection && (

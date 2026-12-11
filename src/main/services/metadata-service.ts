@@ -9,9 +9,13 @@ import path from "node:path";
 import { franc } from "franc";
 import langs from "langs";
 import { getConfig } from "./config-service";
-import { PlaybackResult, VideoMetadata } from "../types/common";
+import { MediaListed, PlaybackResult, VideoMetadata } from "../types/common";
 import { ensureDirectory, hash, pathToCacheURL, unpackedPath } from "../utils/common";
 import { cacheRoot } from "./cache-service";
+import { mediaHandlers } from "../utils/handlers";
+import { and, eq } from "drizzle-orm";
+import { Episode } from "../database/schema/episodes";
+import { getEpisode } from "../database/services/episode-db-service";
 
 const config = getConfig();
 
@@ -223,8 +227,25 @@ export function trackVLC(child: ChildProcess, port: number, password: string, st
 
 let current: AbortController | null = null;
 
-export async function getFramePreview(filePath: string, seconds: number): Promise<string | null> {
+export async function getFramePreview(mediaId: number, type: string, seconds: number, episodeId?: number): Promise<string | null> {
     current?.abort();
+
+    const handler = mediaHandlers[type as keyof typeof mediaHandlers];
+
+    const media: MediaListed | null = handler.find((m) => eq(m.id, mediaId));
+
+    if (!media || !media.folder) throw new Error(`Media with ID ${mediaId} not found or has no folder`);
+
+    const filename = episodeId
+        ? getEpisode(and(
+            eq(Episode.id, episodeId),
+            eq(Episode.mediaId, mediaId)
+        ))?.filename
+        : media.videoFile;
+
+    if (!filename) throw new Error(`No video file found for media ID ${mediaId}${episodeId ? ` and episode ID ${episodeId}` : ""}`);
+
+    const filePath = path.join(media.root, media.folder, filename);
 
     if (!ffmpegStatic) throw new Error("ffmpeg binary not found");
     const ffmpegPath = unpackedPath(ffmpegStatic);
@@ -249,14 +270,13 @@ export async function getFramePreview(filePath: string, seconds: number): Promis
     }
 }
 
-export async function saveFrame(filePath: string, seconds: number, mediaId: number, type: string): Promise<string> {
-
+export async function saveFrame(filePath: string, type: string, seconds: number): Promise<string> {
     if (!ffmpegStatic) throw new Error("ffmpeg binary not found");
     const ffmpegPath = unpackedPath(ffmpegStatic);
 
     const dir = path.join(cacheRoot(), "images", type);
     await ensureDirectory(dir);
-    const dest = path.join(dir, `${hash(String(mediaId))}.jpg`);
+    const dest = path.join(dir, `${hash(filePath)}.jpg`);
 
     await execFileAsync(ffmpegPath, [
         "-v", "error", "-y",

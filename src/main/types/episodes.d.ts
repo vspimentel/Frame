@@ -31,3 +31,9 @@ export type LocalEpisode = {
     title: string;
     number: number;
 }
+
+export type ActivityEpisode = {
+    id?: string;
+    number: number;
+    title?: string;
+}

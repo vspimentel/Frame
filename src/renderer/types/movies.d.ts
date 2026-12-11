@@ -30,6 +30,7 @@ export type Movie = {
   backdrop: string | null;
   backdropFilename: string | null;
   genres: string | null;
+  thumbnail: string | null;
   countries: string | null;
 };
 
@@ -52,6 +53,6 @@ export type MovieListPreferences = {
   query: string,
   yearRange: [number, number],
   country: string,
-  language: string,
+  genre: string,
   resolution: string
 }

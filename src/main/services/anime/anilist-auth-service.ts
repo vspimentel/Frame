@@ -1,12 +1,21 @@
 import { app, BrowserWindow, safeStorage } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { AnilistActivityResponse, AnilistUser, AnilistUserResponse } from "../../types/anilist";
+import { AnilistActivity, AnilistActivityResponse, AnilistImportResponse, AnilistImportResult, AnilistListEntry, AnilistUser, AnilistUserResponse } from "../../types/anilist";
 import { requestAniList } from "./anilist-service";
+import { getConfig } from "../config-service";
+import { saveReview, updateReview } from "../../database/services/review-db-service";
+import { deleteActivity, getActivities, getLastActivity, saveActivity, updateActivity } from "../../database/services/activity-db-service";
+import { Activity } from "../../database/schema/activity";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
+import { getAnimeUnlisted } from "../../database/services/anime-unlisted-db-service";
+import { AnimeUnlisted } from "../../database/schema/anime-unlisted";
+import { getAnimeList, updateAnime } from "../../database/services/anime-db-service";
+import { mediaHandlers } from "../../utils/handlers";
+import { getEpisodes } from "../../database/services/episode-db-service";
+import { Episode } from "../../database/schema/episodes";
 
-const CLIENT_ID = "59009";
 const REDIRECT_URI = "http://localhost/anilist-callback";
-const AUTH_URL = `https://anilist.co/api/v2/oauth/authorize?client_id=${CLIENT_ID}&response_type=token`;
 
 export const ANILIST_PARTITION = "persist:anilist";
 
@@ -48,6 +57,11 @@ export async function isLoggedInToAnilist(): Promise<string | null> {
 }
 
 export function loginToAnilist(parent: BrowserWindow): Promise<string | null> {
+    const CLIENT_ID = getConfig().anilistKey;
+    const AUTH_URL = `https://anilist.co/api/v2/oauth/authorize?client_id=${CLIENT_ID}&response_type=token`;
+
+    if (!CLIENT_ID) return Promise.resolve(null);
+
     return new Promise((resolve) => {
         const win = new BrowserWindow({
             width: 520,
@@ -130,4 +144,285 @@ const LATEST_ACTIVITY = `
 export async function getLatestListActivity(userId: number) {
     const data = await requestAniList<AnilistActivityResponse>(LATEST_ACTIVITY, { userId });
     return data.Page.activities[0] ?? null;
+}
+
+
+
+const IMPORT_QUERY = `
+query ($userId: Int!, $page: Int!, $withLists: Boolean!) {
+  activities: Page(page: $page, perPage: 50) {
+    pageInfo { hasNextPage }
+    activities(userId: $userId, type: MEDIA_LIST, sort: ID_DESC) {
+      ... on ListActivity {
+        id 
+        status 
+        progress createdAt
+        media { 
+            id 
+            title { romaji english } 
+            coverImage { large }
+        }
+      }
+    }
+  }
+  lists: MediaListCollection(userId: $userId, type: ANIME, perChunk: 500) @include(if: $withLists) {
+    hasNextChunk
+    lists { 
+        entries { 
+            id
+            mediaId 
+            score(format: POINT_100) 
+            repeat
+            notes 
+            progress
+            updatedAt
+            createdAt
+        } 
+    }
+  }
+}`;
+
+const LISTS_QUERY = `
+query ($userId: Int!, $chunk: Int!) {
+  lists: MediaListCollection(userId: $userId, type: ANIME, perChunk: 500, chunk: $chunk) {
+    hasNextChunk
+    lists { 
+        entries { 
+            id
+            mediaId 
+            score(format: POINT_100) 
+            repeat
+            notes 
+            progress
+            updatedAt
+            createdAt
+        } 
+    }
+  }
+}`;
+
+function toKind(status: string): string | null {
+    const s = status.toLowerCase();
+    if (s.includes("episode")) return "episodes-watched";
+    if (s.includes("completed") || s.includes("rewatched")) return "series-completed";
+    return null;
+}
+function parseProgress(progress: string, animeId: number): string {
+    const [start, end] = progress.split("-").map((value) => parseInt(value.trim()));
+
+    if (Number.isNaN(start)) return "[]";
+
+    const episodeNumbers = Array.from({ length: (end || start) - start + 1 }, (_, i) => start + i);
+
+    const episodes = getEpisodes(and(
+        eq(Episode.type, "anime"),
+        eq(Episode.mediaId, animeId),
+        inArray(Episode.number, episodeNumbers)
+    )).map((episode) => ({
+        id: episode.id,
+        number: episode.number,
+        title: episode.title,
+    }));
+
+    return JSON.stringify(episodes.length > 0
+        ? episodes
+        : episodeNumbers.map((number) => ({ number }))
+    );
+}
+
+async function importAndUpdateActivities(activities: AnilistActivity[]): Promise<number> {
+    console.log(`Importing ${activities.length} AniList activities...`);
+    const handler = mediaHandlers["anime"];
+
+    const remoteActivities = new Map(
+        activities.sort((a, b) => a.createdAt - b.createdAt)
+            .map((a) => [a.id, a] as const)
+    );
+
+    const localActivities = new Map(
+        getActivities(and(
+            eq(Activity.category, "anime"),
+            isNotNull(Activity.anilistId)
+        )).map((a) => [a.anilistId!, a] as const)
+    );
+
+    const activitiesToDelete = remoteActivities.size === 0
+        ? []
+        : [...localActivities.values()].filter((a) => !remoteActivities.has(a.anilistId!));
+
+
+    const mediaIds = new Map<number, number>();
+    let updated = 0;
+
+    for (const activity of activities) {
+        const kind = toKind(activity.status ?? "");
+        const media = activity.media;
+        const date = activity.createdAt ? new Date(activity.createdAt * 1000).toISOString() : null;
+
+        if (!kind || !media || !date) continue;
+
+        const title = media.title.romaji || media.title.english || "Unknown";
+
+        let animeId = mediaIds.get(media.id);
+
+        if (!animeId) {
+            animeId = handler.findOrCreate(media.id, title, media.coverImage.large).media.id;
+            mediaIds.set(media.id, animeId);
+        }
+
+        const episodes = kind === "episodes-watched"
+            ? parseProgress(activity.progress ?? "", animeId)
+            : null;
+
+        const row = {
+            mediaId: animeId,
+            mediaApiId: media.id,
+            kind: kind,
+            category: "anime",
+            title: title,
+            timestamp: date,
+            anilistId: activity.id,
+            episodes: episodes,
+        };
+
+        const current = localActivities.get(activity.id);
+
+        if (!current) {
+            saveActivity(row);
+            updated++;
+        } else if (current.episodes !== row.episodes) {
+            updateActivity(current.id, row);
+            updated++;
+        }
+    }
+
+    for (const activity of activitiesToDelete) {
+
+        deleteActivity(activity.id);
+
+        const remaining = getActivities(and(
+            eq(Activity.mediaId, activity.mediaId),
+            activity.mediaApiId ? eq(Activity.mediaApiId, activity.mediaApiId) : undefined,
+        ));
+
+        if (remaining.length === 0) {
+            handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
+        }
+
+        updated++;
+    }
+
+    return updated;
+}
+
+async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): Promise<number> {
+    console.log(`Importing ${entries.size} AniList list entries...`);
+    const library = new Map(getAnimeList()
+        .filter((anime) => anime.anilistId)
+        .map((anime) => [anime.anilistId!, anime] as const)
+    );
+
+    let updated = 0;
+
+    for (const [anilistId, entry] of entries) {
+        const anime = library.get(anilistId);
+
+        if (anime) {
+            if (Number.isNaN(entry.score)) continue;
+
+            updateAnime(anime.id, {
+                rating: entry.score,
+                repeated: entry.repeat || anime.repeated,
+                episodesWatched: entry.progress || anime.episodesWatched,
+            });
+        }
+
+        if (entry.score) {
+            const date = entry.updatedAt || entry.createdAt
+                ? new Date((entry.updatedAt || entry.createdAt) * 1000).toISOString()
+                : new Date().toISOString();
+
+            const media = anime || getAnimeUnlisted(eq(AnimeUnlisted.anilistId, anilistId));
+
+            if (!media) continue;
+
+            const review = saveReview({
+                mediaId: media.id,
+                mediaApiId: media.anilistId,
+                type: "anime",
+                rating: entry.score,
+                review: entry.notes,
+                date: date,
+            })
+
+            const lastActivity = getLastActivity(and(
+                eq(Activity.mediaId, media.id),
+                eq(Activity.kind, "series-completed"),
+                eq(Activity.category, "anime")
+            ));
+
+            if (lastActivity) {
+                updateActivity(lastActivity.id, {
+                    reviewId: review.id
+                })
+                updateReview(review.id, {
+                    anilistId: lastActivity.anilistId
+                })
+            }
+        }
+
+        updated++;
+    }
+
+    return updated;
+}
+
+export async function importDataFromAnilist(): Promise<AnilistImportResult> {
+    const userId = (await getAnilistUser())?.id;
+
+    if (!userId) throw new Error("No AniList user ID found. Please log in to AniList first.");
+
+    const activities: AnilistActivity[] = [];
+    const entries = new Map<number, AnilistListEntry>();
+    const addLists = (payload?: AnilistImportResponse['lists']) =>
+        payload?.lists.forEach((list) => list.entries.forEach((entry) => entries.set(entry.mediaId, entry)));
+
+    let page = 1;
+    let hasNextPage = true;
+    let hasNextChunk = false;
+
+    while (hasNextPage) {
+        console.log(`Fetching AniList activities for user ${userId}, page ${page}...`);
+        if (page === 1) console.log(`Fetching AniList lists for user ${userId}, page 1...`);
+        const data = await requestAniList<AnilistImportResponse>(IMPORT_QUERY, {
+            userId: userId,
+            page,
+            withLists: page === 1
+        });
+
+        activities.push(...data.activities!.activities.filter((a) => a.id && a.media));
+
+        if (data.lists) {
+            addLists(data.lists);
+            hasNextChunk = data.lists.hasNextChunk;
+        }
+
+        hasNextPage = data.activities!.pageInfo.hasNextPage;
+        page++;
+    }
+
+    for (let chunk = 2; hasNextChunk; chunk++) {
+        console.log(`Fetching AniList lists for user ${userId}, chunk ${chunk}...`);
+        const more = await requestAniList<AnilistImportResponse>(LISTS_QUERY, {
+            userId: userId,
+            chunk
+        });
+        addLists(more.lists);
+        hasNextChunk = more.lists!.hasNextChunk;
+    }
+
+    const importedActivities = await importAndUpdateActivities(activities);
+    const importedEntries = await importAndUpdateEntries(entries);
+
+    return { importedActivities, importedEntries };
 }

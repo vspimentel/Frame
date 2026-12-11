@@ -1,8 +1,8 @@
 import { DarkGradientBg } from "#components/ui/background";
 import { Toaster } from "#components/ui/toast";
-import { Routes, Route, Navigate } from "react-router";
+import { Routes, Route, Navigate, useLocation } from "react-router";
 import { useAppContext } from "#hooks/common/usePageContext";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import WindowTitlebar from "#components/layout/window-titlebar";
 import HistoryModal from "#components/modals/history";
 import { LoaderCircle } from "lucide-react";
@@ -16,6 +16,9 @@ import AnimeDetailsPage from "#pages/anime-details";
 const App = () => {
 
     const { showSettingsModal, setShowSettingsModal, showHistoryModal, setShowHistoryModal } = useAppContext();
+
+    const location = useLocation();
+    const route = location.pathname.split("/")[1];
 
     return (
         <>
@@ -51,6 +54,7 @@ const App = () => {
                 )}
                 {showSettingsModal && (
                     <SettingsModal
+                        tab={route === "anime" ? "anime" : "movies"}
                         open={showSettingsModal}
                         onOpenChange={setShowSettingsModal}
                         onClose={() => setShowSettingsModal(false)}

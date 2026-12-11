@@ -1,6 +1,7 @@
 export type AppConfig = {
   tmdbApiKey: string;
   openSubtitlesApiKey: string;
+  anilistKey: string;
   moviesFolder: string;
   animeFolder: string;
   VLCPath: string;

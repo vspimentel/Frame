@@ -109,9 +109,9 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
     );
 }
 
-const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; onClose: () => void }) => {
+const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; tab: string; onOpenChange: (open: boolean) => void; onClose: () => void }) => {
 
-    const [activeTab, setActiveTab] = useState("movies");
+    const [activeTab, setActiveTab] = useState(tab);
 
     const settingsTabs = [
         { id: "movies", label: "Movies", icon: Clapperboard },
@@ -127,6 +127,7 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
     const [config, setConfig] = useState<AppConfig>({
         tmdbApiKey: currentConfig?.tmdbApiKey ?? "",
         openSubtitlesApiKey: currentConfig?.openSubtitlesApiKey ?? "",
+        anilistKey: currentConfig?.anilistKey ?? "",
         moviesFolder: currentConfig?.moviesFolder ?? "",
         animeFolder: currentConfig?.animeFolder ?? "",
         VLCPath: currentConfig?.VLCPath ?? "",
@@ -617,6 +618,40 @@ const SettingsModal = ({ open, onOpenChange, onClose }: { open: boolean; onOpenC
                                                             Browse
                                                         </InputGroupButton>
                                                     </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    TMDB API key
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="TMDB API key"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.tmdbApiKey}
+                                                        onChange={(e) => setConfig({ ...config, tmdbApiKey: e.target.value })}
+                                                    />
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    Anilist Client ID
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="Anilist Client ID"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.anilistKey}
+                                                        onChange={(e) => setConfig({ ...config, anilistKey: e.target.value })}
+                                                    />
                                                 </InputGroup>
                                             </Field>
                                         </div>

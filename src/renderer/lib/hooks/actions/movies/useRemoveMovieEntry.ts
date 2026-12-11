@@ -11,7 +11,7 @@ export function useRemoveMovieEntry() {
 
             return result;
         },
-        onSuccess: (_result, { movieId }) => {
+        onSuccess: (_result) => {
             client.invalidateQueries({ queryKey: ["movies"] })
             client.invalidateQueries({ queryKey: ["activities"] })
         }

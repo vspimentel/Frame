@@ -1,8 +1,10 @@
+import { AnimeEpisode } from "./anime";
 import { Movie } from "./movies";
 
 export type AppConfig = {
     tmdbApiKey: string;
     openSubtitlesApiKey: string;
+    anilistKey: string;
     moviesFolder: string;
     animeFolder: string;
     VLCPath: string;
@@ -34,4 +36,16 @@ type Resolution = {
     tag: string
 };
 
+export type Media =
+    | Movie
+    | MovieUnlisted
+    | Anime
+    | AnimeUnlisted
 
+
+export type MediaListed =
+    | Movie
+    | Anime
+
+export type Episode =
+    | AnimeEpisode

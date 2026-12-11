@@ -45,6 +45,10 @@ export type AnimeListPreferences = {
     sortBy: string,
     sortDirection: string,
     query: string,
+    yearRange: [number, number],
+    season: string,
+    format: string,
+    genre: string,
 }
 
 export type AnimeEpisode = {

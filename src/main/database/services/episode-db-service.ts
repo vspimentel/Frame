@@ -6,6 +6,10 @@ function db() {
     return getDatabase();
 }
 
+export function getEpisode(where?: SQL): Episode | undefined {
+    return db().select().from(Episode).where(where).get();
+}
+
 export function getEpisodes(where?: SQL): Episode[] {
     return db().select().from(Episode).where(where).all();
 }

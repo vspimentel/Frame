@@ -7,7 +7,7 @@ export const Anime = sqliteTable("anime", {
     tmdbTitle: text("tmdb_title"),
     folder: text("folder"),
     root: text("root"),
-    rating: real("rating"),
+    rating: real("rating").default(0),
     title: text("title"),
     format: text("format"),
     season: text("season"),
