@@ -1,10 +1,10 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, Film, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, FileText, Film, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, Plus, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import prettyBytes from "pretty-bytes";
 import { formatDate, formatDateShort, formatMinutes, formatSeconds, getCountryName, getLanguageName, safeParse, showToast } from "#utils/common";
@@ -12,7 +12,7 @@ import { useUpdateMovieFiles } from "#hooks/actions/movies/useUpdateMovieFiles";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import MoviePosterSelectionModal from "#components/modals/movies/poster-selection";
 import MovieBackgroundSelectionModal from "#components/modals/movies/background-selection";
-import { Genre } from "#types/movies";
+import { Genre, MovieExtra } from "#types/movies";
 import { useLetterboxdReview } from "#hooks/actions/movies/useLetterboxdReview";
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
 import { useCalculateHash } from "#hooks/actions/movies/useCalculateHash";
@@ -25,14 +25,17 @@ import { useGetMovieDetails } from "#hooks/services/movies/useGetMovieDetails";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
-import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
+import { useAddMovieFolder } from "#hooks/actions/movies/useAddMovieFolder";
 import { Review } from "#types/history";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
 import { TMDBCrewMember } from "../../main/types/tmdb";
-import { Resolution } from "#types/common";
+import { Episode, Resolution } from "#types/common";
 import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, formatDuration, getExtension, toLanguageItem } from "#utils/details";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
+import MovieExtraSelectionModal from "#components/modals/movies/movie-extra-selection";
+import EpisodeCard from "#components/tv/episode-card";
+import { useChangeMovieFile } from "#hooks/actions/movies/useChangeMovieFile";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -44,13 +47,22 @@ const MovieDetailsPage = () => {
 
     const movie = movieDetails?.movie;
 
-    const { resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles,
-        subtitleLanguagesItems, torrents, links, genres, countries, directors } = useMemo(() => {
+    const { episodeGroups, resolution, extension, audioCodecs, audioLanguagesItems, subtitleFiles,
+        subtitleLanguagesItems, torrents, links, genres, countries, directors, playbackProgress } = useMemo(() => {
+            const episodeGroups = movieDetails?.episodeGroups.map(group => ({
+                ...group,
+                episodes: movieDetails?.extras.filter(ep => ep.groupId === group.id) || []
+            })) || [];
+
             const sources = safeParse<DownloadSource[]>(movie?.sources, []);
             const subtitleFiles = safeParse<SubtitleFile[]>(movie?.subtitleFiles, []);
             const crew: TMDBCrewMember[] = movieDetails?.crew ?? [];
+            const playbackProgress = movie?.duration && movie?.lastPlaytime
+                ? Math.min(100, Math.round(((movie.lastPlaytime / 60) / movie.duration) * 100))
+                : 0;
 
             return {
+                episodeGroups,
                 resolution: safeParse<Resolution>(movie?.resolution, DEFAULT_RESOLUTION),
                 extension: getExtension(movie?.videoFile || null),
                 audioCodecs: safeParse<string[]>(movie?.audioCodecs, []),
@@ -65,6 +77,7 @@ const MovieDetailsPage = () => {
                 genres: safeParse<Genre[]>(movie?.genres, []),
                 countries: safeParse<string[]>(movie?.countries, []).map(country => getCountryName(country) || country),
                 directors: crew.filter(member => member.job === "Director").map(member => member.name),
+                playbackProgress,
             };
         }, [movie, movieDetails?.crew]);
 
@@ -134,9 +147,9 @@ const MovieDetailsPage = () => {
         });
     }
 
-    const addFolder = useAddFolder();
+    const addMovieFolder = useAddMovieFolder();
 
-    const handleSelectFolder = async () => {
+    const handleAddMovieFolder = async () => {
         if (!movie) return;
         const folder = await window.electron.selectDirectory("movie");
         if (!folder) {
@@ -148,7 +161,7 @@ const MovieDetailsPage = () => {
             return;
         }
         try {
-            const result = await addFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
+            const result = await addMovieFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
             showToast({
                 title: "Folder added",
                 message: result.message,
@@ -220,7 +233,6 @@ const MovieDetailsPage = () => {
     };
 
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
-    const [openThumbnailSelection, setOpenThumbnailSelection] = useState(false);
 
     const handleOpenBackgroundSelection = () => {
         if (!movie || !movie.tmbdId) {
@@ -234,23 +246,64 @@ const MovieDetailsPage = () => {
         setOpenBackgroundSelection(true);
     };
 
-    const playbackProgress = movie?.duration && movie?.lastPlaytime
-        ? Math.min(100, Math.round((movie.lastPlaytime / (movie.duration * 60)) * 100))
-        : 0;
+    const [openThumbnailSelection, setOpenThumbnailSelection] = useState(false);
+    const [openExtraSelection, setOpenExtraSelection] = useState(false);
 
-    const [audioLanguage, setAudioLanguage] = useState<string>("");
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const subtitleFile = useMemo(
-        () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
-        [subtitleFiles, subtitleLanguage]
-    );
+    const changeMovieFile = useChangeMovieFile();
+
+    const handleChangeMovieFile = async (file: File) => {
+        if (!movie) return;
+        try {
+            const result = await changeMovieFile.mutateAsync({ movieId: movie.id, file: file });
+            showToast({
+                title: "Movie file changed",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Movie file not changed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
+    const [playingExtra, setPlayingExtra] = useState<MovieExtra | null>(null);
+
+    const handlePlayExtra = async (extra: MovieExtra) => {
+        if (!movie || !episodeGroups) return;
+
+        setPlayingExtra(extra);
+
+        try {
+            const result = await window.electron.playMovieExtra(extra.id);
+            if (!result.success) {
+                setPlayingExtra(null);
+                showToast({
+                    title: "Error playing extra",
+                    message: result.message,
+                    type: "error",
+                });
+            }
+        } catch (error) {
+            setPlayingExtra(null);
+            showToast({
+                title: "Error playing extra",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
 
     useEffect(() => {
-        if (!movie) return;
-        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
-        setAudioLanguage(movie.selectedAudioLanguage || "");
-    }, [movie]);
+        return window.electron.movieExtraClosed(async (payload: PlaybackResult) => {
+            setPlayingExtra(null);
+            queryClient.invalidateQueries({ queryKey: ["movieDetails", movie?.id] });
+        });
+    }, [movie, playingExtra]);
 
     const updateFiles = useUpdateMovieFiles();
 
@@ -271,6 +324,20 @@ const MovieDetailsPage = () => {
             });
         }
     }
+
+    const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+
+    const subtitleFile = useMemo(
+        () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
+        [subtitleFiles, subtitleLanguage]
+    );
+
+    useEffect(() => {
+        if (!movie) return;
+        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
+        setAudioLanguage(movie.selectedAudioLanguage || "");
+    }, [movie]);
 
     const subtitleInputRef = useRef<HTMLInputElement>(null);
 
@@ -513,7 +580,7 @@ const MovieDetailsPage = () => {
                                         </Button>
                                     ) : (
                                         <Button
-                                            onClick={handleSelectFolder}
+                                            onClick={handleAddMovieFolder}
                                             type="button" variant="ghost"
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
@@ -573,6 +640,17 @@ const MovieDetailsPage = () => {
             </ContextMenu>
             <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:auto-rows-min">
                 <section className="flex h-full min-h-140 flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1">
+                    <div className="mb-4 flex flex-wrap items-center justify-start gap-3 border-b border-white/8 pb-4">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
+                                <Video size={15} className="text-cyan-100/70" /> Feature film
+                            </h2>
+                            <p className="mt-1 text-[11px] text-white/35">
+                                Movie and extras
+                            </p>
+                        </div>
+
+                    </div>
                     <div className="flex flex-1 flex-col">
                         <ContextMenu>
                             <ContextMenuTrigger className="relative block min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left">
@@ -584,18 +662,32 @@ const MovieDetailsPage = () => {
                                 <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
                                     Feature film
                                 </span>
-                                <Button type="button" variant="ghost" size="icon" aria-label="Play movie" className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white">
+                                <Button
+                                    type="button" variant="ghost" size="icon"
+                                    onCanPlay={handlePlayMovie}
+                                    className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white"
+                                >
                                     <Play size={22} fill="currentColor" />
                                 </Button>
-                                <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
-                                    <div className="min-w-0 flex-1">
-                                        <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/70">Movie file</p>
-                                        <h3 className="truncate text-lg font-medium text-white/90 md:text-xl">{movie.title}</h3>
-                                        <p className="mt-1 truncate text-xs text-white/55">{movie.videoFile || "Main feature"}</p>
+                                <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent p-4 pt-10 md:p-5 md:pt-12">
+                                    <div>
+                                        <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                                            <div className="min-w-0 flex-1">
+                                                <h3 className="truncate text-sm font-medium text-white/90 md:text-base">{movie.title}</h3>
+                                                <p className="mt-0.5 truncate text-[10px] text-white/50">{movie.videoFile || "Main feature"}</p>
+                                            </div>
+                                            <span className="shrink-0 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] tabular-nums text-white/75 backdrop-blur-sm">
+                                                <Clock3 size={11} className="mr-1 inline text-cyan-100/70" />{formatMinutes(movie.duration ?? 0)}
+                                            </span>
+                                        </div>
+                                        <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/15">
+                                            <div className="h-full rounded-full bg-cyan-100/75 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
+                                        </div>
+                                        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[9px] text-white/50">
+                                            <span>Resume at <span className="ml-0.5 tabular-nums text-white/75">{formatSeconds(movie.lastPlaytime || 0)}</span></span>
+                                            <span>Last watched · {movie.lastWatched ? formatDateShort(movie.lastWatched) : "Never"}</span>
+                                        </div>
                                     </div>
-                                    <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
-                                        <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{formatMinutes(movie.duration ?? 0)}
-                                    </span>
                                 </div>
                             </ContextMenuTrigger>
                             <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
@@ -605,31 +697,88 @@ const MovieDetailsPage = () => {
                                 >
                                     Change thumbnail image
                                 </ContextMenuItem>
+                                {movie.folder && (
+                                    <>
+                                        <ContextMenuSeparator className="bg-white/10" />
+                                        <ContextMenuItem
+                                            onClick={() => fileInputRef.current?.click()}
+                                            className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                        >
+                                            <input
+                                                ref={fileInputRef}
+                                                type="file"
+                                                accept="video/*"
+                                                className="hidden"
+                                                onChange={async (event) => {
+                                                    const file = event.target.files?.[0];
+                                                    if (file) await handleChangeMovieFile(file);
+                                                }}
+                                            />
+                                            Change video file
+                                        </ContextMenuItem>
+                                    </>
+                                )}
                             </ContextMenuContent>
                         </ContextMenu>
-                        <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-4 md:px-5">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
+                        <section className="mt-4 border-t border-white/8 pt-4">
+                            <div className="mb-3 flex items-center justify-between gap-3">
                                 <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
-                                    <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
+                                    <MonitorPlay size={14} className="text-cyan-100/65" /> Extras
                                 </h3>
-                                <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
-                                    {movieFinished || !!movie.lastWatched ? "Completed" : movie.lastPlaytime ? "Resume available" : "Not started"}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setOpenExtraSelection(true)}
+                                        className="h-7 gap-1 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
+                                    >
+                                        <Plus size={12} /> Add section
+                                    </Button>
+                                </div>
                             </div>
-                            <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                                <span className="font-medium tabular-nums text-white/75">{movieFinished ? 100 : playbackProgress}% watched</span>
-                                <span className="text-white/35">Last watched · {movie.lastWatched ? formatDateShort(movie.lastWatched) : "Never"}</span>
-                            </div>
-                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
-                                <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${movieFinished ? 100 : playbackProgress}%` }} />
-                            </div>
-                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
-                                <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movie.lastPlaytime || 0)}</span></span>
-                                {movie.duration && movie.duration > 0 && (
-                                    <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(movie.duration || 0 - (movie.lastPlaytime || 0), 0))}</span> remaining</span>
-                                )}
-                            </div>
-                        </div>
+                            {episodeGroups && episodeGroups.length > 0 ? (
+                                episodeGroups.map((group) => (
+                                    <div key={group.title}>
+                                        <div className="flex items-center gap-3 py-2">
+                                            <div className="h-px flex-1 bg-violet-200/15" />
+                                            <span className="shrink-0 text-[10px] font-medium uppercase tracking-[.14em] text-violet-100/65">
+                                                {group.title}
+                                            </span>
+                                            <div className="h-px flex-1 bg-violet-200/15" />
+                                        </div>
+                                        {group.episodes.map((extra: Episode) => (
+                                            <EpisodeCard
+                                                key={extra.id}
+                                                episode={extra}
+                                                type="movie"
+                                                media={movie}
+                                                onThumbnailSelect={() => { }}
+                                            >
+                                                <Button
+                                                    variant="ghost" size="icon"
+                                                    title="Play episode"
+                                                    onClick={() => handlePlayExtra(extra)}
+                                                    disabled={!!playingExtra}
+                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                >
+                                                    {playingExtra?.id === extra.id
+                                                        ? <LoaderCircle size={13} className="animate-spin" />
+                                                        : <Play size={13} />
+                                                    }
+                                                </Button>
+                                            </EpisodeCard>
+                                        ))}
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 px-4 py-4 text-center">
+                                    <Film size={17} className="mb-2 text-white/30" />
+                                    <p className="text-xs font-medium text-white/60">No extras available</p>
+                                    <p className="mt-1 text-[10px] text-white/35">Trailers and bonus videos will appear here.</p>
+                                </div>
+                            )}
+                        </section>
                     </div>
                 </section>
                 <aside className="rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 md:p-6 lg:col-start-2 lg:row-start-1">
@@ -754,16 +903,29 @@ const MovieDetailsPage = () => {
                         <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
                             <Link2 size={13} className="text-cyan-100/70" />Source list
                         </h3>
-                        <div className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
-                                <Link2 size={15} />
-                            </span>
-                            <span className="min-w-0">
-                                <span className="block text-[9px] uppercase tracking-wider text-white/35">Sources</span>
-                                <span className="mt-1 block truncate text-xs text-white/75">
-                                    {torrents.length + links.length} {torrents.length + links.length === 1 ? "source" : "sources"} added
+                        <div className="mb-2 flex flex-col gap-2">
+                            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.035] p-2.5">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                    <Link2 size={14} />
                                 </span>
-                            </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-[9px] uppercase tracking-wider text-white/35">Links</span>
+                                    <span className="mt-1 block truncate text-xs text-white/75">
+                                        {links.length > 0 ? `${links.length} ${links.length === 1 ? 'link' : 'links'} available` : "No links available"}
+                                    </span>
+                                </span>
+                            </div>
+                            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-violet-100/10 bg-violet-100/[0.035] p-2.5">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-violet-100/10 bg-violet-100/5 text-violet-100/65">
+                                    <FileText size={14} />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-[9px] uppercase tracking-wider text-white/35">Torrents</span>
+                                    <span className="mt-1 block truncate text-xs text-white/75">
+                                        {torrents.length > 0 ? `${torrents.length} ${torrents.length === 1 ? 'torrent' : 'torrents'} available` : "No torrents available"}
+                                    </span>
+                                </span>
+                            </div>
                         </div>
                         <Button
                             type="button"
@@ -837,7 +999,7 @@ const MovieDetailsPage = () => {
                             <article key={`${person.id}-${person.job}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-white/[0.035] to-transparent p-3 transition-colors hover:border-violet-100/15 hover:bg-white/5">
                                 <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                     {person.profile_path
-                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} alt={person.name} loading="lazy" className="h-full w-full object-cover" />
+                                        ? <img src={`https://image.tmdb.org/t/p/w185${person.profile_path}`} loading="lazy" className="h-full w-full object-cover" />
                                         : <Film size={17} className="text-white/25" />
                                     }
                                 </div>
@@ -930,7 +1092,7 @@ const MovieDetailsPage = () => {
                                     <div className="flex min-w-0 items-center gap-3">
                                         <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/8 bg-white/5 text-xs text-white/55">
                                             {review.author_details.avatar_path
-                                                ? <img src={`https://image.tmdb.org/t/p/w185${review.author_details.avatar_path}`} alt="" className="h-full w-full object-cover" />
+                                                ? <img src={`https://image.tmdb.org/t/p/w185${review.author_details.avatar_path}`} className="h-full w-full object-cover" />
                                                 : (review.author_details.username || review.author_details.name || "?").slice(0, 1)}
                                         </div>
                                         <div className="min-w-0">
@@ -981,7 +1143,7 @@ const MovieDetailsPage = () => {
                         <div className="soft-scrollbar flex gap-3 overflow-x-auto pb-3">
                             {movieDetails.gallery.map((image, index) => (
                                 <div key={`${image.file}-${index}`} className="group relative aspect-video w-[min(72vw,320px)] shrink-0 overflow-hidden rounded-xl border border-white/8 bg-white/5 sm:w-90">
-                                    <img src={`https://image.tmdb.org/t/p/w780${image.file}`} alt={`${movie.title} still ${index + 1}`} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+                                    <img src={`https://image.tmdb.org/t/p/w780${image.file}`} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
 
                                 </div>
                             ))}
@@ -1111,6 +1273,13 @@ const MovieDetailsPage = () => {
                     onClose={() => setOpenThumbnailSelection(false)}
                     media={movie}
                     type="movie"
+                />
+            )}
+            {openExtraSelection && movie && (
+                <MovieExtraSelectionModal
+                    open={openExtraSelection}
+                    onOpenChange={setOpenExtraSelection}
+                    movie={movie}
                 />
             )}
             {openBackgroundSelection && (

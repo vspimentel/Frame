@@ -19,6 +19,7 @@ import { calculateRating } from "#utils/details";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { useRemoveAnimeEntry } from "#hooks/actions/anime/useRemoveAnimeEntry";
 import { useAskAlert } from "#hooks/common/useAskAlert";
+import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -58,6 +59,36 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
 
         return { isMovie, progress, episodes, episodesShort, genres };
     }, [anime]);
+
+
+    const addAnimeFolder = useAddAnimeFolder();
+
+    const handleAddAnimeFolder = async () => {
+        if (!anime) return;
+        const folder = await window.electron.selectDirectory("movie");
+        if (!folder) {
+            showToast({
+                title: "Folder not selected",
+                message: "No folder was selected or the selected folder is invalid.",
+                type: "error",
+            });
+            return;
+        }
+        try {
+            const result = await addAnimeFolder.mutateAsync({ animeId: anime.id, folderPath: folder });
+            showToast({
+                title: "Folder added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Folder not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
 
     const { ask: confirmAsk, alertProps: confirmAlertProps } = useAskAlert("confirm");
 
@@ -103,7 +134,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 className={`relative block aspect-2/3 w-full overflow-hidden border border-white/10 bg-white/4 transition duration-300 group-hover:-translate-y-1 group-hover:border-white/25 group-hover:shadow-cyan-950/30 ${layout === "compact" ? "rounded-lg shadow-md" : "rounded-xl shadow-xl shadow-black/30"}`}
                             >
                                 {anime.poster
-                                    ? <img src={anime.poster} alt={`${anime.title ?? "Anime"} poster`} loading="lazy" className="h-full w-full object-cover" />
+                                    ? <img src={anime.poster} loading="lazy" className="h-full w-full object-cover" />
                                     : <PosterFallback iconSize={layout === "compact" ? 32 : 50} type="anime" />
                                 }
                                 <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
@@ -273,34 +304,28 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                             Open folder
                         </ContextMenuItem>
                     }
-                    <ContextMenuItem className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white">
+                    <ContextMenuItem
+                        onClick={handleAddAnimeFolder}
+                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                    >
                         {anime.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
-                        onClick={() => {
-                            setOpenMenu(false);
-                            onChangeMovie(anime);
-                        }}
+                        onClick={() => { onChangeMovie(anime); }}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
                         Change anime
                     </ContextMenuItem>
                     <ContextMenuItem
-                        onClick={() => {
-                            setOpenMenu(false);
-                            onChangePoster(anime);
-                        }}
+                        onClick={() => { onChangePoster(anime); }}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
                         Change anime poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
-                        onClick={() => {
-                            setOpenMenu(false);
-                            handleRemoveAnimeEntry();
-                        }}
+                        onClick={handleRemoveAnimeEntry}
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                     >
                         Remove entry

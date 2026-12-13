@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-export function useAddFolder() {
+export function useAddMovieFolder() {
     const client = useQueryClient();
 
     const { mutateAsync, isPending } = useMutation({
         mutationFn: async ({ movieId, folderPath }: { movieId: number; folderPath: string }) => {
-            const result = await window.electron.addFolder(movieId, folderPath);
+            const result = await window.electron.addMovieFolder(movieId, folderPath);
 
             if (!result.success) throw new Error(result.message || "Failed to add folder");
 

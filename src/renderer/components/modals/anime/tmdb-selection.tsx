@@ -10,12 +10,13 @@ import { getYearFromDate, showToast } from "#utils/common";
 import { useChangeAnimeTMDBId } from "#hooks/actions/anime/useChangeAnimeTMDBId";
 import { useSearchMedia } from "#hooks/services/anime/useSearchMedia";
 
-const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelected }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void; onAnimeSelected?: (tmdbId: number, title: string, format: string) => void }) => {
+const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelected, selectionOnly = false, mediaTypeFilter }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void; onAnimeSelected?: (tmdbId: number, title: string, format: string) => void; selectionOnly?: boolean; mediaTypeFilter?: "movie" | "tv" }) => {
     const [query, setQuery] = useState(anime.folder);
 
     const debouncedQuery = useDebounce(query, 500);
 
-    const { data: results, isLoading, error } = useSearchMedia(debouncedQuery);
+    const { data: results, isLoading } = useSearchMedia(debouncedQuery);
+    const filteredResults = mediaTypeFilter ? results?.filter((result) => result.media_type === mediaTypeFilter) : results;
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);
@@ -32,6 +33,12 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
             }
 
             const format = type === "movie" ? "MOVIE" : "TV";
+            if (selectionOnly) {
+                onAnimeSelected?.(tmdbId, title, format);
+                onClose();
+                return;
+            }
+
             const result = await changeAnimeTMDBId.mutateAsync({ animeId: anime.id, tmdbId, title, type: format });
 
             onAnimeSelected?.(tmdbId, title, format);
@@ -58,10 +65,10 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
             <DialogContent className="w-[min(92vw,640px)] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl">
                 <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                     <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45">
-                        <Sparkles size={15} /> Anime match
+                        <Sparkles size={15} /> {selectionOnly ? "TMDB source" : "Anime match"}
                     </div>
-                    <h2 className="text-xl font-light tracking-tight">Choose the right anime</h2>
-                    <p className="mt-1.5 text-sm text-white/50">Select a match for <span className="text-white/80">{anime.title}</span></p>
+                    <h2 className="text-xl font-light tracking-tight">{selectionOnly ? "Choose a TMDB entry" : "Choose the right anime"}</h2>
+                    <p className="mt-1.5 text-sm text-white/50">{selectionOnly ? "Load season information from another TMDB entry." : <>Select a match for <span className="text-white/80">{anime.title}</span></>}</p>
                     <InputGroup className="mt-5 rounded-xl border border-white/10 bg-white/4 px-2 h-11 text-sm text-white/40">
                         <InputGroupInput
                             placeholder="Search other anime titles..."
@@ -79,7 +86,7 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
 
                 <div className="soft-scrollbar max-h-[min(58vh,440px)] space-y-2 overflow-y-auto p-4">
                     {isLoading ? Array.from({ length: 4 }, (_, index) => (
-                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3" aria-hidden="true">
+                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3">
                             <div className="aspect-2/3 w-15 shrink-0 rounded-lg bg-white/[0.07]" />
                             <div className="min-w-0 flex-1 space-y-2.5">
                                 <div className="h-3.5 w-3/4 rounded bg-white/10" />
@@ -89,7 +96,7 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
                             </div>
                             <div className="h-8 w-16 shrink-0 rounded-lg bg-white/[0.07]" />
                         </div>
-                    )) : results && results.map((result) => (
+                    )) : filteredResults && filteredResults.map((result) => (
                         <div
                             key={result.id}
                             className="flex w-full items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3"
@@ -117,27 +124,27 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
                                     {result.overview || "No description available."}
                                 </div>
                             </div>
-                            <Button
+                        <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                onClick={() => handleSelectAnimeTMDBId(Number(result.id), result.title || result.name || "Unknown", result.media_type)}
+                            onClick={() => handleSelectAnimeTMDBId(Number(result.id), result.title || result.name || "Unknown", result.media_type)}
                                 disabled={changeAnimeTMDBId.isPending}
                                 className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                             >
-                                {changeAnimeTMDBId.isPending && Number(anime.id) === selectedId ? "Changing..." : "Select"}
+                                {selectionOnly ? "Use entry" : changeAnimeTMDBId.isPending && Number(result.id) === selectedId ? "Changing..." : "Select"}
                             </Button>
                         </div>
                     )
                     )}
-                    {debouncedQuery.trim() && !isLoading && !results?.length &&
+                    {debouncedQuery.trim() && !isLoading && !filteredResults?.length &&
                         <div className="py-8 text-center text-xs text-white/35">
                             No results found for <span className="font-medium text-white/55">"{debouncedQuery}"</span>
                         </div>
                     }
                 </div>
                 <div className="border-t border-white/10 px-6 py-3 text-center text-[11px] text-white/30">
-                    Choose a result to update this anime's match
+                    {selectionOnly ? "Choose a TMDB entry for this search" : "Choose a result to update this anime's match"}
                 </div>
             </DialogContent>
         </Dialog>

@@ -11,7 +11,15 @@ export type EpisodeFileIndex = {
 };
 
 
+export type GroupData = {
+    type: string,
+    title: string;
+    anilistId: number;
+    anilistEpisodes?: number;
+}
+
 export type SourceSeasonData = {
+    tmdbId: number;
     season: number;
     episodes: string[];
 }

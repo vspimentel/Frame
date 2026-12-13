@@ -1,7 +1,7 @@
 import { app, BrowserWindow, safeStorage } from "electron";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { AnilistActivity, AnilistActivityResponse, AnilistImportResponse, AnilistImportResult, AnilistListEntry, AnilistUser, AnilistUserResponse } from "../../types/anilist";
+import { AnilistActivity, AnilistActivityResponse, AnilistImportResponse, AnilistImportResult, AnilistListEntry, AnilistProgressUpdate, AnilistUser, AnilistUserResponse } from "../../types/anilist";
 import { requestAniList } from "./anilist-service";
 import { getConfig } from "../config-service";
 import { saveReview, updateReview } from "../../database/services/review-db-service";
@@ -16,8 +16,7 @@ import { getEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
 
 const REDIRECT_URI = "http://localhost/anilist-callback";
-
-export const ANILIST_PARTITION = "persist:anilist";
+const ANILIST_PARTITION = "persist:anilist";
 
 const tokenPath = () => path.join(app.getPath("userData"), "config", "anilist-token.bin");
 
@@ -116,13 +115,19 @@ const SAVE_ENTRY = `
     }`;
 
 
-const ANILIST_STATUS: Record<string, string> = {
+export const ANILIST_STATUS: Record<string, string> = {
     watching: "CURRENT",
     completed: "COMPLETED",
     rewatching: "REPEATING",
 }
 
-export async function updateProgress(anilistId: number, entry: { progress: number; status: string; repeat: number }) {
+export const APP_STATUS: Record<string, string> = {
+    "CURRENT": "watching",
+    "COMPLETED": "completed",
+    "REPEATING": "rewatching",
+};
+
+export async function updateProgress(anilistId: number, entry: AnilistProgressUpdate) {
     const status = ANILIST_STATUS[entry.status.toLowerCase()] ?? "CURRENT";
     await requestAniList(SAVE_ENTRY, {
         mediaId: anilistId,
@@ -231,7 +236,6 @@ function parseProgress(progress: string, animeId: number): string {
 }
 
 async function importAndUpdateActivities(activities: AnilistActivity[]): Promise<number> {
-    console.log(`Importing ${activities.length} AniList activities...`);
     const handler = mediaHandlers["anime"];
 
     const remoteActivities = new Map(
@@ -316,7 +320,6 @@ async function importAndUpdateActivities(activities: AnilistActivity[]): Promise
 }
 
 async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): Promise<number> {
-    console.log(`Importing ${entries.size} AniList list entries...`);
     const library = new Map(getAnimeList()
         .filter((anime) => anime.anilistId)
         .map((anime) => [anime.anilistId!, anime] as const)
@@ -392,8 +395,6 @@ export async function importDataFromAnilist(): Promise<AnilistImportResult> {
     let hasNextChunk = false;
 
     while (hasNextPage) {
-        console.log(`Fetching AniList activities for user ${userId}, page ${page}...`);
-        if (page === 1) console.log(`Fetching AniList lists for user ${userId}, page 1...`);
         const data = await requestAniList<AnilistImportResponse>(IMPORT_QUERY, {
             userId: userId,
             page,
@@ -412,7 +413,6 @@ export async function importDataFromAnilist(): Promise<AnilistImportResult> {
     }
 
     for (let chunk = 2; hasNextChunk; chunk++) {
-        console.log(`Fetching AniList lists for user ${userId}, chunk ${chunk}...`);
         const more = await requestAniList<AnilistImportResponse>(LISTS_QUERY, {
             userId: userId,
             chunk
@@ -425,4 +425,27 @@ export async function importDataFromAnilist(): Promise<AnilistImportResult> {
     const importedEntries = await importAndUpdateEntries(entries);
 
     return { importedActivities, importedEntries };
+}
+
+const ENTRY_QUERY = `
+  query GetMediaListEntry($id: Int!) {
+    Media(id: $id, type: ANIME) {
+      mediaListEntry {
+        id
+        mediaId
+        status
+        score(format: POINT_100)
+        repeat
+        progress
+      }
+    }
+  }
+`;
+
+export async function getAnilistEntry(anilistId: number): Promise<AnilistListEntry | null> {
+    if (!getAnilistToken()) return null;
+
+    const data = await requestAniList<{ Media: { mediaListEntry: AnilistListEntry | null } | null; }>(ENTRY_QUERY, { id: anilistId });
+
+    return data.Media?.mediaListEntry ?? null;
 }

@@ -1,4 +1,6 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { group } from "node:console";
+import { EpisodeGroup } from "./episode-groups";
 
 export const Episode = sqliteTable("episodes", {
     id: integer("id").primaryKey({ autoIncrement: true }),
@@ -21,6 +23,7 @@ export const Episode = sqliteTable("episodes", {
     title: text("title"),
     duration: integer("duration"),
     thumbnail: text("thumbnail"),
+    groupId: integer("group_id"),
 });
 
 export type Episode = typeof Episode.$inferSelect;

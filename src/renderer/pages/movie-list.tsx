@@ -350,7 +350,6 @@ const MovieListPage = () => {
                             <Button
                                 type="button" variant="ghost" size="icon"
                                 title="Add movie"
-                                aria-label="Add movie"
                                 onClick={() => setShowAddMovieModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             >
@@ -359,7 +358,6 @@ const MovieListPage = () => {
                             <Button
                                 type="button" variant="ghost" size="icon"
                                 title="Update library"
-                                aria-label="Update library"
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                 onClick={handleUpdateList}
                                 disabled={isRefetching}
@@ -476,7 +474,6 @@ const MovieListPage = () => {
                             variant="ghost"
                             size="icon"
                             title="Go to top"
-                            aria-label="Go to top of movie list"
                             onClick={handleScrollToTop}
                             className="cursor-pointer absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"
                         >

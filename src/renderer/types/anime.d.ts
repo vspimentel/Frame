@@ -50,26 +50,3 @@ export type AnimeListPreferences = {
     format: string,
     genre: string,
 }
-
-export type AnimeEpisode = {
-    id: number;
-    mediaId: number;
-    type: string,
-    filename: string | null,
-    filesize: number | null,
-    resolution: string | null,
-    videoCodec: string | null,
-    audioCodecs: string | null,
-    audioLanguages: string | null,
-    subtitleLanguages: string | null,
-    subtitleFiles: string | null,
-    ohash: string | null,
-    lastPlaytime: number | null,
-    lastWatched: string | null,
-    number: number | null,
-    description: string | null,
-    airDate: string | null,
-    title: string | null,
-    duration: number | null,
-    thumbnail: string | null,
-}

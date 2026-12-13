@@ -202,12 +202,8 @@ async function importAndUpdateActivities(file: string): Promise<number> {
         let request = searchCache.get(key);
         if (!request) {
             request = limit(async () => {
-                try {
-                    return (await searchMovies(name, Number(year) || undefined))[0];
-                } catch (error) {
-                    console.error(`TMDB search failed for "${name}" (${year}):`, error);
-                    return undefined;
-                }
+                try { return (await searchMovies(name, Number(year) || undefined))[0]; }
+                catch (error) { return undefined; }
             });
             searchCache.set(key, request);
         }
@@ -252,9 +248,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
 
             const mediaId = resolved.media.id;
 
-            if (localActivity.mediaId !== mediaId) {
-                updateActivity(localActivity.id, { mediaId });
-            }
+            if (localActivity.mediaId !== mediaId) updateActivity(localActivity.id, { mediaId });
 
             const localReview = localActivity.reviewId
                 ? getReview(eq(Review.id, localActivity.reviewId))
@@ -262,9 +256,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
 
             if (localReview && localReview.mediaId !== mediaId) {
                 const localReviews = getReviewsForMedia(localActivity.mediaId, localActivity.mediaApiId);
-                for (const review of localReviews) {
-                    updateReview(review.id, { mediaId });
-                }
+                for (const review of localReviews) updateReview(review.id, { mediaId });
             }
 
             let changed = false;
@@ -349,9 +341,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
             activity.mediaApiId ? eq(Activity.mediaApiId, activity.mediaApiId) : undefined,
         ));
 
-        if (remaining.length === 0) {
-            handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
-        }
+        if (remaining.length === 0) handler.onActivityDeleted(activity.mediaId, activity.mediaApiId);
 
         updated++;
     }

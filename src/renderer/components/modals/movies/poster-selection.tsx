@@ -131,7 +131,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                 <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,1fr)_240px] md:grid-rows-1">
                     <div className="soft-scrollbar min-h-0 space-y-6 overflow-y-auto p-5 md:p-6">
                         {isLoading ? (
-                            <section aria-label="Loading posters" className="animate-pulse">
+                            <section className="animate-pulse">
                                 <div className="mb-3 h-4 w-28 rounded bg-white/8" />
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                                     {Array.from({ length: 12 }, (_, index) => (
@@ -165,7 +165,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                                                 onClick={() => handleSelectPoster(poster, group.code)}
                                             >
                                                 <div className=" relative aspect-2/3 overflow-hidden rounded-lg bg-linear-to-br">
-                                                    <img src={`https://image.tmdb.org/t/p/original${poster.file}`} alt={`${group.language} poster ${index + 1}`} className="h-full w-full object-cover" />
+                                                    <img src={`https://image.tmdb.org/t/p/original${poster.file}`} className="h-full w-full object-cover" />
                                                     <span className="absolute inset-x-2 bottom-2 truncate text-center text-[9px] font-medium uppercase tracking-[0.14em] text-white/80">Artwork {group.code} {String(index + 1).padStart(2, "0")}</span>
                                                 </div>
                                                 {selected && <span className="absolute right-2 top-2 flex size-5 items-center justify-center rounded-full border border-cyan-100/30 bg-cyan-200 text-zinc-950"><Check size={12} strokeWidth={2.5} /></span>}
@@ -228,7 +228,8 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
                                 const file = event.target.files?.[0];
                                 if (file) handleSelectLocalFile(file);
 
-                            }} />
+                            }}
+                        />
                         <Button
                             type="button" variant="ghost" size="xs"
                             onClick={() => localImageInputRef.current?.click()}

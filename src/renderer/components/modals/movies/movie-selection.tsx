@@ -73,7 +73,7 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
 
                 <div className="soft-scrollbar max-h-[min(58vh,440px)] space-y-2 overflow-y-auto p-4">
                     {isLoading ? Array.from({ length: 4 }, (_, index) => (
-                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3" aria-hidden="true">
+                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3">
                             <div className="aspect-2/3 w-15 shrink-0 rounded-lg bg-white/[0.07]" />
                             <div className="min-w-0 flex-1 space-y-2.5">
                                 <div className="h-3.5 w-3/4 rounded bg-white/10" />
@@ -92,7 +92,6 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
                                 {movie.poster_path ? (
                                     <img
                                         src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
-                                        alt={movie.title}
                                         className="h-full w-full rounded-lg object-cover border-white/10 bg-gradient-to-"
                                     />
 

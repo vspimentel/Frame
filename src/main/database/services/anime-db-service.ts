@@ -38,7 +38,6 @@ export function updateAnime(id: number, input: Partial<NewAnime>): Anime | undef
     return result;
 }
 
-
 export function deleteAnime(id: number): void {
     const result = db()
         .delete(Anime)

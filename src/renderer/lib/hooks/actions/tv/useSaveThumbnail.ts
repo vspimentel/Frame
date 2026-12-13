@@ -12,15 +12,8 @@ export function useSaveThumbnail() {
             return result;
         },
         onSuccess: async (_result, { mediaId, type }) => {
-            if (type === "movie") {
-                await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] }),
-                ]);
-            } else if (type === "anime") {
-                await Promise.all([
-                    queryClient.invalidateQueries({ queryKey: ["animeEpisodes", mediaId] }),
-                ]);
-            }
+            if (type === "movie") await queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] });
+            else if (type === "anime") await queryClient.invalidateQueries({ queryKey: ["animeEpisodes", mediaId] });
         }
     });
 

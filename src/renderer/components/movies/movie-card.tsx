@@ -13,7 +13,7 @@ import { formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/
 import { Movie } from "#types/movies";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
-import { useAddFolder } from "#hooks/actions/movies/useAddFolder";
+import { useAddMovieFolder } from "#hooks/actions/movies/useAddMovieFolder";
 import { useRemoveMovieEntry } from "#hooks/actions/movies/useRemoveMovieEntry";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { calculateRating, formatDuration } from "#utils/details";
@@ -40,9 +40,9 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         });
     }
 
-    const addFolder = useAddFolder();
+    const addMovieFolder = useAddMovieFolder();
 
-    const handleSelectFolder = async () => {
+    const handleAddMovieFolder = async () => {
         if (!movie) return;
         const folder = await window.electron.selectDirectory("movie");
         if (!folder) {
@@ -54,7 +54,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
             return;
         }
         try {
-            const result = await addFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
+            const result = await addMovieFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
             showToast({
                 title: "Folder added",
                 message: result.message,
@@ -161,7 +161,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                             <Link to={`/movies/${movie.id}`} className="flex min-h-32 items-center gap-5 rounded-2xl border border-white/8 bg-white/2.5 p-4 transition hover:border-white/15 hover:bg-white/4.5 sm:min-h-36 sm:gap-6 sm:p-5">
                                 <div className="h-24 w-16 shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/5 sm:h-28 sm:w-19">
                                     {movie.poster
-                                        ? <img src={movie.poster} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
+                                        ? <img src={movie.poster} className="h-full w-full object-cover" />
                                         : <PosterFallback iconSize={22} type="movie" />
                                     }
                                 </div>
@@ -200,7 +200,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 <div className="flex flex-col gap-5 sm:flex-row">
                                     <div className="h-44 w-29 shrink-0 self-center overflow-hidden rounded-xl border border-white/10 bg-white/5 sm:self-start">
                                         {movie.poster
-                                            ? <img src={movie.poster} alt={`${movie.title} poster`} className="h-full w-full object-cover" />
+                                            ? <img src={movie.poster} className="h-full w-full object-cover" />
                                             : <PosterFallback iconSize={30} type="movie" />
                                         }
                                     </div>
@@ -295,36 +295,27 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                     )}
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={handleSelectFolder}
+                        onClick={handleAddMovieFolder}
                     >
                         {movie.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={() => {
-                            setOpenMenu(false);
-                            onChangeMovie(movie);
-                        }}
+                        onClick={() => { onChangeMovie(movie); }}
                     >
                         Change movie
                     </ContextMenuItem>
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={() => {
-                            setOpenMenu(false);
-                            onChangePoster(movie);
-                        }}
+                        onClick={() => { onChangePoster(movie); }}
                     >
                         Change movie poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
-                        onClick={() => {
-                            setOpenMenu(false);
-                            handleRemoveMovieEntry();
-                        }}
+                        onClick={handleRemoveMovieEntry}
                     >
                         Remove entry
                     </ContextMenuItem>

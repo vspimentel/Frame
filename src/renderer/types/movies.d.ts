@@ -56,3 +56,16 @@ export type MovieListPreferences = {
   genre: string,
   resolution: string
 }
+
+export type MovieExtra = {
+  id: number;
+  mediaId: number;
+  type: string,
+  filename: string | null,
+  lastPlaytime: number | null,
+  lastWatched: string | null,
+  number: number | null,
+  title: string | null,
+  duration: number | null,
+  thumbnail: string | null,
+}

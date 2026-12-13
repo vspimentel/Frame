@@ -12,7 +12,13 @@ import { useChangeAnime } from "#hooks/actions/anime/useChangeAnime";
 import { showToast } from "#utils/common";
 import { ANIME_FORMATS_LABELS } from "#utils/constants";
 
-const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime; onClose: () => void }) => {
+const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose, onSelect }: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    anime: Anime;
+    onClose: () => void;
+    onSelect?: (selection: { anilistId: number; title: string, episodes: number }) => void;
+}) => {
     const [query, setQuery] = useState(anime.folder || anime.title || "");
 
     const debouncedQuery = useDebounce(query, 500);
@@ -26,10 +32,16 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
     const changeAnime = useChangeAnime();
     const [selectedAnimeId, setSelectedAnimeId] = useState<number | null>(null);
 
-    const handleSelectAnime = async (kitsuId: number) => {
-        setSelectedAnimeId(kitsuId);
+    const handleSelectAnime = async (anilistId: number, title: string, episodes: number) => {
+        if (onSelect) {
+            onSelect({ anilistId, title, episodes });
+            onClose();
+            return;
+        }
+
+        setSelectedAnimeId(anilistId);
         try {
-            const result = await changeAnime.mutateAsync({ animeId: anime.id, kitsuId });
+            const result = await changeAnime.mutateAsync({ animeId: anime.id, anilistId });
             showToast({
                 title: "Action successful",
                 message: result.message,
@@ -64,14 +76,14 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                             <Search size={16} />
                         </InputGroupAddon>
                         <InputGroupAddon align={"inline-end"}>
-                            <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] tracking-wide text-white/30">TMDB</span>
+                            <span className="ml-auto rounded-md border border-white/10 px-1.5 py-0.5 text-[10px] tracking-wide text-white/30">Anilist</span>
                         </InputGroupAddon>
                     </InputGroup>
                 </DialogHeader>
 
                 <div className="soft-scrollbar max-h-[min(58vh,440px)] space-y-2 overflow-y-auto p-4">
                     {isLoading ? Array.from({ length: 4 }, (_, index) => (
-                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3" aria-hidden="true">
+                        <div key={`movie-result-skeleton-${index}`} className="flex animate-pulse items-center gap-4 rounded-xl border border-white/[0.07] bg-white/2.5 p-3">
                             <div className="aspect-2/3 w-15 shrink-0 rounded-lg bg-white/[0.07]" />
                             <div className="min-w-0 flex-1 space-y-2.5">
                                 <div className="h-3.5 w-3/4 rounded bg-white/10" />
@@ -100,7 +112,7 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                                     )}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white">{title}</div>
+                                    <div className="truncate text-sm font-medium text-white/85 transition group-hover:text-white" title={title}>{title}</div>
                                     <div className="mt-1.5 flex items-center gap-1.5 text-xs text-white/40">
                                         <CalendarDays size={13} />
                                         {anime.season} {anime.seasonYear}
@@ -118,7 +130,7 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                                     size="sm"
                                     disabled={changeAnime.isPending}
                                     className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
-                                    onClick={() => handleSelectAnime(Number(anime.id))}
+                                    onClick={() => handleSelectAnime(Number(anime.id), title, anime.episodes || 0)}
                                 >
                                     {changeAnime.isPending && Number(anime.id) === selectedAnimeId ? "Changing..." : "Select"}
                                 </Button>
@@ -127,7 +139,7 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose }: { open: boo
                     })}
                 </div>
                 <div className="border-t border-white/10 px-6 py-3 text-center text-[11px] text-white/30">
-                    Choose a result to update this anime's match
+                    {onSelect ? "Choose an AniList entry for this section" : "Choose a result to update this anime's match"}
                 </div>
             </DialogContent>
         </Dialog>

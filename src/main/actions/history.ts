@@ -12,28 +12,20 @@ export async function makeLocalReview(reviewInput: string, activityId?: number):
     const parsedReviewInput: NewReview = JSON.parse(reviewInput);
     const movie: Movie | undefined = getMovie(eq(Movie.id, parsedReviewInput.mediaId));
 
-    if (!movie) {
-        return { success: false, message: "Movie not found" };
-    }
+    if (!movie) return { success: false, message: "Movie not found" };
 
     let review: Review | undefined;
-    if (parsedReviewInput.rating && parsedReviewInput.rating > 0) {
-        review = saveReview(parsedReviewInput);
+    if (parsedReviewInput.rating && parsedReviewInput.rating > 0) review = saveReview(parsedReviewInput);
 
-    }
+    if (review) updateMovie(movie.id, { rating: parsedReviewInput.rating });
 
-    if (review) {
-        updateMovie(movie.id, { rating: parsedReviewInput.rating });
-    }
     const today = new Date();
     const date = new Date(parsedReviewInput.date);
 
     let activity: Activity | undefined;
     if (activityId) {
         activity = getActivity(eq(Activity.id, activityId));
-        if (activity) updateActivity(activity.id, {
-            reviewId: review?.id || null,
-        })
+        if (activity) updateActivity(activity.id, { reviewId: review?.id || null })
     } else {
         activity = saveActivity({
             mediaId: parsedReviewInput.mediaId,
@@ -46,9 +38,7 @@ export async function makeLocalReview(reviewInput: string, activityId?: number):
         })
     }
 
-    if (!activity) {
-        return { success: false, message: "Failed to save activity" };
-    }
+    if (!activity) return { success: false, message: "Failed to save activity" };
 
     return { success: true, message: "Review and activity saved successfully" };
 }
@@ -57,16 +47,12 @@ export async function updateLocalReview(reviewInput: string): Promise<ResultResp
     const parsedReviewInput: NewReview = JSON.parse(reviewInput);
     const existingReview: Review | undefined = getReview(eq(Review.id, parsedReviewInput.id!));
 
-    if (!existingReview) {
-        return { success: false, message: "Review not found" };
-    }
+    if (!existingReview) return { success: false, message: "Review not found" };
 
     const handlers = mediaHandlers['movie'];
     const review = updateReview(existingReview.id, parsedReviewInput);
 
-    if (!review) {
-        return { success: false, message: "Failed to update review" };
-    }
+    if (!review) return { success: false, message: "Failed to update review" };
 
     handlers.onReviewSaved(review.mediaId, review.mediaApiId, review.rating || null);
 
@@ -76,9 +62,7 @@ export async function updateLocalReview(reviewInput: string): Promise<ResultResp
 export async function deleteActivity(activityId: number): Promise<ResultResponse> {
     const activity = getActivity(eq(Activity.id, activityId));
 
-    if (!activity) {
-        return { success: false, message: "Activity not found" };
-    }
+    if (!activity) return { success: false, message: "Activity not found" };
 
     const handlers = mediaHandlers['movie'];
 
@@ -98,16 +82,12 @@ export async function deleteActivity(activityId: number): Promise<ResultResponse
 export async function deleteLocalReview(reviewId: number): Promise<ResultResponse> {
     const review = getReview(eq(Review.id, reviewId));
 
-    if (!review) {
-        return { success: false, message: "Review not found" };
-    }
+    if (!review) return { success: false, message: "Review not found" };
 
     const handlers = mediaHandlers['movie'];
     let media = handlers.find((m) => eq(m.id, review.mediaId));
 
-    if (!media) {
-        return { success: false, message: "Associated media not found" };
-    }
+    if (!media) return { success: false, message: "Associated media not found" };
 
     try {
         deleteReview(reviewId);

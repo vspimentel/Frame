@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("electron", {
   // Movie services
   getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
   getMovieDetails: (movieId: number) => ipcInvoke("getMovieDetails", { movieId }),
+  getMovieExtraFiles: (movieId: number) => ipcInvoke("getMovieExtraFiles", { movieId }),
   searchMovies: (query: string) => ipcInvoke("searchMovies", { query }),
   getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
   getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
@@ -32,7 +33,7 @@ contextBridge.exposeInMainWorld("electron", {
   getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
   searchMedia: (query: string) => ipcInvoke("searchMedia", { query }),
-  getLocalEpisodeFiles: (animeId: number) => ipcInvoke("getLocalEpisodeFiles", { animeId }),
+  getLocalEpisodeFiles: (animeId: number, excludeAssignedEpisodes = false) => ipcInvoke("getLocalEpisodeFiles", { animeId, excludeAssignedEpisodes }),
   getTrendingAnime: () => ipcInvoke("getTrendingAnime"),
 
   // TV Shows services
@@ -67,9 +68,12 @@ contextBridge.exposeInMainWorld("electron", {
   updateMovieFiles: (movieId: number) => ipcInvoke("updateMovieFiles", { movieId }),
   calculateMovieHash: (movieId: number) => ipcInvoke("calculateMovieHash", { movieId: movieId }),
   addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),
-  addFolder: (movieId: number, folderPath: string) => ipcInvoke("addFolder", { movieId, folderPath }),
+  addMovieFolder: (movieId: number, folderPath: string) => ipcInvoke("addMovieFolder", { movieId, folderPath }),
   removeMovieEntry: (movieId: number) => ipcInvoke("removeMovieEntry", { movieId }),
   makeReviewOnLetterboxd: (movieId: number) => ipcInvoke("makeReviewOnLetterboxd", { movieId }),
+  playMovieExtra: (extraId: number) => ipcInvoke("playMovieExtra", { extraId }),
+  changeMovieFile: (movieId: number, file: File) => ipcInvoke("changeMovieFile", { movieId, sourcePath: webUtils.getPathForFile(file) }),
+  createMovieEpisodeGroup: (movieId: number, data: string) => ipcInvoke("createMovieEpisodeGroup", { movieId, data }),
 
   // Anime actions
   changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
@@ -77,15 +81,20 @@ contextBridge.exposeInMainWorld("electron", {
   changeAnime: (animeId: number, kitsuId: number) => ipcInvoke("changeAnime", { animeId, kitsuId }),
   updateAnimeFiles: (animeId: number) => ipcInvoke("updateAnimeFiles", { animeId }),
   changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title, type }),
-  playAnimeEpisode: (animeId: number, episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { animeId, episodeId, audio, subtitle, continuePlaying }),
-  markAnimeEpisodeAsWatched: (animeId: number, episodeId: number, tracking: boolean) => ipcInvoke("markAnimeEpisodeAsWatched", { animeId, episodeId, tracking }),
+  playAnimeEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playAnimeEpisode", { episodeId, audio, subtitle, continuePlaying }),
+  markAnimeEpisodeAsWatched: (episodeId: number, tracking: boolean) => ipcInvoke("markAnimeEpisodeAsWatched", { episodeId, tracking }),
   changeAnimeEpisodeSource: (animeId: number, data: string) => ipcInvoke("changeAnimeEpisodeSource", { animeId, data }),
   removeAnimeEntry: (animeId: number) => ipcInvoke("removeAnimeEntry", { animeId }),
   addAnimeManually: (anilistId: number, folderPath?: string) => ipcInvoke("addAnimeManually", { anilistId, folderPath }),
+  addAnimeFolder: (animeId: number, folderPath: string) => ipcInvoke("addAnimeFolder", { animeId, folderPath }),
+  createAnimeEpisodeGroup: (animeId: number, data: string) => ipcInvoke("createAnimeEpisodeGroup", { animeId, data }),
 
   // TV Shows actions
   saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("saveThumbnail", { mediaId, type, seconds, episodeId }),
   selectLocalThumbnail: (mediaId: number, type: string, image: File, episodeId?: number) => ipcInvoke("selectLocalThumbnail", { mediaId, type, sourcePath: webUtils.getPathForFile(image), episodeId }),
+  changeEpisodeFile: (episodeId: number, file: File) => ipcInvoke("changeEpisodeFile", { episodeId, sourcePath: webUtils.getPathForFile(file) }),
+  deleteEpisodeFile: (episodeId: number) => ipcInvoke("deleteEpisodeFile", { episodeId }),
+  deleteEpisode: (episodeId: number) => ipcInvoke("deleteEpisode", { episodeId }),
 
   // Subtitles actions
   addSubtitleFile: (mediaId: number, type: string, file: File) => ipcInvoke("addSubtitleFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
@@ -105,6 +114,9 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Movie events
   movieClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("movieClosed", (payload: PlaybackResult) => callback(payload)),
+  movieExtraClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("movieExtraClosed", (payload: PlaybackResult) => callback(payload)),
+
+  // Anime events
   animeEpisodeClosed: (callback: (payload: PlaybackResult & { animeId: number; episodeId: number }) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult & { animeId: number; episodeId: number }) => callback(payload)),
 } satisfies Window["electron"]);
 

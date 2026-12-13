@@ -20,6 +20,10 @@ import { Activity } from "../../database/schema/activity";
 import { MovieUnlisted } from "../../database/schema/movies-unlisted";
 import { deleteMovieUnlisted, getMovieUnlisted } from "../../database/services/movie-unlisted-db-service";
 import { Review } from "../../database/schema/review";
+import { EpisodeGroup } from "../../database/schema/episode-groups";
+import { getEpisodeGroups } from "../../database/services/episode-group-db-service";
+import { getEpisodes } from "../../database/services/episode-db-service";
+import { Episode } from "../../database/schema/episodes";
 
 export async function getMovies(update: boolean): Promise<Movie[]> {
   const TMDB_KEY = getConfig().tmdbApiKey;
@@ -37,10 +41,14 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   if (!movie) return undefined;
 
   const myReviews = getReviewsForMedia(id, movie.tmbdId || movie.id);
+  const extras = getEpisodes(eq(Episode.mediaId, id));
+  const episodeGroups = getEpisodeGroups(eq(EpisodeGroup.mediaId, id));
 
   if (!movie.tmbdId) return {
     movie,
     myReviews,
+    extras,
+    episodeGroups,
   }
 
   const tmdbId = movie.tmbdId;
@@ -88,12 +96,25 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   return {
     movie: movie,
     myReviews: myReviews,
+    extras: extras,
+    episodeGroups: episodeGroups,
     reviews: reviews.results ?? [],
     gallery: gallery,
     cast: cast,
     crew: crew,
     similar: similar,
   };
+}
+
+export async function getMovieExtraFiles(movieId: number): Promise<string[]> {
+  const movie = getMovieDB(eq(Movie.id, movieId));
+  if (!movie) throw new Error(`Movie with ID ${movieId} not found.`);
+  if (!movie.folder) return [];
+
+  const folder = formatMovieFolder(movie.folder, movie.root);
+  if (!folder) return [];
+
+  return folder.videoFiles.filter((file) => file !== movie.videoFile);
 }
 
 async function getMoviesFromFolder(): Promise<Movie[]> {
@@ -103,11 +124,8 @@ async function getMoviesFromFolder(): Promise<Movie[]> {
   await Promise.all(
     movieFolders.map((folder) =>
       limit(async () => {
-        try {
-          if (!getMovieDB(eq(Movie.folder, folder))) await addMovie(folder);
-        } catch (error) {
-          console.error(`Failed to process movie folder "${folder}":`, error);
-        }
+        try { if (!getMovieDB(eq(Movie.folder, folder))) await addMovie(folder); }
+        catch (error) { console.error(`Failed to process movie folder "${folder}":`, error); }
       }),
     ),
   );
@@ -149,13 +167,18 @@ export function formatMovieFolder(folder: string, root?: string | null): MovieFo
     files.filter((file) => extensions.includes(path.extname(file).toLowerCase()));
 
   const videoFiles = withExtension(VIDEO_EXTENSIONS);
-  if (videoFiles.length !== 1) return undefined;
+  const largestVideoFile = videoFiles.sort((a, b) => {
+    const aSize = fs.statSync(path.join(folderPath, a)).size;
+    const bSize = fs.statSync(path.join(folderPath, b)).size;
+    return bSize - aSize;
+  })[0];
 
   return {
     path: folderPath,
     root: root || MOVIES_FOLDER,
     name: folder,
-    videoFile: videoFiles[0],
+    videoFile: largestVideoFile,
+    videoFiles: videoFiles,
     subtitleFiles: withExtension(SUBTITLE_EXTENSIONS),
     torrentFiles: withExtension([".torrent"]),
   };
@@ -211,35 +234,28 @@ export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Par
   };
 }
 
+export function chooseLanguage(available: string[], preferred: string[], originalLanguage?: string): string {
+  for (let preferredLanguage of preferred) {
+    if (preferredLanguage === "original") preferredLanguage = originalLanguage || "";
+    const match = available.find((language) => language.split("-")[0] === preferredLanguage);
+    if (match) return match;
+  }
+  return available[0] || "";
+};
+
 export async function getMovieMetadata(folder: MovieFolder, originalLanguage?: string): Promise<Partial<Movie>> {
   const preferredAudioLanguages = getConfig().moviePreferences.audioLanguage || ["eng"];
   const preferredSubtitleLanguages = getConfig().moviePreferences.subtitleLanguage || ["eng"];
 
   let metadata: VideoMetadata | undefined;
 
-  try {
-    metadata = await getVideoMetadata(folder.path, folder.videoFile);
-  } catch (error) {
-    console.error(`Failed to get metadata for movie "${folder.name}":`, error);
-  }
+  try { metadata = await getVideoMetadata(folder.path, folder.videoFile); }
+  catch (error) { console.error(`Failed to get metadata for movie "${folder.name}":`, error); }
 
   const subtitleFiles: SubtitleFile[] = folder.subtitleFiles.map((file, index) => {
-    try {
-      return { file, language: `${getSubtitleLanguage(folder.path, file)}-${index + 1}` };
-    } catch (error) {
-      console.error(`Failed to read subtitle language for movie "${folder.name}" and subtitle file "${file}":`, error);
-      return { file, language: `und-${index + 1}` };
-    }
+    try { return { file, language: `${getSubtitleLanguage(folder.path, file)}-${index + 1}` }; }
+    catch (error) { return { file, language: `und-${index + 1}` }; }
   });
-
-  const chooseLanguage = (available: string[], preferred: string[]): string => {
-    for (let preferredLanguage of preferred) {
-      if (preferredLanguage === "original") preferredLanguage = originalLanguage || "";
-      const match = available.find((language) => language.split("-")[0] === preferredLanguage);
-      if (match) return match;
-    }
-    return available[0] || "";
-  };
 
   const audioLanguages = metadata?.audioLanguages || [];
   const subtitleLanguages = [...new Set([...subtitleFiles.map((item) => item.language), ...(metadata?.subtitleLanguages || [])])];
@@ -257,8 +273,8 @@ export async function getMovieMetadata(folder: MovieFolder, originalLanguage?: s
     audioLanguages: JSON.stringify(audioLanguages),
     subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
     filesize: metadata?.filesize || 0,
-    selectedAudioLanguage: chooseLanguage(audioLanguages, preferredAudioLanguages),
-    selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, preferredSubtitleLanguages),
+    selectedAudioLanguage: chooseLanguage(audioLanguages, preferredAudioLanguages, originalLanguage),
+    selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, preferredSubtitleLanguages, originalLanguage),
     ohash: metadata?.ohash || "",
   };
 }

@@ -4,8 +4,8 @@ export function useMarkAnimeEpisodeAsWatched() {
     const queryClient = useQueryClient();
 
     const { mutateAsync, isPending } = useMutation({
-        mutationFn: async ({ animeId, episodeId, tracking }: { animeId: number; episodeId: number; tracking: boolean }) => {
-            return await window.electron.markAnimeEpisodeAsWatched(animeId, episodeId, tracking);
+        mutationFn: async ({ episodeId, tracking }: { animeId: number; episodeId: number; tracking: boolean }) => {
+            return await window.electron.markAnimeEpisodeAsWatched(episodeId, tracking);
         },
         onSuccess: (_result, { animeId }) => {
             queryClient.invalidateQueries({ queryKey: ["animeList"] });

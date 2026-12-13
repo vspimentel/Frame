@@ -1,8 +1,7 @@
-import { AnimeEpisode } from "#types/anime";
 import { safeParse } from "#utils/common";
 import { Headphones, Languages, Video, type LucideIcon } from "lucide-react";
 import { SubtitleFile } from "../../../main/types/common";
-import { Resolution } from "#types/common";
+import { Episode, Resolution } from "#types/common";
 import { languageLabel } from "#utils/details";
 
 type BadgeVariant = "normal" | "warning" | "error";
@@ -34,7 +33,7 @@ const includesLanguage = (list: string[], lang: string) =>
     list.some(l => l.toLowerCase() === lang.toLowerCase());
 
 function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguage, selectedSubtitleLanguage }: {
-    episode?: AnimeEpisode | null;
+    episode: Episode;
     commonResolution: string;
     selectedAudioLanguage: string;
     selectedSubtitleLanguage: string;
@@ -42,9 +41,9 @@ function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguag
 
     const showSubtitles = selectedSubtitleLanguage !== "none";
 
-    if (!episode || !episode.filename) {
+    if (!episode.filename) {
         return (
-            <div className="flex min-w-0 flex-wrap gap-1.5" aria-label="Episode media metadata">
+            <div className="flex min-w-0 flex-wrap gap-1.5">
                 <MetaBadge
                     icon={Video}
                     label={"No data"}
@@ -85,7 +84,7 @@ function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguag
     const subtitleLabel = languageLabel(selectedSubtitleLanguage);
 
     return (
-        <div className="flex min-w-0 flex-wrap gap-1.5" aria-label="Episode media metadata">
+        <div className="flex min-w-0 flex-wrap gap-1.5">
             <MetaBadge
                 icon={Video}
                 label={resolution?.tag ?? "Unknown"}

@@ -100,14 +100,8 @@ export function buildEpisodeFileIndex(files: string[]): EpisodeFileIndex {
             index.unmatched.push(parsed.file);
             continue;
         }
-
-        if (parsed.season !== undefined) {
-            push(index.bySeasonNumber, seasonKey(parsed.season, parsed.number), parsed.file);
-        }
-
-        if (parsed.season !== 0) {
-            push(index.byNumber, parsed.number, parsed.file);
-        }
+        if (parsed.season !== undefined) push(index.bySeasonNumber, seasonKey(parsed.season, parsed.number), parsed.file);
+        if (parsed.season !== 0) push(index.byNumber, parsed.number, parsed.file);
     }
 
     return index;
@@ -124,12 +118,9 @@ export function findSubtitleFiles(index: EpisodeFileIndex, episodeNumber: number
     const subtitleFolderPath = path.join(folder.path, folder.subtitleFolder);
 
     const subtitleFiles = Array.from(results).map((file, index) => {
-        try {
-            return { file: file, language: `${getSubtitleLanguage(subtitleFolderPath, file)}-${index + 1}` };
-        } catch (error) {
-            console.error(`Failed to read subtitle language for movie "${folder.name}" and subtitle file "${file}":`, error);
-            return { file: file, language: `und-${index + 1}` };
-        }
+        try { return { file: file, language: `${getSubtitleLanguage(subtitleFolderPath, file)}-${index + 1}` }; }
+        catch (error) { return { file: file, language: `und-${index + 1}` }; }
     });
     return subtitleFiles;
 }
+

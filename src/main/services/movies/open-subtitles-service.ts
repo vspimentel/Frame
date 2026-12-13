@@ -28,9 +28,7 @@ export async function searchSubtitles(movieId: number, language: string): Promis
         },
     });
 
-    if (!response.ok) {
-        throw new Error(`OpenSubtitles request failed (${response.status} ${response.statusText})`);
-    }
+    if (!response.ok) throw new Error(`OpenSubtitles request failed (${response.status} ${response.statusText})`);
 
     const results: OpenSubtitlesSearchResult = await response.json();
 
@@ -77,15 +75,11 @@ export async function getSubtitleFile(fileId: number): Promise<SubtitleDownloadR
         };
     }
 
-    if (!response.ok) {
-        throw new Error(`Download link request failed (${response.status} ${response.statusText})`);
-    }
+    if (!response.ok) throw new Error(`Download link request failed (${response.status} ${response.statusText})`);
 
     const subtitleData = await fetch(data.link);
 
-    if (!subtitleData.ok) {
-        throw new Error(`Subtitle file download failed (${subtitleData.status} ${subtitleData.statusText})`);
-    }
+    if (!subtitleData.ok) throw new Error(`Subtitle file download failed (${subtitleData.status} ${subtitleData.statusText})`);
 
     try {
         const filename = await writeFileCache("subtitles", `${fileId}.srt`, await subtitleData.arrayBuffer());

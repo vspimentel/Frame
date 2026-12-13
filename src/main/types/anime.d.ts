@@ -1,4 +1,5 @@
 import { Anime, AnimeEpisode } from "#types/anime";
+import { EpisodeGroup } from "../database/schema/episode-groups";
 
 export type AnimeFolder = {
     path: string;
@@ -13,6 +14,7 @@ export type AnimeFolder = {
 export type AnimeDetails = {
     anime: Anime;
     myReviews: Review[];
+    episodeGroups: EpisodeGroup[];
     characters?: AnilistCharacter[];
     crew?: AnilistCrew[];
     reviews?: AnilistReview[];
@@ -35,4 +37,11 @@ export type AnimeMapping = {
     type: string | null;
     tmdbId: number | null;
     season: number | null;
+}
+
+export type AnimeSource = {
+    status: string | null;
+    episodes: number | null;
+    episodesWatched: number;
+    repeat: number;
 }

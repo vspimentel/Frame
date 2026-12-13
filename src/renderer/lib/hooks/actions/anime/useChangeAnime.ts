@@ -4,8 +4,8 @@ export function useChangeAnime() {
     const client = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ animeId, kitsuId }: { animeId: number; kitsuId: number }) => {
-            const result = await window.electron.changeAnime(animeId, kitsuId);
+        mutationFn: async ({ animeId, anilistId }: { animeId: number; anilistId: number }) => {
+            const result = await window.electron.changeAnime(animeId, anilistId);
 
             if (!result.success) throw new Error(result.message || "Failed to change anime");
 

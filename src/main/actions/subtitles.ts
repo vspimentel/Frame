@@ -21,13 +21,9 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
 
     const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
 
-    if (!media) {
-        return { success: false, message: "Media not found" };
-    }
+    if (!media) return { success: false, message: "Media not found" };
 
-    if (!media.root || !media.folder) {
-        return { success: false, message: "Media folder information is missing" };
-    }
+    if (!media.root || !media.folder) return { success: false, message: "Media folder information is missing" };
 
     const mediaFolderPath = path.resolve(media.root, media.folder);
 
@@ -59,45 +55,30 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
         return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` };
     }
 
-    if (type === "movie") {
-        return updateMovieFiles(mediaId);
-    } else if (type === "anime") {
-        return updateAnimeFiles(mediaId);
-    } else {
-        return { success: false, message: "Unsupported media type" };
-    }
+    if (type === "movie") return updateMovieFiles(mediaId);
+    else if (type === "anime") return updateAnimeFiles(mediaId);
+    else return { success: false, message: "Unsupported media type" };
 }
 
 export async function testSubtitle(mediaId: number, type: string, subtitleFileId: number): Promise<ResultResponse> {
     let result: SubtitleDownloadResult;
 
-    try {
-        result = await getSubtitleFile(subtitleFileId);
-    } catch (error) {
-        return { success: false, message: `Failed to obtain the subtitle file: ${error}` };
-    }
+    try { result = await getSubtitleFile(subtitleFileId); }
+    catch (error) { return { success: false, message: `Failed to obtain the subtitle file: ${error}` }; }
 
-    if (!result.filename) {
-        return { success: false, message: `Limit will reset in ${result.reset}.` };
-    }
+    if (!result.filename) return { success: false, message: `Limit will reset in ${result.reset}.` };
 
     const handlers = mediaHandlers[type as keyof typeof mediaHandlers];
     const media = handlers.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
 
-    if (!media) {
-        return { success: false, message: "Media not found." }
-    }
+    if (!media) return { success: false, message: "Media not found." }
 
-    if (!media.root || !media.folder || !media.videoFile) {
-        return { success: false, message: "Media folder or video file information is missing." };
-    }
+    if (!media.root || !media.folder || !media.videoFile) return { success: false, message: "Media folder or video file information is missing." };
 
     const root = path.resolve(media.root);
     const videoFilePath = path.resolve(root, media.folder, media.videoFile);
 
-    if (!videoFilePath.startsWith(root + path.sep)) {
-        return { success: false, message: "Invalid file path" };
-    }
+    if (!videoFilePath.startsWith(root + path.sep)) return { success: false, message: "Invalid file path" };
 
     const args: string[] = [videoFilePath];
 
@@ -124,45 +105,27 @@ export async function testSubtitle(mediaId: number, type: string, subtitleFileId
 export async function saveSubtitleFile(mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string): Promise<ResultResponse> {
     let result: SubtitleDownloadResult;
 
-    try {
-        result = await getSubtitleFile(subtitleFileId);
-    } catch (error) {
-        return { success: false, message: `Failed to obtain the subtitle file: ${error}` };
-    }
+    try { result = await getSubtitleFile(subtitleFileId) }
+    catch (error) { return { success: false, message: `Failed to obtain the subtitle file: ${error}` }; }
 
-    if (!result.filename) {
-        return { success: false, message: `Limit will reset in ${result.reset}.` };
-    }
+    if (!result.filename) return { success: false, message: `Limit will reset in ${result.reset}.` };
 
     const handlers = mediaHandlers[type as keyof typeof mediaHandlers];
     const media = handlers.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
 
-    if (!media) {
-        return { success: false, message: "Media not found." }
-    }
+    if (!media) return { success: false, message: "Media not found." }
 
-    if (!media.root || !media.folder) {
-        return { success: false, message: "Media folder information is missing." };
-    }
+    if (!media.root || !media.folder) return { success: false, message: "Media folder information is missing." };
 
     const root = path.resolve(media.root);
     const subtitleFilePath = path.resolve(root, media.folder, `${subtitleFileName}.srt`);
 
-    if (!subtitleFilePath.startsWith(root + path.sep)) {
-        return { success: false, message: "Invalid subtitle file path" };
-    }
+    if (!subtitleFilePath.startsWith(root + path.sep)) return { success: false, message: "Invalid subtitle file path" };
 
-    try {
-        await copyFile(result.filename, subtitleFilePath);
-    } catch (error) {
-        return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` };
-    }
+    try { await copyFile(result.filename, subtitleFilePath); }
+    catch (error) { return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` }; }
 
-    if (type === "movie") {
-        return updateMovieFiles(mediaId);
-    } else if (type === "anime") {
-        return updateAnimeFiles(mediaId);
-    } else {
-        return { success: false, message: "Unsupported media type" };
-    }
+    if (type === "movie") return updateMovieFiles(mediaId);
+    else if (type === "anime") return updateAnimeFiles(mediaId);
+    else return { success: false, message: "Unsupported media type" };
 }

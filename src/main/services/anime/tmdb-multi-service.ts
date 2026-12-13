@@ -1,12 +1,6 @@
-import { TMDBMovieSearch, TMDBMultiResult, TMDBMultiSearch } from "../../types/tmdb";
+import { TMDBMultiResult, TMDBMultiSearch } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
 import { getConfig } from "../config-service";
-
-
-const config = getConfig();
-
-const TMDB_API_KEY = config.tmdbApiKey;
-
 
 const queue = createRequestQueue({
     intervalMs: 0,

@@ -45,9 +45,7 @@ async function TMDBRequest<T>(url: string): Promise<T> {
         },
     });
 
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
+    if (!response.ok) throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
 
     const data = await response.json() as T;
 
@@ -152,9 +150,7 @@ export async function findByExternalId(externalId: number, source: string): Prom
     const results = await TMDBSerializedRequest<TMDBExternalSearch>(url);
 
     for (const key in results) {
-        if (results[key].length > 0) {
-            return results[key][0];
-        }
+        if (results[key].length > 0) return results[key][0];
     }
 
     return null;

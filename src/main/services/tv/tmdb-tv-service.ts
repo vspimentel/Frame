@@ -44,9 +44,7 @@ async function TMDBRequest<T>(url: string): Promise<T> {
         },
     });
 
-    if (!response.ok) {
-        throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
-    }
+    if (!response.ok) throw new Error(`TMDB request failed (${response.status} ${response.statusText})`);
 
     const data = await response.json() as T;
 

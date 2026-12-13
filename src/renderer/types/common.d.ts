@@ -1,5 +1,5 @@
 import { AnimeEpisode } from "./anime";
-import { Movie } from "./movies";
+import { Movie, MovieExtra } from "./movies";
 
 export type AppConfig = {
     tmdbApiKey: string;
@@ -36,16 +36,46 @@ type Resolution = {
     tag: string
 };
 
+export type MediaMetadata = {
+    filesize: number;
+    extension: string | null;
+    resolution: Resolution;
+    videoCodec: string | null;
+    audioCodecs: string[];
+    audioLanguage: string;
+    subtitleLanguage: string;
+}
+
 export type Media =
     | Movie
     | MovieUnlisted
     | Anime
     | AnimeUnlisted
 
-
 export type MediaListed =
     | Movie
     | Anime
 
-export type Episode =
-    | AnimeEpisode
+export type Episode = {
+    id: number;
+    mediaId: number;
+    type: string,
+    filename: string | null,
+    filesize: number | null,
+    resolution: string | null,
+    videoCodec: string | null,
+    audioCodecs: string | null,
+    audioLanguages: string | null,
+    subtitleLanguages: string | null,
+    subtitleFiles: string | null,
+    ohash: string | null,
+    lastPlaytime: number | null,
+    lastWatched: string | null,
+    number: number | null,
+    description: string | null,
+    airDate: string | null,
+    title: string | null,
+    duration: number | null,
+    thumbnail: string | null,
+    groupId: number | null,
+}

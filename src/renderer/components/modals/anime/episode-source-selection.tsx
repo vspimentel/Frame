@@ -15,6 +15,7 @@ import { formatDateShort, showToast } from "#utils/common";
 import { useGetTvEpisodeGroup } from "#hooks/services/tv/useGetTvShowEpisodeGroupEpisodes";
 import { useGetLocalEpisodeFiles } from "#hooks/services/anime/useGetLocalEpisodeFiles";
 import { useChangeAnimeEpisodeSource } from "#hooks/actions/anime/useChangeAnimeEpisodeSource";
+import EpisodeRangePanel from "#components/anime/episode-selector";
 
 const TMDBFallback = ({ onChoose }: { onChoose: () => void }) => {
     return (
@@ -62,100 +63,13 @@ const sourceTabs: { id: string; label: string; icon: LucideIcon }[] = [
     { id: "files", label: "Local files", icon: FolderOpen },
 ];
 
-const EpisodeRangePanel = ({ seasonName, episodes, onBack, backLabel, selectedEpisodes, onToggleEpisode, onSelectRange }: {
-    seasonName: string;
-    episodes: TMDBEpisode[];
-    onBack: () => void;
-    backLabel: string;
-    selectedEpisodes: Record<string, boolean>;
-    onToggleEpisode: (episodeKey: string) => void;
-    onSelectRange: (episodes: TMDBEpisode[], start: number, end: number) => void;
-}) => {
-    const [rangeStart, setRangeStart] = useState("1");
-    const [rangeEnd, setRangeEnd] = useState(String(episodes.length));
-
-    useEffect(() => {
-        onSelectRange(episodes, 1, episodes.length);
-    }, [episodes]);
-
-    return (
-        <div>
-            <Button
-                variant="ghost"
-                size="sm"
-                onClick={onBack}
-                className="mb-3 -ml-2 h-8 gap-1.5 rounded-lg px-2 text-xs text-white/50 hover:bg-white/8 hover:text-white"
-            >
-                <ArrowLeft size={14} /> {backLabel}
-            </Button>
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <p className="text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/55">Episode list</p>
-                    <h3 className="mt-1 text-lg font-medium text-white/85">{seasonName}</h3>
-                </div>
-                <div className="grid w-full grid-cols-2 gap-2 sm:w-64">
-                    <Field>
-                        <FieldLabel htmlFor="episode-range-from">From episode</FieldLabel>
-                        <Input
-                            type="number"
-                            min={1} max={episodes.length}
-                            value={rangeStart}
-                            onChange={(event) => {
-                                const value = event.target.value;
-                                setRangeStart(value);
-                                onSelectRange(episodes, Number(value) || 1, Number(rangeEnd) || episodes.length);
-                            }}
-                            className="h-8 border-white/10 bg-white/4 text-xs text-white/80"
-                        />
-                    </Field>
-                    <Field>
-                        <FieldLabel htmlFor="episode-range-to">To episode</FieldLabel>
-                        <Input
-                            type="number"
-                            min={1} max={episodes.length}
-                            value={rangeEnd}
-                            onChange={(event) => {
-                                const value = event.target.value;
-                                setRangeEnd(value);
-                                onSelectRange(episodes, Number(rangeStart) || 1, Number(value) || episodes.length);
-                            }}
-                            className="h-8 border-white/10 bg-white/4 text-xs text-white/80"
-                        />
-                    </Field>
-                </div>
-            </div>
-            <div className="space-y-1">
-                {episodes.map((episode) => {
-                    const episodeKey = String(episode.id);
-                    const selected = Boolean(selectedEpisodes[episodeKey]);
-                    return (
-                        <div key={episodeKey} className={`flex min-w-0 items-center gap-3 rounded-lg border px-3 py-2 transition-colors ${selected ? "border-cyan-100/25 bg-cyan-100/[0.07]" : "border-white/6 bg-white/2.5 hover:bg-white/4.5"}`}>
-                            <Checkbox checked={selected} onCheckedChange={() => onToggleEpisode(episodeKey)} />
-                            <label htmlFor={episodeKey} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                                <span className="w-7 shrink-0 text-xs tabular-nums text-white/35">{String(episode.episode_number).padStart(2, "0")}</span>
-                                <span className="min-w-0 flex-1 truncate text-xs text-white/75" title={episode.name}>{episode.name}</span>
-                                <span className="hidden shrink-0 items-center gap-1 text-[10px] text-white/35 sm:inline-flex">
-                                    <CalendarDays size={11} /> {formatDateShort(episode.air_date)}
-                                </span>
-                                <span className="hidden shrink-0 items-center gap-1 text-[10px] text-white/35 sm:inline-flex">
-                                    <Clock3 size={11} />{episode.runtime} min
-                                </span>
-                            </label>
-                        </div>
-                    );
-                })}
-            </div>
-        </div>
-    );
-}
 
 export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, anime }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime }) {
-    const [format, setFormat] = useState(anime.format);
     const [tmdbMatch, setTmdbMatch] = useState({ tmdbId: anime.tmdbId, tmdbTitle: anime.tmdbTitle });
 
     const { data: seasons, isLoading: seasonsLoading } = useGetTvSeasons(tmdbMatch.tmdbId || 0);
     const { data: episodeGroups, isLoading: groupsLoading } = useGetTvEpisodeGroups(tmdbMatch.tmdbId || 0);
-    const { data: localVideoFiles, isLoading: localFilesLoading } = anime.folder ? useGetLocalEpisodeFiles(anime.id) : { data: null, isLoading: false };
+    const { data: localVideoFiles, isLoading: localFilesLoading } = anime.folder ? useGetLocalEpisodeFiles(anime.id) : { data: [], isLoading: false };
 
     const [activeTab, setActiveTab] = useState<string>("seasons");
 
@@ -197,7 +111,6 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
     useEffect(() => {
         if (!localVideoFiles) return;
-
         setLocalFileTitles(() =>
             Object.fromEntries(localVideoFiles.map((file) => [file, file.split(".").slice(0, -1).join(".")]))
         );
@@ -224,7 +137,6 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
         ? Object.values(selectedLocalFiles).filter(Boolean).length
         : Object.values(selectedEpisodes).filter(Boolean).length;
 
-
     const canSaveSelection = !anime.anilistId || selectedEpisodeCount === anime.episodes;
     const changeAnimeEpisodeSource = useChangeAnimeEpisodeSource();
 
@@ -240,6 +152,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
             data = {
                 type: "season",
+                tmdbId: tmdbMatch.tmdbId,
                 season: selectedSeason?.season_number,
                 episodes,
             }
@@ -273,7 +186,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
             const jsonData = JSON.stringify(data);
             const result = await changeAnimeEpisodeSource.mutateAsync({ animeId: anime.id, data: jsonData });
             showToast({
-                title: "Local image selected",
+                title: "Episode source updated",
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
@@ -281,7 +194,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
 
         } catch (error) {
             showToast({
-                title: "Local image not selected",
+                title: "Episode source was not updated",
                 message: error instanceof Error ? error.message : "An unexpected error occurred",
                 type: "error",
             });
@@ -298,27 +211,28 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                         <Film size={15} /> Episode sources
                     </div>
                     <DialogTitle className="text-xl font-light tracking-tight">Review episode list</DialogTitle>
-                    <DialogDescription className="mt-1 text-sm text-white/45">Choose episode information for <span className="text-white/75">{anime.title || anime.folder || "Untitled anime"}</span></DialogDescription>
-                    {tmdbMatch.tmdbId && (
+                    <DialogDescription className="mt-1 text-sm text-white/45">
+                        Choose episode information for <span className="text-white/75">{anime.title || anime.folder || "Untitled anime"}</span>
+                    </DialogDescription>
+                    {tmdbMatch.tmdbId ? (
                         <p className="mt-1 text-xs text-white/40">
-                            TMDB images for{" "}
-                            <span className="pr-1 text-white/70">{tmdbMatch.tmdbTitle || anime.title}</span>
-                            <span>·</span>{" "}
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="xs"
-                                onClick={() => setOpenTMDBSelection(true)}
-                                className="h-auto rounded-sm px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100"
-                            >
+                            TMDB episodes for <span className="text-white/70">{tmdbMatch.tmdbTitle || anime.title}</span>{" "}
+                            <Button type="button" variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
                                 Choose another TMDB entry
+                            </Button>
+                        </p>
+                    ) : (
+                        <p className="mt-1 text-xs text-white/40">
+                            No TMDB entry assigned ·{" "}
+                            <Button type="button" variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
+                                Choose a TMDB entry
                             </Button>
                         </p>
                     )}
                 </DialogHeader>
 
                 <div className="flex min-h-0 flex-col overflow-hidden">
-                    <div role="tablist" aria-label="Episode sources" className="grid shrink-0 grid-cols-3 gap-2 border-b border-white/8 px-5 py-2 md:px-6">
+                    <div role="tablist" className="grid shrink-0 grid-cols-3 gap-2 border-b border-white/8 px-5 py-2 md:px-6">
                         {sourceTabs.map(({ id, label, icon: Icon }) => (
                             <Button
                                 key={id}
@@ -568,7 +482,8 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                                 );
                                             })}
                                         </div>
-                                    </div>) : (
+                                    </div>
+                                ) : (
                                     <EmptyResultsFallback title="No video files found" description="There are no local episode files available to select." />
                                 )}
                             </>
@@ -595,9 +510,8 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                     onOpenChange={setOpenTMDBSelection}
                     onClose={() => setOpenTMDBSelection(false)}
                     anime={anime}
-                    onAnimeSelected={(tmdbId, tmdbTitle, format) => {
+                    onAnimeSelected={(tmdbId, tmdbTitle) => {
                         setTmdbMatch({ tmdbId, tmdbTitle });
-                        setFormat(format);
                     }}
                 />
             )}

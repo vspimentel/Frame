@@ -170,7 +170,7 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                 <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] overflow-hidden md:grid-cols-[minmax(0,1fr)_240px] md:grid-rows-1">
                     <div className="soft-scrollbar min-h-0 space-y-6 overflow-y-auto p-5 md:p-6">
                         {isLoading ? (
-                            <section aria-label="Loading posters" className="animate-pulse">
+                            <section className="animate-pulse">
                                 <div className="mb-3 h-4 w-28 rounded bg-white/8" />
                                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                                     {Array.from({ length: 12 }, (_, index) => (

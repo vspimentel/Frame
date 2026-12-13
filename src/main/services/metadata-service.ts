@@ -82,11 +82,8 @@ export async function getVideoMetadata(folder: string, videoFile: string): Promi
     let ohashValue: string = "";
 
     if (subtitleLanguages.length === 0 || !preferredSubtitleLanguages.some(lang => subtitleLanguages.includes(lang))) {
-        try {
-            ohashValue = ohash(filePath);
-        } catch (error) {
-            throw new Error(`Failed to compute ohash for file "${filePath}": ${error}`);
-        }
+        try { ohashValue = ohash(filePath); }
+        catch (error) { throw new Error(`Failed to compute ohash for file "${filePath}": ${error}`); }
     }
 
     return {
@@ -203,11 +200,8 @@ export function trackVLC(child: ChildProcess, port: number, password: string, st
                 lastTime = status.time;
                 onProgress(lastTime, length);
             }
-        } catch (error) {
-            if (!closed) console.warn("Failed to fetch VLC status:", (error as Error).message);
-        } finally {
-            if (!closed) timer = setTimeout(poll, 1000);
-        }
+        } catch (error) { if (!closed) console.warn("Failed to fetch VLC status:", (error as Error).message); }
+        finally { if (!closed) timer = setTimeout(poll, 1000); }
     };
 
     timer = setTimeout(poll, 1000);

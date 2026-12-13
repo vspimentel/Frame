@@ -150,9 +150,23 @@ export type AnilistListEntry = {
     repeat?: number;
     updatedAt?: number;
     createdAt: number;
+    status: string;
 }
 
 export type AnilistImportResult = {
     importedActivities: number;
     importedEntries: number
+};
+
+export type AnilistProgressSource = {
+    status: string | null;
+    episodes: number | null;
+    episodesWatched: number | null;
+    repeated: number | null;
+};
+
+export type AnilistProgressUpdate = {
+    status: string;
+    progress: number;
+    repeat: number
 };

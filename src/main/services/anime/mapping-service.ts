@@ -32,14 +32,10 @@ export async function loadMapping(): Promise<Record<number, AnimeMapping> | unde
     index = await readSafeCache<Record<number, AnimeMapping>>('anime-mapping', INDEX);
     if (index) return index;
 
-    try {
-        index = await buildIndex();
-    } catch (err) {
-        try {
-            index = JSON.parse(await fs.readFile(INDEX, 'utf-8'));
-        } catch {
-            throw err;
-        }
+    try { index = await buildIndex(); }
+    catch (err) {
+        try { index = JSON.parse(await fs.readFile(INDEX, 'utf-8')); }
+        catch { throw err; }
     }
     return index;
 }

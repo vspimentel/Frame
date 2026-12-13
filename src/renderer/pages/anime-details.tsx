@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, FileText, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2, Pencil, Trash2, Plus } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -8,7 +8,7 @@ import { useGetAnimeDetails } from "#hooks/services/anime/useGetAnimeDetails";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
-import { formatDate, formatDateShort, formatMinutes, formatSeconds, getLanguageName, safeParse, showToast } from "#utils/common";
+import { formatDate, formatDateShort, formatMinutes, formatSeconds, safeParse, showToast } from "#utils/common";
 import DOMPurify from "dompurify";
 import AnimePosterSelectionModal from "#components/modals/anime/poster-selection";
 import AnimeBackgroundSelectionModal from "#components/modals/anime/background-selection";
@@ -16,7 +16,6 @@ import AnimeEpisodeSourceSelectionModal from "#components/modals/anime/episode-s
 import { ANIME_SEASONS_LABELS } from "#utils/constants";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { DownloadSource, PlaybackResult, SubtitleFile } from "../../main/types/common";
-import type { AnimeEpisode } from "#types/anime";
 import { useMarkAnimeEpisodeAsWatched } from "#hooks/actions/anime/useMarkAnimeEpisodeAsWatched";
 import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
 import { useGetAnimeEpisodes } from "#hooks/services/anime/useGetAnimeEpisodes";
@@ -25,12 +24,14 @@ import { AnilistCharacter, AnilistCrew, AnilistRecommendation, AnilistReview } f
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
 import { useUpdateAnimeFiles } from "#hooks/actions/anime/useUpdateAnimeFiles";
-import EpisodeStreamMetadata from "#components/tv/episode-metadata";
 import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, getExtension, mostFrequent, toLanguageItem } from "#utils/details";
-import { Resolution } from "#types/common";
+import { Episode, Resolution } from "#types/common";
 import SourcesListModal from "#components/modals/movies/sources-list";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
+import AnimeExtraSelectionModal from "#components/modals/anime/anime-extra-selection";
+import EpisodeCard from "#components/tv/episode-card";
+import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -38,7 +39,7 @@ const AnimeDetailsPage = () => {
     const { animeId } = useParams();
     const [searchParams] = useSearchParams();
 
-    const { data: animeDetails, isLoading, error } = useGetAnimeDetails(animeId ? parseInt(animeId) : 0);
+    const { data: animeDetails, isLoading, error } = useGetAnimeDetails(parseInt(animeId || "0"));
 
     const anime = animeDetails?.anime;
 
@@ -59,12 +60,18 @@ const AnimeDetailsPage = () => {
     const { data: episodes, isLoading: isLoadingEpisodes } = useGetAnimeEpisodes(animeId ? parseInt(animeId) : 0);
 
     const mediaInfo = useMemo(() => {
+        const mainEpisodes = episodes?.filter(ep => !ep.groupId) || [];
         const available = (episodes ?? []).filter(ep => !!ep.filename);
 
-        const movieEpisode = isMovie ? available[0] : undefined;
-        const movieProgress = movieEpisode?.duration && movieEpisode.duration > 0 && movieEpisode.lastPlaytime
-            ? Math.min(100, Math.round((movieEpisode.lastPlaytime / movieEpisode.duration) * 100))
+        const movieEpisode = isMovie ? available.find(ep => !ep.groupId) : undefined;
+        const movieProgress = movieEpisode && anime?.duration && anime.duration > 0 && movieEpisode.lastPlaytime
+            ? Math.min(100, Math.round(((movieEpisode.lastPlaytime / 60) / anime.duration) * 100))
             : 0;
+
+        const episodeGroups = animeDetails?.episodeGroups.map(group => ({
+            ...group,
+            episodes: episodes?.filter(ep => ep.groupId === group.id) || []
+        })) || [];
 
         const audioLanguages = mostFrequent(available.map(ep => ep.audioLanguages || "[]"));
         const subtitleLanguages = mostFrequent(available.map(ep => ep.subtitleLanguages || "[]"));
@@ -76,6 +83,8 @@ const AnimeDetailsPage = () => {
 
         return {
             movieEpisode,
+            mainEpisodes,
+            episodeGroups,
             movieProgress,
             availableCount: available.length,
             filesize: available.reduce((acc, ep) => acc + (ep.filesize ?? 0), 0),
@@ -85,32 +94,14 @@ const AnimeDetailsPage = () => {
             audioCodecs: safeParse<string[]>(mostFrequent(available.map(ep => ep.audioCodecs || "[]")), []),
             audioLanguagesItems: parsedAudio.map(toLanguageItem),
             subtitleLanguagesItems: buildSubtitleItems(parsedSubtitle, parsedSubtitleFiles),
-            hasEpisodeListMismatch: !isMovie && (episodes?.length === 0 || (anime?.episodes != null && anime.episodes !== episodes?.length)),
+            hasEpisodeListMismatch: !isMovie && (episodes?.length === 0 || (anime?.episodes != null && anime.episodes !== mainEpisodes?.length)),
         };
     }, [episodes, isMovie, anime?.episodes]);
 
-    const {
-        movieEpisode,
-        movieProgress,
-        filesize,
-        extension,
-        resolution,
-        availableCount,
-        videoCodec,
-        audioCodecs,
-        audioLanguagesItems,
-        subtitleLanguagesItems,
-        hasEpisodeListMismatch
-    } = mediaInfo;
+    const { movieEpisode, mainEpisodes, episodeGroups, movieProgress, filesize, extension, resolution, availableCount, videoCodec, audioCodecs, audioLanguagesItems, subtitleLanguagesItems, hasEpisodeListMismatch } = mediaInfo;
 
-    useEffect(() => {
-        if (!anime) return;
-        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
-        setAudioLanguage(anime.selectedAudioLanguage || "");
-    }, [anime]);
-
-    const [playingEpisode, setPlayingEpisode] = useState<AnimeEpisode | null>(null);
-    const [finishedEpisode, setFinishedEpisode] = useState<AnimeEpisode | null>(null);
+    const [playingEpisode, setPlayingEpisode] = useState<Episode | null>(null);
+    const [finishedEpisode, setFinishedEpisode] = useState<Episode | null>(null);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
@@ -126,7 +117,9 @@ const AnimeDetailsPage = () => {
 
         if (episodeToPlay) {
             setPlayingEpisode(episodeToPlay);
-            const continueAnswer = await continuePlayingAsk();
+            const continueAnswer = episodeToPlay.lastPlaytime && episodeToPlay.lastPlaytime > 0
+                ? await continuePlayingAsk()
+                : false;
             handlePlayEpisode(episodeToPlay, continueAnswer === "continue");
         }
     }
@@ -155,15 +148,17 @@ const AnimeDetailsPage = () => {
         }
     }
 
-    const handlePlayEpisode = async (episode: AnimeEpisode, continuePlaying: boolean) => {
+    const handlePlayEpisode = async (episode: Episode, continuePlaying: boolean) => {
         if (!anime || !episodes) return;
 
         let trackingAnswer: string | null = null;
+        const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
 
-        if ((episode.number || 0) > anime.episodesWatched + 1) {
-            trackingAnswer = await trackingAsk();
-        }
+        const isSkippingEpisode = group
+            ? (episode.number || 0) > group.episodesWatched + 1
+            : (episode.number || 0) > anime.episodesWatched + 1;
 
+        if (isSkippingEpisode) trackingAnswer = await trackingAsk();
         setPlayingEpisode(episode);
 
         if (trackingAnswer === "mark-watched") {
@@ -181,7 +176,7 @@ const AnimeDetailsPage = () => {
             .find((file: SubtitleFile) => file.language === subtitleLanguage)?.file || null : null;
 
         try {
-            const result = await window.electron.playAnimeEpisode(anime.id, episode.id, subtitleFile || subtitleLanguage, audioLanguage, continuePlaying);
+            const result = await window.electron.playAnimeEpisode(episode.id, subtitleFile || subtitleLanguage, audioLanguage, continuePlaying);
             if (!result.success) {
                 setPlayingEpisode(null);
                 showToast({
@@ -240,7 +235,7 @@ const AnimeDetailsPage = () => {
         }
     };
 
-    const [episodeForThumbnailSelection, setEpisodeForThumbnailSelection] = useState<AnimeEpisode | null>(null);
+    const [episodeForThumbnailSelection, setEpisodeForThumbnailSelection] = useState<Episode | null>(null);
 
     const handleOpenFolder = async () => {
         if (!anime || !anime.folder) return;
@@ -252,14 +247,35 @@ const AnimeDetailsPage = () => {
         });
     }
 
-    const [audioLanguage, setAudioLanguage] = useState<string>("");
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+    const addAnimeFolder = useAddAnimeFolder();
 
-    useEffect(() => {
+    const handleAddAnimeFolder = async () => {
         if (!anime) return;
-        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
-        setAudioLanguage(anime.selectedAudioLanguage || "");
-    }, [anime]);
+        const folder = await window.electron.selectDirectory("anime");
+        if (!folder) {
+            showToast({
+                title: "Folder not selected",
+                message: "No folder was selected or the selected folder is invalid.",
+                type: "error",
+            });
+            return;
+        }
+        try {
+            const result = await addAnimeFolder.mutateAsync({ animeId: anime.id, folderPath: folder });
+            showToast({
+                title: "Folder added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Folder not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
 
     const updateFiles = useUpdateAnimeFiles();
 
@@ -280,6 +296,17 @@ const AnimeDetailsPage = () => {
             });
         }
     }
+
+    const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+
+    useEffect(() => {
+        if (!anime) return;
+        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
+        setAudioLanguage(anime.selectedAudioLanguage || "");
+    }, [anime]);
+
+    const animeMetadata = { filesize, extension, resolution, videoCodec, audioCodecs, audioLanguage, subtitleLanguage };
 
     const subtitleInputRef = useRef<HTMLInputElement>(null);
 
@@ -320,6 +347,7 @@ const AnimeDetailsPage = () => {
 
     const [openPosterSelection, setOpenPosterSelection] = useState(false);
     const [openEpisodeSourceSelection, setOpenEpisodeSourceSelection] = useState(false);
+    const [openExtraSelection, setOpenExtraSelection] = useState(false);
 
     const handleOpenPosterSelection = () => {
         setOpenPosterSelection(true);
@@ -489,6 +517,7 @@ const AnimeDetailsPage = () => {
                                     ) : (
                                         <Button
                                             type="button" variant="ghost"
+                                            onClick={handleAddAnimeFolder}
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Select folder
@@ -538,352 +567,399 @@ const AnimeDetailsPage = () => {
                 </ContextMenuContent>
             </ContextMenu>
             <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:auto-rows-min">
-                <div className="contents">
-                    <section className={`rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1 ${isMovie ? "flex h-full flex-col" : ""}`}>
-                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-4">
-                            <div>
-                                <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
-                                    {isMovie ? <MonitorPlay size={15} className="text-cyan-100/70" /> : <ListVideo size={15} className="text-cyan-100/70" />}
-                                    {isMovie ? "Feature film" : "Episodes list"}
-                                </h2>
-                                <p className="mt-1 text-[11px] text-white/35">
-                                    {isMovie ? "Playback information" : `${anime.episodes} episodes`}
-                                </p>
-                            </div>
-                            {!isLoadingEpisodes && !hasEpisodeListMismatch && (
-                                <div className="flex shrink-0 items-center gap-2">
-                                    {!isMovie &&
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            onClick={() => setOpenEpisodeSourceSelection(true)}
-                                            className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
-                                        >
-                                            <Link2 size={13} /> Change source
-                                        </Button>
-                                    }
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
-                                    >
-                                        <FilePlus2 size={13} /> Add section
-                                    </Button>
-                                </div>
-                            )}
+                <section className={`rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6 lg:col-start-1 lg:row-start-1 ${isMovie ? "flex h-full flex-col" : ""}`}>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-4">
+                        <div>
+                            <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
+                                {isMovie
+                                    ? <Video size={15} className="text-cyan-100/70" />
+                                    : <ListVideo size={15} className="text-cyan-100/70" />
+                                }
+                                {isMovie
+                                    ? "Feature film"
+                                    : "Episodes list"
+                                }
+                            </h2>
+                            <p className="mt-1 text-[11px] text-white/35">
+                                {isMovie
+                                    ? "Movie and extras"
+                                    : `${anime.episodes} episodes`
+                                }
+                            </p>
                         </div>
-                        {isLoadingEpisodes ? (
-                            <div className="flex h-155 max-h-155 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/2.5 text-center">
-                                <LoaderCircle size={20} className="animate-spin text-cyan-100/65" />
-                                <p className="text-xs text-white/45">Loading episodes...</p>
-                            </div>
-                        ) : hasEpisodeListMismatch ? (
-                            <div className="flex h-155 max-h-155 flex-col items-center justify-center rounded-2xl border border-white/8 bg-white/2.5 px-6 text-center">
-                                <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60">
-                                    <ListVideo size={20} />
-                                </div>
-                                <h3 className="text-sm font-medium text-white/80">
-                                    {episodes && episodes.length === 0 ? "No episodes registered" : "Episode list needs review"}
-                                </h3>
-                                <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-white/40">
-                                    {episodes && episodes.length === 0
-                                        ? anime.episodes
-                                            ? `No episodes are registered for this entry. The anime data indicates ${anime.episodes} episodes.`
-                                            : "No episodes are registered for this entry yet. Choose a source to build its episode list."
-                                        : `The anime data indicates ${anime.episodes} episodes, but ${episodes?.length} are currently listed.`}
-                                </p>
+                        {!isMovie && !isLoadingEpisodes && !hasEpisodeListMismatch && (
+                            <div className="flex shrink-0 items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setOpenExtraSelection(true)}
+                                    className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
+                                >
+                                    <Plus size={13} /> Add extras
+                                </Button>
                                 <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => setOpenEpisodeSourceSelection(true)}
-                                    className="mt-4 gap-2 rounded-lg border border-white/10 bg-white/5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+                                    className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
                                 >
-                                    Review episode sources
+                                    <Link2 size={13} /> Change source
                                 </Button>
                             </div>
-                        ) : (
-                            isMovie && movieEpisode ? (
-                                <div className="flex flex-1 flex-col">
-                                    <ContextMenu>
-                                        <ContextMenuTrigger className="relative block min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left">
-                                            {movieEpisode.thumbnail || anime.backdrop
-                                                ? <img src={movieEpisode.thumbnail || anime.backdrop || undefined} alt={`${anime.title} thumbnail`} className="absolute inset-0 size-full object-cover" />
-                                                : <div className="absolute inset-0 bg-gray-800" />
-                                            }
-                                            <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-black/25" />
-                                            <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
-                                                Feature film
-                                            </span>
-                                            <Button type="button" variant="ghost" size="icon" aria-label="Play movie" className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white">
-                                                <Play size={22} fill="currentColor" />
-                                            </Button>
-                                            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-4 p-5 md:p-6">
+                        )}
+                    </div>
+                    {isLoadingEpisodes ? (
+                        <div className="flex h-155 max-h-155 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/2.5 text-center">
+                            <LoaderCircle size={20} className="animate-spin text-cyan-100/65" />
+                            <p className="text-xs text-white/45">Loading episodes...</p>
+                        </div>
+                    ) : hasEpisodeListMismatch ? (
+                        <div className="flex h-155 max-h-155 flex-col items-center justify-center rounded-2xl border border-white/8 bg-white/2.5 px-6 text-center">
+                            <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60">
+                                <ListVideo size={20} />
+                            </div>
+                            <h3 className="text-sm font-medium text-white/80">
+                                {episodes && episodes.length === 0 ? "No episodes registered" : "Episode list needs review"}
+                            </h3>
+                            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-white/40">
+                                {episodes && episodes.length === 0
+                                    ? anime.episodes
+                                        ? `No episodes are registered for this entry. The anime data indicates ${anime.episodes} episodes.`
+                                        : "No episodes are registered for this entry yet. Choose a source to build its episode list."
+                                    : `The anime data indicates ${anime.episodes} episodes, but ${episodes?.length} are currently listed.`}
+                            </p>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setOpenEpisodeSourceSelection(true)}
+                                className="mt-4 gap-2 rounded-lg border border-white/10 bg-white/5 text-xs text-white/70 hover:bg-white/10 hover:text-white"
+                            >
+                                Review episode sources
+                            </Button>
+                        </div>
+                    ) : isMovie && movieEpisode ? (
+                        <div className="flex flex-1 flex-col">
+                            <ContextMenu>
+                                <ContextMenuTrigger className="relative block min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left">
+                                    {movieEpisode.thumbnail || anime.backdrop
+                                        ? <img src={movieEpisode.thumbnail || anime.backdrop || undefined} className="absolute inset-0 size-full object-cover" />
+                                        : <div className="absolute inset-0 bg-gray-800" />
+                                    }
+                                    <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-black/25" />
+                                    <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
+                                        Feature film
+                                    </span>
+                                    <Button
+                                        type="button" variant="ghost" size="icon"
+                                        onClick={() => handlePlayEpisode(movieEpisode, false)}
+                                        className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white"
+                                    >
+                                        <Play size={22} fill="currentColor" />
+                                    </Button>
+                                    <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/70 to-transparent p-4 pt-10 md:p-5 md:pt-12">
+                                        <div>
+                                            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="mb-1 text-[10px] font-medium uppercase tracking-[.16em] text-cyan-100/70">Movie file</p>
-                                                    <h3 className="truncate text-lg font-medium text-white/90 md:text-xl">{movieEpisode.title || anime.title}</h3>
-                                                    <p className="mt-1 truncate text-xs text-white/55">{movieEpisode.filename || "Main feature"}</p>
+                                                    <h3 className="truncate text-sm font-medium text-white/90 md:text-base">{movieEpisode.title || anime.title}</h3>
+                                                    <p className="mt-0.5 truncate text-[10px] text-white/50">{movieEpisode.filename || "Main feature"}</p>
                                                 </div>
-                                                <span className="shrink-0 rounded-lg border border-white/15 bg-black/45 px-3 py-2 text-xs tabular-nums text-white/75 backdrop-blur-sm">
-                                                    <Clock3 size={13} className="mr-1.5 inline text-cyan-100/70" />{formatMinutes(movieEpisode.duration ?? anime.duration ?? 0)}
+                                                <span className="shrink-0 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] tabular-nums text-white/75 backdrop-blur-sm">
+                                                    <Clock3 size={11} className="mr-1 inline text-cyan-100/70" />{formatMinutes(movieEpisode.duration ?? anime.duration ?? 0)}
                                                 </span>
                                             </div>
-                                        </ContextMenuTrigger>
-                                        <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
-                                            <ContextMenuItem
-                                                onClick={() => setEpisodeForThumbnailSelection(movieEpisode)}
-                                                className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                                            >
-                                                Change thumbnail image
-                                            </ContextMenuItem>
-                                        </ContextMenuContent>
-                                    </ContextMenu>
-                                    <div className="mt-3 rounded-xl border border-white/8 bg-black/20 p-4 md:px-5">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
-                                                <Clock3 size={14} className="text-cyan-100/65" /> Playback progress
-                                            </h3>
-                                            <span className="rounded-md border border-cyan-100/10 bg-cyan-100/5 px-2 py-1 text-[10px] text-cyan-100/65">
-                                                {finishedEpisode || !!movieEpisode.lastWatched ? "Completed" : movieEpisode.lastPlaytime ? "Resume available" : "Not started"}
-                                            </span>
-                                        </div>
-                                        <div className="mt-4 flex items-center justify-between gap-3 text-xs">
-                                            <span className="font-medium tabular-nums text-white/75">{finishedEpisode ? 100 : movieProgress}% watched</span>
-                                            <span className="text-white/35">Last watched · {movieEpisode.lastWatched ? formatDateShort(movieEpisode.lastWatched) : "Never"}</span>
-                                        </div>
-                                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/8">
-                                            <div className="h-full rounded-full bg-cyan-100/70 transition-[width] duration-500" style={{ width: `${finishedEpisode ? 100 : movieProgress}%` }} />
-                                        </div>
-                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/35">
-                                            <span>Resume at <span className="tabular-nums text-white/60 ml-0.5">{formatSeconds(movieEpisode.lastPlaytime || 0)}</span></span>
-                                            {movieEpisode.duration && movieEpisode.duration > 0 && (
-                                                <span>About <span className="tabular-nums text-white/60 mx-0.5">{formatSeconds(Math.max(movieEpisode.duration || 0 - (movieEpisode.lastPlaytime || 0), 0))}</span> remaining</span>
-                                            )}
+                                            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/15">
+                                                <div className="h-full rounded-full bg-cyan-100/75 transition-[width] duration-500" style={{ width: `${movieProgress}%` }} />
+                                            </div>
+                                            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[9px] text-white/50">
+                                                <span>Resume at <span className="ml-0.5 tabular-nums text-white/75">{formatSeconds(movieEpisode.lastPlaytime || 0)}</span></span>
+                                                <span>Last watched · {movieEpisode.lastWatched ? formatDateShort(movieEpisode.lastWatched) : "Never"}</span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ) : (
-                                <div className="soft-scrollbar max-h-155 space-y-2 overflow-y-auto pr-1">
-                                    {episodes && episodes.map((episode, i) => {
-                                        const thumbnail = episode.thumbnail || anime.backdrop;
-                                        const duration = formatMinutes(episode.duration ?? 0);
-                                        const episodeNumber = episode.number ?? i + 1;
-                                        const lastPlaytime = episode.lastPlaytime ?? 0;
-                                        return (
-                                            <ContextMenu key={episode.id}>
-                                                <ContextMenuTrigger className="block w-full rounded-xl text-left">
-                                                    <article className="flex items-center gap-3 rounded-xl border border-white/8 bg-black/15 p-3 transition hover:border-white/15 hover:bg-white/4">
-                                                        <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg">
-                                                            {thumbnail
-                                                                ? <img src={thumbnail} alt={`${episode.title || `Episode ${episodeNumber}`} thumbnail`} className="absolute inset-0 size-full object-cover" />
-                                                                : <div className="absolute inset-0 -z-20 flex items-center justify-center bg-zinc-950/80" />
-                                                            }
-                                                            <span className="absolute bottom-1 right-1 rounded bg-black/70 px-1 text-[9px]">
-                                                                {duration}
-                                                            </span>
-                                                        </div>
-                                                        <div className="min-w-0 flex-1">
-                                                            <div className="flex items-center gap-2">
-                                                                <span className="shrink-0 text-xs font-semibold tabular-nums text-cyan-100/55">{String(episodeNumber).padStart(2, "0")}</span>
-                                                                <h3 className="truncate text-sm font-medium text-white/85">{episode.title || "Untitled episode"}</h3>
-                                                            </div>
-                                                            <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-white/40">
-                                                                <span className="inline-flex items-center gap-1">
-                                                                    <Clock3 size={10} /> Last watched: {episode.lastWatched ? formatDateShort(episode.lastWatched) : "Never"}
-                                                                </span>
-                                                                <span className="inline-flex items-center gap-1">
-                                                                    <Play size={10} /> {lastPlaytime > 0 ? `Resume at ${formatSeconds(lastPlaytime)}` : "Not started"}
-                                                                </span>
-                                                            </div>
-                                                            <div className="mt-2">
-                                                                <EpisodeStreamMetadata
-                                                                    episode={episode}
-                                                                    commonResolution={resolution?.tag ?? ""}
-                                                                    selectedAudioLanguage={audioLanguage}
-                                                                    selectedSubtitleLanguage={subtitleLanguage}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                        {episode.filename ? (
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                title="Play episode"
-                                                                onClick={() => handlePlayEpisode(episode, false)}
-                                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
-                                                                className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                            >
-                                                                {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id) ? <LoaderCircle size={13} className="animate-spin" /> : <Play size={13} />}
-                                                            </Button>
-                                                        ) : (
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon"
-                                                                title="Play episode"
-                                                                disabled={!anime.folder}
-                                                                className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                            >
-                                                                <FilePlus2 size={13} />
-                                                            </Button>
-                                                        )}
-                                                    </article>
-                                                </ContextMenuTrigger>
-                                                <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
-                                                    <ContextMenuItem
-                                                        onClick={() => setEpisodeForThumbnailSelection(episode)}
-                                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                                                    >
-                                                        Change thumbnail image
-                                                    </ContextMenuItem>
-                                                </ContextMenuContent>
-                                            </ContextMenu>
-                                        )
-                                    })}
-                                </div>
-                            )
-                        )}
-                    </section>
-                    <aside className="rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 lg:col-start-2 lg:row-start-1">
-                        <div>
-                            <div className="mb-3 flex items-center justify-between gap-2">
-                                <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
-                                    <HardDrive size={14} className="text-cyan-100/70" /> Video metadata
-                                </h3>
-                                {anime.folder && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="xs"
-                                        disabled={updateFiles.isPending}
-                                        onClick={handleUpdateFiles}
-                                        className="h-7 gap-1.5 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
+                                </ContextMenuTrigger>
+                                <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
+                                    <ContextMenuItem
+                                        onClick={() => setEpisodeForThumbnailSelection(movieEpisode)}
+                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                     >
-                                        <RefreshCcw size={11} /> Update
-                                    </Button>
-                                )}
-                            </div>
-                            {[
-                                [HardDrive, "Filesize", !filesize ? "No data" : isMovie ? `${prettyBytes(filesize)}${extension ? ` (${extension})` : ""}` : `${prettyBytes(filesize)} (${availableCount} of ${episodes?.length} eps)`],
-                                [Video, "Resolution", resolution.tag === 'unknown' ? "No data" : `${resolution.tag} (${resolution.width} × ${resolution.height})`],
-                                [Clapperboard, "Video codec", videoCodec ?? "No data"],
-                                [Headphones, "Audio codec", audioCodecs.length ? audioCodecs.join(", ") : "No data"],
-                            ].map(([Icon, label, value]) =>
-                                <div key={label as string} className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
-                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
-                                        <Icon size={15} />
-                                    </span>
-                                    <span className="min-w-0">
-                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">
-                                            {label as string}
-                                        </span>
-                                        <span className="mt-1 block truncate text-xs text-white/75">
-                                            {value as string}
-                                        </span>
-                                    </span>
+                                        Change thumbnail image
+                                    </ContextMenuItem>
+                                </ContextMenuContent>
+                            </ContextMenu>
+                            <section className="mt-4 border-t border-white/8 pt-4">
+                                <div className="mb-3 flex items-center justify-between gap-3">
+                                    <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-[.14em] text-white/60">
+                                        <MonitorPlay size={14} className="text-cyan-100/65" /> Extras
+                                    </h3>
+                                    <div className="flex items-center gap-2">
+                                        <Button
+                                            type="button" variant="ghost" size="sm"
+                                            onClick={() => setOpenExtraSelection(true)}
+                                            className="h-7 gap-1 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
+                                        >
+                                            <Plus size={12} /> Add section
+                                        </Button>
+                                    </div>
                                 </div>
+                                {episodeGroups && episodeGroups.length > 0 ? (
+                                    episodeGroups.map((group) => (
+                                        <div key={group.title}>
+                                            <div className="flex items-center gap-3 py-2">
+                                                <div className="h-px flex-1 bg-violet-200/15" />
+                                                <span className="shrink-0 text-[10px] font-medium uppercase tracking-[.14em] text-violet-100/65">
+                                                    {group.title}
+                                                </span>
+                                                <div className="h-px flex-1 bg-violet-200/15" />
+                                            </div>
+                                            {group.episodes.map((episode) => (
+                                                <EpisodeCard
+                                                    key={episode.id}
+                                                    episode={episode}
+                                                    type="anime"
+                                                    media={anime}
+                                                    metadata={animeMetadata}
+                                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                                >
+                                                    <Button
+                                                        variant="ghost" size="icon"
+                                                        title="Play episode"
+                                                        onClick={() => handlePlayEpisode(episode, false)}
+                                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                    >
+                                                        {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                            ? <LoaderCircle size={13} className="animate-spin" />
+                                                            : <Play size={13} />
+                                                        }
+                                                    </Button>
+                                                </EpisodeCard>
+                                            ))}
+                                        </div>
+                                    ))
+                                ) : (
+                                    <div className="flex min-h-44 flex-col items-center justify-center rounded-xl border border-dashed border-white/10 bg-white/2 px-4 py-4 text-center">
+                                        <Film size={17} className="mb-2 text-white/30" />
+                                        <p className="text-xs font-medium text-white/60">No extras available</p>
+                                        <p className="mt-1 text-[10px] text-white/35">Trailers and bonus videos will appear here.</p>
+                                    </div>
+                                )}
+                            </section>
+                        </div>
+                    ) : (
+                        <div className="soft-scrollbar max-h-170 space-y-2 overflow-y-auto pr-1">
+                            {episodes && mainEpisodes.map((episode) => (
+                                <EpisodeCard
+                                    key={episode.id}
+                                    episode={episode}
+                                    type="anime"
+                                    media={anime}
+                                    metadata={animeMetadata}
+                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                >
+                                    <Button
+                                        variant="ghost" size="icon"
+                                        title="Play episode"
+                                        onClick={() => handlePlayEpisode(episode, false)}
+                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                    >
+                                        {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                            ? <LoaderCircle size={13} className="animate-spin" />
+                                            : <Play size={13} />
+                                        }
+                                    </Button>
+                                </EpisodeCard>
+                            ))}
+
+                            {episodeGroups.map((group) => (
+                                <>
+                                    <div className="flex items-center gap-3 py-2">
+                                        <div className="h-px flex-1 bg-violet-200/15" />
+                                        <span className="shrink-0 text-[10px] font-medium uppercase tracking-[.14em] text-violet-100/65">
+                                            {group.title}
+                                        </span>
+                                        <div className="h-px flex-1 bg-violet-200/15" />
+                                    </div>
+                                    {group.episodes.map((episode) => (
+                                        <EpisodeCard
+                                            key={episode.id}
+                                            episode={episode}
+                                            type="anime"
+                                            media={anime}
+                                            metadata={animeMetadata}
+                                            onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                        >
+                                            <Button
+                                                variant="ghost" size="icon"
+                                                title="Play episode"
+                                                onClick={() => handlePlayEpisode(episode, false)}
+                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                                className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                            >
+                                                {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                    ? <LoaderCircle size={13} className="animate-spin" />
+                                                    : <Play size={13} />
+                                                }
+                                            </Button>
+                                        </EpisodeCard>
+                                    ))}
+                                </>
+                            ))}
+                        </div>
+                    )}
+                </section>
+                <aside className="rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 lg:col-start-2 lg:row-start-1">
+                    <div>
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                            <h3 className="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                                <HardDrive size={14} className="text-cyan-100/70" /> Video metadata
+                            </h3>
+                            {anime.folder && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="xs"
+                                    disabled={updateFiles.isPending}
+                                    onClick={handleUpdateFiles}
+                                    className="h-7 gap-1.5 rounded-lg border border-white/8 bg-white/3 px-2 text-[10px] text-white/55 hover:bg-white/8 hover:text-white"
+                                >
+                                    <RefreshCcw size={11} /> Update
+                                </Button>
                             )}
                         </div>
-                        <div className="mt-4 border-t border-white/8 pt-4">
-                            <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
-                                <Languages size={13} className="text-cyan-100/70" />Preferred tracks
-                            </h3>
-                            <div>
-                                <div className="space-y-1.5">
-                                    <div className="flex items-end justify-between">
-                                        <div className="text-[10px] uppercase tracking-wider text-white/40">Audio</div>
-                                        <div className="text-[8px] uppercase tracking-wider text-white/30">
-                                            {audioLanguagesItems.length} {audioLanguagesItems.length === 1 ? "track" : "tracks"}
-                                        </div>
-                                    </div>
-                                    <Select
-                                        disabled={audioLanguagesItems.length === 0}
-                                        value={audioLanguage || null}
-                                        onValueChange={(value) => setAudioLanguage(value ?? "")}
-                                        items={audioLanguagesItems}
-                                    >
-                                        <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
-                                            <SelectValue placeholder="Unknown" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {audioLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="mt-2.5 space-y-1.5">
-                                    <div className="flex items-end justify-between">
-                                        <div className="text-[10px] uppercase tracking-wider text-white/40">Subtitle</div>
-                                        <div className="text-[8px] uppercase tracking-wider text-white/30">
-                                            {subtitleLanguagesItems.length > 1
-                                                ? `${subtitleLanguagesItems.length - 1} ${subtitleLanguagesItems.length === 2 ? "subtitle" : "subtitles"}`
-                                                : "no subtitles"}
-                                        </div>
-                                    </div>
-                                    <Select
-                                        value={subtitleLanguage}
-                                        onValueChange={(value) => setSubtitleLanguage(value ?? "")}
-                                        disabled={!anime.folder || subtitleLanguagesItems.length <= 1}
-                                        items={subtitleLanguagesItems}
-                                    >
-                                        <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {subtitleLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <div className="w-full">
-                                    <input
-                                        ref={subtitleInputRef}
-                                        type="file"
-                                        accept=".srt,.vtt,.ass,.ssa,.sub,.idx,.txt"
-                                        className="hidden"
-                                        onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                                            const file = event.target.files?.[0];
-                                            if (file) handleAddSubtitleFile(file);
-                                        }}
-                                    />
-                                    <Button
-                                        type="button" variant="ghost" size="sm"
-                                        className="cursor-pointer h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                                        onClick={() => subtitleInputRef.current?.click()}
-                                        disabled={!anime.folder}
-                                    >
-                                        <FilePlus2 size={13} />
-                                        Add subtitle file
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="mt-4 border-t border-white/8 pt-4">
-                            <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
-                                <Link2 size={13} className="text-cyan-100/70" />Source list
-                            </h3>
-                            <div className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
+                        {[
+                            [HardDrive, "Filesize", !filesize ? "No data" : isMovie ? `${prettyBytes(filesize)}${extension ? ` (${extension})` : ""}` : `${prettyBytes(filesize)} (${availableCount} of ${episodes?.length} eps)`],
+                            [Video, "Resolution", resolution.tag === 'unknown' ? "No data" : `${resolution.tag} (${resolution.width} × ${resolution.height})`],
+                            [Clapperboard, "Video codec", videoCodec ?? "No data"],
+                            [Headphones, "Audio codec", audioCodecs.length ? audioCodecs.join(", ") : "No data"],
+                        ].map(([Icon, label, value]) =>
+                            <div key={label as string} className="mb-2 flex items-center gap-3 rounded-xl border border-white/8 bg-white/3 p-3">
                                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
-                                    <Link2 size={15} />
+                                    <Icon size={15} />
                                 </span>
                                 <span className="min-w-0">
                                     <span className="block text-[9px] uppercase tracking-wider text-white/35">
-                                        Sources
+                                        {label as string}
                                     </span>
                                     <span className="mt-1 block truncate text-xs text-white/75">
-                                        {torrents.length + links.length} {torrents.length + links.length === 1 ? "source" : "sources"} added
+                                        {value as string}
                                     </span>
                                 </span>
                             </div>
-                            <Button
-                                variant="ghost"
-                                onClick={() => setOpenSourcesList(true)}
-                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                            >
-                                <Link2 size={13} />Manage sources list
-                            </Button>
+                        )}
+                    </div>
+                    <div className="mt-4 border-t border-white/8 pt-4">
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                            <Languages size={13} className="text-cyan-100/70" />Preferred tracks
+                        </h3>
+                        <div>
+                            <div className="space-y-1.5">
+                                <div className="flex items-end justify-between">
+                                    <div className="text-[10px] uppercase tracking-wider text-white/40">Audio</div>
+                                    <div className="text-[8px] uppercase tracking-wider text-white/30">
+                                        {audioLanguagesItems.length} {audioLanguagesItems.length === 1 ? "track" : "tracks"}
+                                    </div>
+                                </div>
+                                <Select
+                                    disabled={audioLanguagesItems.length === 0}
+                                    value={audioLanguage || null}
+                                    onValueChange={(value) => setAudioLanguage(value ?? "")}
+                                    items={audioLanguagesItems}
+                                >
+                                    <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
+                                        <SelectValue placeholder="Unknown" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {audioLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="mt-2.5 space-y-1.5">
+                                <div className="flex items-end justify-between">
+                                    <div className="text-[10px] uppercase tracking-wider text-white/40">Subtitle</div>
+                                    <div className="text-[8px] uppercase tracking-wider text-white/30">
+                                        {subtitleLanguagesItems.length > 1
+                                            ? `${subtitleLanguagesItems.length - 1} ${subtitleLanguagesItems.length === 2 ? "subtitle" : "subtitles"}`
+                                            : "no subtitles"}
+                                    </div>
+                                </div>
+                                <Select
+                                    value={subtitleLanguage}
+                                    onValueChange={(value) => setSubtitleLanguage(value ?? "")}
+                                    disabled={!anime.folder || subtitleLanguagesItems.length <= 1}
+                                    items={subtitleLanguagesItems}
+                                >
+                                    <SelectTrigger className="h-9 w-full rounded-lg border-white/10 bg-white/4 text-xs text-white/75">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {subtitleLanguagesItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="w-full">
+                                <input
+                                    ref={subtitleInputRef}
+                                    type="file"
+                                    accept=".srt,.vtt,.ass,.ssa,.sub,.idx,.txt"
+                                    className="hidden"
+                                    onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                                        const file = event.target.files?.[0];
+                                        if (file) handleAddSubtitleFile(file);
+                                    }}
+                                />
+                                <Button
+                                    type="button" variant="ghost" size="sm"
+                                    className="cursor-pointer h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                                    onClick={() => subtitleInputRef.current?.click()}
+                                    disabled={!anime.folder}
+                                >
+                                    <FilePlus2 size={13} />
+                                    Add subtitle file
+                                </Button>
+                            </div>
                         </div>
-                    </aside>
-                </div>
+                    </div>
+                    <div className="mt-4 border-t border-white/8 pt-4">
+                        <h3 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
+                            <Link2 size={13} className="text-cyan-100/70" />Source list
+                        </h3>
+                        <div className="mb-2 flex flex-col gap-2">
+                            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-cyan-100/10 bg-cyan-100/[0.035] p-2.5">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                    <Link2 size={14} />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-[9px] uppercase tracking-wider text-white/35">Links</span>
+                                    <span className="mt-1 block truncate text-xs text-white/75">
+                                        {links.length > 0 ? `${links.length} ${links.length === 1 ? 'link' : 'links'} available` : "No links available"}
+                                    </span>
+                                </span>
+                            </div>
+                            <div className="flex min-w-0 items-center gap-2 rounded-xl border border-violet-100/10 bg-violet-100/[0.035] p-2.5">
+                                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-violet-100/10 bg-violet-100/5 text-violet-100/65">
+                                    <FileText size={14} />
+                                </span>
+                                <span className="min-w-0">
+                                    <span className="block truncate text-[9px] uppercase tracking-wider text-white/35">Torrents</span>
+                                    <span className="mt-1 block truncate text-xs text-white/75">
+                                        {torrents.length > 0 ? `${torrents.length} ${torrents.length === 1 ? 'torrent' : 'torrents'} available` : "No torrents available"}
+                                    </span>
+                                </span>
+                            </div>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            onClick={() => setOpenSourcesList(true)}
+                            className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                        >
+                            <Link2 size={13} />Manage sources list
+                        </Button>
+                    </div>
+                </aside>
 
                 <section className="mb-8 rounded-2xl border border-white/8 bg-black/20 p-5 md:p-7 lg:col-span-2">
                     <div className="mb-5 flex items-center justify-between gap-3">
@@ -908,13 +984,13 @@ const AnimeDetailsPage = () => {
                                         <div className="flex shrink-0 gap-1.5">
                                             <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                                 {hasCharacterImage
-                                                    ? <img src={character.node.image.medium} alt={character.node.name.full || "Character"} loading="lazy" className="size-full object-cover object-center" />
+                                                    ? <img src={character.node.image.medium} loading="lazy" className="size-full object-cover object-center" />
                                                     : <Users size={17} className="text-white/25" />
                                                 }
                                             </div>
                                             <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                                 {hasVoiceActorImage
-                                                    ? <img src={voiceActor.image.medium} alt={voiceActor.name.full || "Voice actor"} loading="lazy" className="size-full object-cover object-center" />
+                                                    ? <img src={voiceActor.image.medium} loading="lazy" className="size-full object-cover object-center" />
                                                     : <Mic2 size={17} className="text-white/25" />
                                                 }
                                             </div>
@@ -962,7 +1038,7 @@ const AnimeDetailsPage = () => {
                                     <article key={`${crew.node.id}-${crew.role}-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-white/8 bg-linear-to-r from-white/[0.035] to-transparent p-3 transition-colors hover:border-violet-100/15 hover:bg-white/5">
                                         <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-zinc-900">
                                             {hasImage
-                                                ? <img src={crewImage} alt={crew.node.name.full || "Crew member"} loading="lazy" className="size-full object-cover object-center" />
+                                                ? <img src={crewImage} loading="lazy" className="size-full object-cover object-center" />
                                                 : <Film size={17} className="text-white/25" />
                                             }
                                         </div>
@@ -1053,7 +1129,7 @@ const AnimeDetailsPage = () => {
                                         <div className="flex min-w-0 items-center gap-3">
                                             <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/8 bg-white/5 text-xs text-white/55">
                                                 {review.user?.avatar.medium
-                                                    ? <img src={review.user.avatar.medium} alt="" loading="lazy" className="size-full object-cover" />
+                                                    ? <img src={review.user.avatar.medium} loading="lazy" className="size-full object-cover" />
                                                     : review.user?.name.slice(0, 1) || "?"}
                                             </div>
                                             <div className="min-w-0">
@@ -1213,6 +1289,13 @@ const AnimeDetailsPage = () => {
                 <AnimeEpisodeSourceSelectionModal
                     open={openEpisodeSourceSelection}
                     onOpenChange={setOpenEpisodeSourceSelection}
+                    anime={anime}
+                />
+            )}
+            {openExtraSelection && anime && (
+                <AnimeExtraSelectionModal
+                    open={openExtraSelection}
+                    onOpenChange={setOpenExtraSelection}
                     anime={anime}
                 />
             )}

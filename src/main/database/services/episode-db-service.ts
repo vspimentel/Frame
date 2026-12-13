@@ -62,6 +62,14 @@ export function updateEpisodes(episodes: Partial<NewEpisode>[]): number {
     });
 }
 
+export function deleteEpisode(id: number): void {
+    const result = db()
+        .delete(Episode)
+        .where(eq(Episode.id, id))
+        .run();
+    if (result.changes === 0) throw new Error(`No episode found with ID ${id} to delete.`);
+}
+
 export function deleteEpisodes(where?: SQL): number {
     const result = db().delete(Episode).where(where).run();
     return result.changes;

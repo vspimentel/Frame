@@ -2,12 +2,12 @@ import './setup'
 import path from "path";
 import { app, protocol, net, BrowserWindow } from "electron";
 import { ipcMainHandle } from "./utils/electron";
-import { getMovieDetails, getMovieImages, getMovies } from "./services/movies/movies-service";
+import { getMovieDetails, getMovieExtraFiles, getMovieImages, getMovies } from "./services/movies/movies-service";
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
 import { isDev } from './utils/common';
 import { getTrendingMovies, searchMovies } from './services/movies/tmdb-movie-service';
-import { addFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieImage, playMovie, removeMovieEntry, selectLocalMovieImage, updateMovieFiles } from './actions/movie';
+import { addMovieFolder, addMovieManually, calculateMovieHash, changeMovie, changeMovieFile, changeMovieImage, createMovieEpisodeGroup, playMovie, playMovieExtra, removeMovieEntry, selectLocalMovieImage, updateMovieFiles } from './actions/movie';
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/movies/letterboxd-service';
 import { searchSubtitles } from './services/movies/open-subtitles-service';
 import { getConfig, setConfig } from './services/config-service';
@@ -18,7 +18,7 @@ import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
 import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList, getLocalEpisodeFiles } from './services/anime/anime-service';
-import { addAnimeManually, changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, markAnimeEpisodeWatched, playAnimeEpisode, removeAnimeEntry, selectLocalAnimeImage, updateAnimeFiles } from './actions/anime';
+import { addAnimeFolder, addAnimeManually, changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, createAnimeEpisodeGroup, markAnimeEpisodeWatched, playAnimeEpisode, removeAnimeEntry, selectLocalAnimeImage, updateAnimeFiles } from './actions/anime';
 import { searchTvShows } from './services/tv/tmdb-tv-service';
 import { getTrendingAnime, searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
@@ -26,7 +26,7 @@ import { importDataFromAnilist, isLoggedInToAnilist, loginToAnilist, logoutFromA
 import { getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowSeasons } from './services/tv/tv-service';
 import { searchMedia } from './services/anime/tmdb-multi-service';
 import { getFramePreview } from './services/metadata-service';
-import { saveThumbnail, selectLocalThumbnail } from './actions/tv';
+import { changeEpisodeFile, deleteEpisode, deleteEpisodeFile, saveThumbnail, selectLocalThumbnail } from './actions/tv';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -85,6 +85,7 @@ async function createWindow() {
   // Movie services
   ipcMainHandle("getMovies", async (args) => await getMovies(args.update));
   ipcMainHandle("getMovieDetails", async (args) => await getMovieDetails(args.movieId));
+  ipcMainHandle("getMovieExtraFiles", async (args) => await getMovieExtraFiles(args.movieId));
   ipcMainHandle("searchMovies", async (args) => await searchMovies(args.query));
   ipcMainHandle("getMovieImages", async (args) => await getMovieImages(args.tmbdId, args.type));
   ipcMainHandle("getTrendingMovies", async () => await getTrendingMovies());
@@ -96,7 +97,7 @@ async function createWindow() {
   ipcMainHandle("getAnimeImages", async (args) => await getAnimeImages(args.tmbdId, args.format, args.type));
   ipcMainHandle("searchAnime", async (args) => await searchAnime(args.query));
   ipcMainHandle("searchMedia", async (args) => await searchMedia(args.query));
-  ipcMainHandle("getLocalEpisodeFiles", async (args) => await getLocalEpisodeFiles(args.animeId));
+  ipcMainHandle("getLocalEpisodeFiles", async (args) => await getLocalEpisodeFiles(args.animeId, args.excludeAssignedEpisodes));
   ipcMainHandle("getTrendingAnime", async () => await getTrendingAnime());
 
   // TV Shows services
@@ -133,25 +134,33 @@ async function createWindow() {
   ipcMainHandle("updateMovieFiles", async (args) => await updateMovieFiles(args.movieId));
   ipcMainHandle("calculateMovieHash", async (args) => await calculateMovieHash(args.movieId));
   ipcMainHandle("addMovieManually", async (args) => await addMovieManually(args.tmdbId, args.folderPath));
-  ipcMainHandle("addFolder", async (args) => await addFolder(args.movieId, args.folderPath));
+  ipcMainHandle("addMovieFolder", async (args) => await addMovieFolder(args.movieId, args.folderPath));
   ipcMainHandle("removeMovieEntry", async (args) => await removeMovieEntry(args.movieId));
   ipcMainHandle("makeReviewOnLetterboxd", async (args) => await makeReviewOnLetterboxd(win, args.movieId));
+  ipcMainHandle("playMovieExtra", async (args) => await playMovieExtra(win, args.extraId));
+  ipcMainHandle("changeMovieFile", async (args) => await changeMovieFile(args.movieId, args.sourcePath));
+  ipcMainHandle("createMovieEpisodeGroup", async (args) => await createMovieEpisodeGroup(args.movieId, args.data));
 
   // Anime actions
-  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.animeId, args.episodeId, args.audio, args.subtitle, args.continuePlaying));
+  ipcMainHandle("playAnimeEpisode", async (args) => playAnimeEpisode(win, args.episodeId, args.audio, args.subtitle, args.continuePlaying));
   ipcMainHandle("changeAnime", async (args) => await changeAnime(args.animeId, args.kitsuId));
   ipcMainHandle("updateAnimeFiles", async (args) => await updateAnimeFiles(args.animeId));
   ipcMainHandle("changeAnimeImage", async (args) => await changeAnimeImage(args.animeId, args.imagePath, args.type));
   ipcMainHandle("selectLocalAnimeImage", async (args) => await selectLocalAnimeImage(args.animeId, args.sourcePath, args.type));
   ipcMainHandle("changeAnimeTMDBId", async (args) => await changeAnimeTMDBId(args.animeId, args.tmdbId, args.title, args.type));
-  ipcMainHandle("markAnimeEpisodeAsWatched", async (args) => await markAnimeEpisodeWatched(args.animeId, args.episodeId, args.tracking));
+  ipcMainHandle("markAnimeEpisodeAsWatched", async (args) => await markAnimeEpisodeWatched(args.episodeId, args.tracking));
   ipcMainHandle("changeAnimeEpisodeSource", async (args) => await changeAnimeEpisodeSource(args.animeId, args.data));
   ipcMainHandle("removeAnimeEntry", async (args) => await removeAnimeEntry(args.animeId));
   ipcMainHandle("addAnimeManually", async (args) => await addAnimeManually(args.anilistId, args.folderPath));
+  ipcMainHandle("addAnimeFolder", async (args) => await addAnimeFolder(args.animeId, args.folderPath));
+  ipcMainHandle("createAnimeEpisodeGroup", async (args) => await createAnimeEpisodeGroup(args.animeId, args.data));
 
   // TV Shows actions
   ipcMainHandle("saveThumbnail", async (args) => await saveThumbnail(args.mediaId, args.type, args.seconds, args.episodeId));
   ipcMainHandle("selectLocalThumbnail", async (args) => await selectLocalThumbnail(args.mediaId, args.type, args.sourcePath, args.episodeId));
+  ipcMainHandle("changeEpisodeFile", async (args) => await changeEpisodeFile(args.episodeId, args.sourcePath));
+  ipcMainHandle("deleteEpisodeFile", async (args) => await deleteEpisodeFile(args.episodeId));
+  ipcMainHandle("deleteEpisode", async (args) => await deleteEpisode(args.episodeId));
 
   // Subtitles actions
   ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.mediaId, args.type, args.sourcePath));

@@ -6,6 +6,8 @@ import { getReview } from "../database/services/review-db-service";
 import { and, eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";
 import { Media } from "#types/common";
+import { getEpisodeGroup } from "../database/services/episode-group-db-service";
+import { EpisodeGroup } from "../database/schema/episode-groups";
 
 export async function getActivities(page: number, pageSize: number, filters: string): Promise<Activity[]> {
     const parsedFilters = JSON.parse(filters) as ActivityFilters;
@@ -24,11 +26,13 @@ export async function getActivities(page: number, pageSize: number, filters: str
                 row.mediaApiId ? eq(m.anilistId, row.mediaApiId) : undefined
             ));
         } else {
-            throw new Error(`Unsupported activity category: ${row.category}`);
+            console.error(`Unsupported activity category: ${row.category}`);
+            return undefined;
         }
 
         if (!media) {
-            throw new Error(`Media not found for activity ${row.id}`);
+            console.error(`Media not found for activity ${row.id}`);
+            return undefined;
         }
 
         const review = row.reviewId ? getReview(eq(Review.id, row.reviewId)) : undefined;
@@ -47,8 +51,8 @@ export async function getActivities(page: number, pageSize: number, filters: str
             duration: row.duration ? row.duration : null,
             review,
             episodes
-        }
-    })
+        } as Activity
+    }).filter((a): a is Activity => !!a);
 
     return activities;
 }

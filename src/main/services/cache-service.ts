@@ -23,9 +23,7 @@ export async function getJsonCache<T>(dir: string, key: string): Promise<T | und
     const contents = await fs.readFile(filePath, "utf8");
     return JSON.parse(contents) as T;
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      return undefined;
-    }
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return undefined;
     throw error;
   }
 }

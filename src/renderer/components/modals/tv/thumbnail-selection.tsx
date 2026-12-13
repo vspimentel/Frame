@@ -75,7 +75,7 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                 <div className="space-y-3 px-6 py-4">
                     <div className="group relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-black/40 shadow-xl shadow-black/30 ring-1 ring-inset ring-white/5">
                         {frame
-                            ? <img src={frame} alt={`Frame preview for ${media.title}`} className="h-full w-full object-cover" />
+                            ? <img src={frame} className="h-full w-full object-cover" />
                             : <div className="absolute inset-0 animate-pulse bg-white/5" />}
                         <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-linear-to-b from-black/65 to-transparent p-3">
                             <span className="rounded-md border border-white/10 bg-black/35 px-2 py-1 text-[10px] font-medium uppercase tracking-[.14em] text-white/65 backdrop-blur-sm">
@@ -121,7 +121,6 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                                         variant="ghost"
                                         size="xs"
                                         title={label}
-                                        aria-label={label}
                                         disabled={!media.duration || media.duration === 0}
                                         onClick={() => setSeconds((current) => [Math.max(0, Math.min(current[0] + amount, (media.duration || 0) * 60))])}
                                         className="h-7 min-w-11 gap-1 rounded-md px-1.5 text-[10px] text-white/55 hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30"

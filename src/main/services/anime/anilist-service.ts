@@ -79,7 +79,6 @@ export async function searchAnimeIds(folders: string[]): Promise<Map<string, num
         const variables = Object.fromEntries(batchTitles.map((title, index) => [`title${index}`, title]));
 
         try {
-            console.log(`Searching AniList for ${batchTitles.length} titles (${i + 1}-${i + batchKeys.length} of ${missing.length})`);
             const result = await requestAniList<AnilistSearchResponse>(makeSearchQuery(batchTitles), variables);
 
             await Promise.all(batchKeys.map(async (key, index) => {
@@ -125,7 +124,6 @@ export async function getAnilistDetails(ids: number[]): Promise<Map<number, Anil
         const batch = missing.slice(i, i + DETAILS_IDS_PER_REQUEST);
 
         try {
-            console.log(`Requesting AniList details for ${batch.length} anime`);
             const result = await requestAniList<AnilistDetailsResponse>(makeDetailsQuery(batch), { ids: batch });
             const media = Object.values(result).flatMap((page) => page.media);
 
@@ -155,6 +153,7 @@ export function makeSearchQuery(prompts: string[]): string {
                     seasonYear
                     description(asHtml: false)
                     format
+                    episodes
                     coverImage {
                         extraLarge
                     }
@@ -323,7 +322,6 @@ const TRENDING_QUERY = `query {
         }
     }
 }`;
-
 
 export async function getTrendingAnime() {
     const result = await requestAniList<AnilistSearchResponse>(TRENDING_QUERY, {});
