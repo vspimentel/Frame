@@ -508,6 +508,7 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
         await updateActivities(newAnime);
         const entry = await getAnilistEntry(newAnime.anilistId);
         console.log(entry)
+        console.log(entry?.status ? APP_STATUS[entry?.status] : null)
         if (entry) updateAnime(newAnime.id, {
             rating: entry?.score,
             status: entry?.status ? APP_STATUS[entry?.status] : null,
@@ -526,7 +527,7 @@ export async function getAnimeEpisodes(animeId: number): Promise<Episode[]> {
 
     let episodes = getEpisodesDB(eq(Episode.mediaId, anime.id));
 
-    if (anime.folder && anime.format !== "MOVIE" && !anime.metadataRead && episodes.length === anime.episodes) {
+    if (anime.folder && anime.format !== "MOVIE" && !anime.metadataRead && (!anime.anilistId || episodes.length === anime.episodes)) {
         episodes = await readEpisodesMetadata(anime, episodes);
     }
 

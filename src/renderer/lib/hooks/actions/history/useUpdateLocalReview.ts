@@ -1,14 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Review } from "#types/history";
 
-/**
- * Provides a mutation hook to update a local review for a movie and invalidate the movies query upon success.
- */
 export function useUpdateLocalReview() {
-    const client = useQueryClient();
+    const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ review }: { review: Review }) => {
+        mutationFn: async ({ review }: { type: string; review: Review }) => {
             const reviewInput = JSON.stringify(review);
 
             const result = await window.electron.updateLocalReview(reviewInput);
@@ -17,12 +14,15 @@ export function useUpdateLocalReview() {
 
             return result;
         },
-        onSuccess: async (_result, { review }) => {
-            await Promise.all([
-                client.invalidateQueries({ queryKey: ["movieDetails", review.mediaId] }),
-                client.invalidateQueries({ queryKey: ["movies"] }),
-                client.invalidateQueries({ queryKey: ["activities"] }),
-            ]);
+        onSuccess: async (_result, { type, review }) => {
+            if (type === "movie") {
+                await queryClient.invalidateQueries({ queryKey: ["movieDetails", review.mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["movies"] });
+            } else if (type === "anime") {
+                await queryClient.invalidateQueries({ queryKey: ["animeDetails", review.mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            }
+            await queryClient.invalidateQueries({ queryKey: ["activities"] });
         }
     });
 }

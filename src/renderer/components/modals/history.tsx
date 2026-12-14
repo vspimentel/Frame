@@ -21,11 +21,17 @@ import { Movie } from "#types/movies";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 import { calculateRating } from "#utils/details";
 import { useAskAlert } from "#hooks/common/useAskAlert";
+import { Media } from "#types/common";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();
 
-    const ratingSystem = config.moviePreferences.ratingSystem || "over5";
+    const ratingSystems = {
+        movie: config.moviePreferences.ratingSystem,
+        anime: config.animePreferences.ratingSystem,
+    }
+
+    const ratingSystem = ratingSystems[activity.category as keyof typeof ratingSystems] || "over5";
     const maxRating = MAX_RATING_VALUES[ratingSystem || "over5"];
 
     const useTime = activity.timestamp.split("T")[1] !== "00:00:00.000Z";
@@ -92,7 +98,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                         )}
                     </span>
                 </div>
-                <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title!}>{activity.media.title}</h3>
+                <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title || activity.media.folder}>{activity.media.title || activity.media.folder}</h3>
                 <p className="mt-1 text-[11px] text-white/45">{createDescription(activity)}</p>
                 {addEpisodeList && (
                     <ol className="mt-2 ml-0.5">
@@ -165,12 +171,12 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
 
     const [openLocalReview, setOpenLocalReview] = useState(false);
     const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
-    const [movie, setMovie] = useState<Activity["media"] | undefined>(undefined);
+    const [media, setMedia] = useState<Media | undefined>(undefined);
     const [activity, setActivity] = useState<Activity | undefined>(undefined);
 
     const handleOpenLocalReview = (activity: Activity) => {
         setSelectedReview(activity.review);
-        setMovie(activity.media);
+        setMedia(activity.media);
         setActivity(activity);
         setOpenLocalReview(true);
     };
@@ -184,7 +190,7 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
         const confirmAnswer = await confirmAsk();
         if (confirmAnswer === 'cancel') return;
         try {
-            const result = await deleteActivity.mutateAsync({ activity });
+            const result = await deleteActivity.mutateAsync({ activity, type: activity.category });
             showToast({
                 title: "Activity deleted",
                 message: result.message,
@@ -290,38 +296,41 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                 </div>
 
                 <div ref={scrollAreaRef} onScroll={handleListScroll} className="soft-scrollbar min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6">
-                    {groups.map((group) => (
-                        <section key={group.key}>
-                            <div className="mb-2.5 flex items-center gap-3">
-                                <h2 className="shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">{group.label}</h2>
-                                <div className="h-px flex-1 bg-white/7" />
-                            </div>
-                            <div className="space-y-2">
-                                {group.items.map((activity) => (
-                                    <ActivityCard
-                                        key={activity.id}
-                                        activity={activity}
-                                        onManageReview={() => handleOpenLocalReview(activity)}
-                                        onDeleteActivity={() => handleDeleteActivity(activity)}
-                                    />
-                                ))}
-                            </div>
-                        </section>
-                    ))}
-                    {hasNextPage
-                        ? (
-                            <div className="flex h-10 items-center justify-center text-[11px] text-white/30" >
-                                Scroll for more activity
-                            </div>
-                        ) : (
-                            <div className="py-2 text-center text-[11px] text-white/30">
-                                You're all caught up
-                            </div>
-                        )
-                    }
-                    {/* {matchingActivities.length === 0 && (
-                    <div className="py-10 text-center text-sm text-white/40">No activity matches your search.</div>
-                )} */}
+                    {groups.length > 0 ? (
+                        <>
+                            {groups.map((group) => (
+                                <section key={group.key}>
+                                    <div className="mb-2.5 flex items-center gap-3">
+                                        <h2 className="shrink-0 text-[11px] font-medium uppercase tracking-[0.12em] text-white/45">{group.label}</h2>
+                                        <div className="h-px flex-1 bg-white/7" />
+                                    </div>
+                                    <div className="space-y-2">
+                                        {group.items.map((activity) => (
+                                            <ActivityCard
+                                                key={activity.id}
+                                                activity={activity}
+                                                onManageReview={() => handleOpenLocalReview(activity)}
+                                                onDeleteActivity={() => handleDeleteActivity(activity)}
+                                            />
+                                        ))}
+                                    </div>
+                                </section>
+                            ))}
+                            {hasNextPage
+                                ? (
+                                    <div className="flex h-10 items-center justify-center text-[11px] text-white/30" >
+                                        Scroll for more activity
+                                    </div>
+                                ) : (
+                                    <div className="py-2 text-center text-[11px] text-white/30">
+                                        You're all caught up
+                                    </div>
+                                )
+                            }
+                        </>
+                    ) : (
+                        <div className="py-10 text-center text-sm text-white/40">No activity matches your search.</div>
+                    )}
                 </div>
                 <DialogFooter className="flex items-center justify-between border-t border-white/8 px-5 py-3 text-[11px] text-white/35 sm:px-6">
                     <span>Showing {activities.length} activities</span>
@@ -337,7 +346,8 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                 <LocalReviewModal
                     open={openLocalReview}
                     onOpenChange={setOpenLocalReview}
-                    movie={movie as Movie}
+                    media={media}
+                    type={activity?.category || "movie"}
                     review={selectedReview}
                     activity={activity}
                     onClose={() => {

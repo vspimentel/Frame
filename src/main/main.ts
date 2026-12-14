@@ -173,13 +173,12 @@ async function createWindow() {
   ipcMainHandle("deleteSource", async (args) => await deleteSource(args.mediaId, args.type, args.sourceType, args.sourceValue));
 
   // Activity actions
-  ipcMainHandle("makeLocalReview", async (args) => await makeLocalReview(args.reviewInput, args.activityId));
+  ipcMainHandle("makeLocalReview", async (args) => await makeLocalReview(args.reviewInput, args.activityId, args.reviewForId));
   ipcMainHandle("updateLocalReview", async (args) => await updateLocalReview(args.reviewInput));
   ipcMainHandle("deleteLocalReview", async (args) => await deleteLocalReview(args.activityId));
   ipcMainHandle("deleteActivity", async (args) => await deleteActivity(args.activityId));
 }
 
-// Register the "cache" protocol to handle requests for cached images
 protocol.registerSchemesAsPrivileged([
   {
     scheme: "cache",

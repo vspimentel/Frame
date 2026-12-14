@@ -123,7 +123,7 @@ declare global {
     deleteSource: { mediaId: number; type: string; sourceType: string; sourceValue: string };
 
     // Activity actions
-    makeLocalReview: { reviewInput: string, activityId?: number };
+    makeLocalReview: { reviewInput: string, activityId?: number, reviewForId?: number };
     updateLocalReview: { reviewInput: string };
     deleteLocalReview: { activityId: number };
     deleteActivity: { activityId: number };
@@ -361,7 +361,7 @@ declare global {
     deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
 
     // Activity actions
-    makeLocalReview: (reviewInput: string, activityId?: number) => Promise<ResultResponse>;
+    makeLocalReview: (reviewInput: string, activityId?: number, reviewForId?: number) => Promise<ResultResponse>;
     updateLocalReview: (reviewInput: string) => Promise<ResultResponse>;
     deleteLocalReview: (activityId: number) => Promise<ResultResponse>;
     deleteActivity: (activityId: number) => Promise<ResultResponse>;

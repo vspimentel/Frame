@@ -90,6 +90,9 @@ const MovieDetailsPage = () => {
     const handlePlayMovie = async () => {
         if (!movie || playingMovie) return;
 
+        const audioLanguage = movie.selectedAudioLanguage || "";
+        const subtitleLanguage = movie.selectedSubtitleLanguage || "none";
+
         let continuePlaying = false;
         const continuePlayingAnswer = await continuePlayingAsk();
 
@@ -219,32 +222,7 @@ const MovieDetailsPage = () => {
     }, []);
 
     const [openPosterSelection, setOpenPosterSelection] = useState(false);
-
-    const handleOpenPosterSelection = () => {
-        if (!movie || !movie.tmbdId) {
-            showToast({
-                title: "Error opening poster selection",
-                message: "This movie does not have a TMDB ID, so poster selection is unavailable.",
-                type: "error",
-            });
-            return;
-        }
-        setOpenPosterSelection(true);
-    };
-
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
-
-    const handleOpenBackgroundSelection = () => {
-        if (!movie || !movie.tmbdId) {
-            showToast({
-                title: "Error opening background selection",
-                message: "This movie does not have a TMDB ID, so background selection is unavailable.",
-                type: "error",
-            });
-            return;
-        }
-        setOpenBackgroundSelection(true);
-    };
 
     const [openThumbnailSelection, setOpenThumbnailSelection] = useState(false);
     const [openExtraSelection, setOpenExtraSelection] = useState(false);
@@ -408,7 +386,7 @@ const MovieDetailsPage = () => {
         const confirmAnswer = await confirmAsk();
         if (confirmAnswer === 'cancel') return;
         try {
-            const result = await deleteReview.mutateAsync({ review });
+            const result = await deleteReview.mutateAsync({ type: "movie", review });
             showToast({
                 title: "Review deleted",
                 message: result.message,
@@ -518,7 +496,7 @@ const MovieDetailsPage = () => {
                                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                                     <ContextMenuItem
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                                        onClick={handleOpenPosterSelection}
+                                        onClick={() => setOpenPosterSelection(true)}
                                     >
                                         Change movie poster
                                     </ContextMenuItem>
@@ -632,7 +610,7 @@ const MovieDetailsPage = () => {
                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={handleOpenBackgroundSelection}
+                        onClick={() => setOpenBackgroundSelection(true)}
                     >
                         Change background image
                     </ContextMenuItem>
@@ -1311,7 +1289,8 @@ const MovieDetailsPage = () => {
                 <LocalReviewModal
                     open={openLocalReview}
                     onOpenChange={setOpenLocalReview}
-                    movie={movie}
+                    media={movie}
+                    type="movie"
                     review={selectedReview}
                     onClose={() => {
                         setOpenLocalReview(false)

@@ -5,19 +5,22 @@ export function useDeleteActivity() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ activity }: { activity: Activity }) => {
+        mutationFn: async ({ activity }: { type: string; activity: Activity }) => {
             const result = await window.electron.deleteActivity(activity.id);
 
             if (!result.success) throw new Error(result.message || "Failed to delete activity");
 
             return result;
         },
-        onSuccess: async (_result, { activity }) => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["movieDetails", activity.media.id] }),
-                queryClient.invalidateQueries({ queryKey: ["movies"] }),
-                queryClient.invalidateQueries({ queryKey: ["activities"] }),
-            ]);
+        onSuccess: async (_result, { type, activity }) => {
+            if (type === "movie") {
+                await queryClient.invalidateQueries({ queryKey: ["movieDetails", activity.media.id] });
+                await queryClient.invalidateQueries({ queryKey: ["movies"] });
+            } else if (type === "anime") {
+                await queryClient.invalidateQueries({ queryKey: ["animeDetails", activity.media.id] });
+                await queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            }
+            await queryClient.invalidateQueries({ queryKey: ["activities"] });
         }
     });
 }

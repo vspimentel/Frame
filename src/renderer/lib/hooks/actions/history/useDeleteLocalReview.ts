@@ -5,19 +5,22 @@ export function useDeleteLocalReview() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: async ({ review }: { review: Review }) => {
+        mutationFn: async ({ review }: { type: string; review: Review }) => {
             const result = await window.electron.deleteLocalReview(review.id);
 
             if (!result.success) throw new Error(result.message || "Failed to delete local review");
 
             return result;
         },
-        onSuccess: async (_result, { review }) => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: ["movieDetails", review.mediaId] }),
-                queryClient.invalidateQueries({ queryKey: ["movies"] }),
-                queryClient.invalidateQueries({ queryKey: ["activities"] }),
-            ]);
+        onSuccess: async (_result, { type, review }) => {
+            if (type === "movie") {
+                await queryClient.invalidateQueries({ queryKey: ["movieDetails", review.mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["movies"] });
+            } else if (type === "anime") {
+                await queryClient.invalidateQueries({ queryKey: ["animeDetails", review.mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            }
+            await queryClient.invalidateQueries({ queryKey: ["activities"] });
         }
     });
 }
