@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, FileText, Sparkles, MessageSquare, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, Search, RefreshCcw, ImagePlus, AlertTriangle, Pause, Film, Mic2, Pencil, Trash2, Plus } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, FileText, Sparkles, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, RefreshCcw, Mic2, Pencil, Trash2, Plus, Film } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -32,6 +32,9 @@ import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
 import AnimeExtraSelectionModal from "#components/modals/anime/anime-extra-selection";
 import EpisodeCard from "#components/tv/episode-card";
 import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
+import LocalReviewModal from "#components/modals/movies/local-review";
+import { Review } from "#types/history";
+import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -151,6 +154,9 @@ const AnimeDetailsPage = () => {
     const handlePlayEpisode = async (episode: Episode, continuePlaying: boolean) => {
         if (!anime || !episodes) return;
 
+        const audioLanguage = anime.selectedAudioLanguage || "";
+        const subtitleLanguage = anime.selectedSubtitleLanguage || "none";
+
         let trackingAnswer: string | null = null;
         const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
 
@@ -201,9 +207,9 @@ const AnimeDetailsPage = () => {
     useEffect(() => {
         return window.electron.animeEpisodeClosed(async (payload: PlaybackResult) => {
             if (payload.finished) {
-                setFinishedEpisode(playingEpisode);
                 const markAnswer = await confirmMarkEpisodeAsk();
-                if (markAnswer === "mark-watched") handleMarkEpisodeAsWatched(playingEpisode!.id);
+                if (markAnswer === "mark-watched") await handleMarkEpisodeAsWatched(playingEpisode!.id);
+                setFinishedEpisode(playingEpisode);
             }
             setPlayingEpisode(null);
             queryClient.invalidateQueries({ queryKey: ["animeEpisodes", anime?.id] });
@@ -211,11 +217,21 @@ const AnimeDetailsPage = () => {
     }, [anime, playingEpisode]);
 
     useEffect(() => {
+        if (!anime || !finishedEpisode) return;
+        const group = finishedEpisode.groupId ? episodeGroups.find(g => g.id === finishedEpisode.groupId) : null;
+        const totalEpisodes = group ? group.episodes.length : anime.episodes || 0;
+        if (finishedEpisode && (finishedEpisode.number || 0) >= totalEpisodes) {
+            setReviewAnilistId(anime.anilistId || null);
+            setOpenLocalReview(true);
+        }
+        setFinishedEpisode(null);
+    }, [anime, finishedEpisode])
+
+    useEffect(() => {
         if (!shouldPlay || !anime) return;
         setShouldPlay(false);
         if (anime.folder) handleWatchAnime();
     }, [shouldPlay, anime]);
-
 
     const handleMarkEpisodeAsWatched = async (episodeId: number) => {
         if (!anime || !episodeId) return;
@@ -234,8 +250,6 @@ const AnimeDetailsPage = () => {
             });
         }
     };
-
-    const [episodeForThumbnailSelection, setEpisodeForThumbnailSelection] = useState<Episode | null>(null);
 
     const handleOpenFolder = async () => {
         if (!anime || !anime.folder) return;
@@ -276,6 +290,15 @@ const AnimeDetailsPage = () => {
         }
     }
 
+    const reviewButtonRef = useRef<HTMLButtonElement>(null);
+
+    const [openLocalReview, setOpenLocalReview] = useState(false);
+    const [reviewAnilistId, setReviewAnilistId] = useState<number | null>(null);
+
+    const [openEpisodeSourceSelection, setOpenEpisodeSourceSelection] = useState(false);
+    const [openExtraSelection, setOpenExtraSelection] = useState(false);
+
+    const [episodeForThumbnailSelection, setEpisodeForThumbnailSelection] = useState<Episode | null>(null);
 
     const updateFiles = useUpdateAnimeFiles();
 
@@ -346,17 +369,39 @@ const AnimeDetailsPage = () => {
     }, []);
 
     const [openPosterSelection, setOpenPosterSelection] = useState(false);
-    const [openEpisodeSourceSelection, setOpenEpisodeSourceSelection] = useState(false);
-    const [openExtraSelection, setOpenExtraSelection] = useState(false);
-
-    const handleOpenPosterSelection = () => {
-        setOpenPosterSelection(true);
-    };
-
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
 
-    const handleOpenBackgroundSelection = () => {
-        setOpenBackgroundSelection(true);
+
+    const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
+
+    const handleEditReview = (review: Review) => {
+        setSelectedReview(review);
+        setOpenLocalReview(true);
+    };
+
+    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
+
+    const deleteReview = useDeleteLocalReview();
+
+    const handleDeleteReview = async (review: Review) => {
+        if (!review) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer === 'cancel') return;
+        try {
+            const result = await deleteReview.mutateAsync({ type: "anime", review });
+            showToast({
+                title: "Review deleted",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+
+        } catch (error) {
+            showToast({
+                title: "Could not delete review",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
     };
 
     const navigate = useNavigate();
@@ -445,7 +490,7 @@ const AnimeDetailsPage = () => {
                                 </ContextMenuTrigger>
                                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                                     <ContextMenuItem
-                                        onClick={handleOpenPosterSelection}
+                                        onClick={() => setOpenPosterSelection(true)}
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                     >
                                         Change anime poster
@@ -536,16 +581,23 @@ const AnimeDetailsPage = () => {
                                                 <span className="text-xs font-medium text-white/45">Not rated</span>
                                             </div>
                                         )}
-                                        {config?.animePreferences.reviewWith === "local" ? (
+                                        {config?.animePreferences.reviewWith === "local" || !anime.anilistId ? (
                                             <Button
+                                                ref={reviewButtonRef}
                                                 type="button" variant="ghost"
+                                                onClick={() => setOpenLocalReview(true)}
                                                 className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 Add review <FilePlus2 size={13} />
                                             </Button>
                                         ) : (
                                             <Button
+                                                ref={reviewButtonRef}
                                                 type="button" variant="ghost"
+                                                onClick={() => {
+                                                    setOpenLocalReview(true)
+                                                    setReviewAnilistId(anime.anilistId || null)
+                                                }}
                                                 className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 Review on Anilist <ExternalLink size={13} />
@@ -559,7 +611,7 @@ const AnimeDetailsPage = () => {
                 </ContextMenuTrigger>
                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                     <ContextMenuItem
-                        onClick={handleOpenBackgroundSelection}
+                        onClick={() => setOpenBackgroundSelection(true)}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
                         Change background image
@@ -653,7 +705,8 @@ const AnimeDetailsPage = () => {
                                         Feature film
                                     </span>
                                     <Button
-                                        type="button" variant="ghost" size="icon"
+                                        variant="ghost" size="icon"
+                                        disabled={!movieEpisode.filename || !!playingEpisode}
                                         onClick={() => handlePlayEpisode(movieEpisode, false)}
                                         className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white"
                                     >
@@ -714,7 +767,7 @@ const AnimeDetailsPage = () => {
                                                 </span>
                                                 <div className="h-px flex-1 bg-violet-200/15" />
                                             </div>
-                                            {group.episodes.map((episode) => (
+                                            {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
                                                 <EpisodeCard
                                                     key={episode.id}
                                                     episode={episode}
@@ -750,7 +803,7 @@ const AnimeDetailsPage = () => {
                         </div>
                     ) : (
                         <div className="soft-scrollbar max-h-170 space-y-2 overflow-y-auto pr-1">
-                            {episodes && mainEpisodes.map((episode) => (
+                            {episodes && mainEpisodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
                                 <EpisodeCard
                                     key={episode.id}
                                     episode={episode}
@@ -783,7 +836,7 @@ const AnimeDetailsPage = () => {
                                         </span>
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                     </div>
-                                    {group.episodes.map((episode) => (
+                                    {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
                                         <EpisodeCard
                                             key={episode.id}
                                             episode={episode}
@@ -1097,6 +1150,7 @@ const AnimeDetailsPage = () => {
                                                     <Button
                                                         type="button" variant="ghost" size="icon-lg"
                                                         title="Edit review"
+                                                        onClick={() => handleEditReview(review)}
                                                         className="size-9 rounded-lg text-white/35 hover:bg-cyan-400/10 hover:text-cyan-200"
                                                     >
                                                         <Pencil size={16} />
@@ -1104,6 +1158,7 @@ const AnimeDetailsPage = () => {
                                                     <Button
                                                         type="button" variant="ghost" size="icon-lg"
                                                         title="Delete review"
+                                                        onClick={() => handleDeleteReview(review)}
                                                         className="size-9 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
                                                     >
                                                         <Trash2 size={16} />
@@ -1229,7 +1284,17 @@ const AnimeDetailsPage = () => {
             >
                 <ArrowUp size={16} />
             </Button>
-
+            {deleteAlertProps.open && (
+                <ConfirmationAlert
+                    open={deleteAlertProps.open}
+                    onOpenChange={deleteAlertProps.onOpenChange}
+                    title="Delete review"
+                    description="This review will be permanently removed from this movie."
+                    actionLabel="Delete"
+                    destructive
+                    onAction={deleteAlertProps.onAction}
+                />
+            )}
             {continuePlayingAlertProps.open && (
                 <ConfirmationAlert
                     open={continuePlayingAlertProps.open}
@@ -1323,6 +1388,20 @@ const AnimeDetailsPage = () => {
                     media={anime}
                     episode={episodeForThumbnailSelection}
                     onClose={() => setEpisodeForThumbnailSelection(null)}
+                />
+            )}
+            {openLocalReview && (
+                <LocalReviewModal
+                    open={openLocalReview}
+                    onOpenChange={setOpenLocalReview}
+                    media={anime}
+                    reviewForId={reviewAnilistId || undefined}
+                    type="anime"
+                    review={selectedReview}
+                    onClose={() => {
+                        setOpenLocalReview(false)
+                        setSelectedReview(undefined)
+                    }}
                 />
             )}
         </div>

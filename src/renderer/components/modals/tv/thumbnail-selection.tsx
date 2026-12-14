@@ -3,7 +3,7 @@ import { Camera, FastForward, LoaderCircle, Rewind } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Button } from "#components/ui/button";
 import useDebounce from "#hooks/common/useDebounce";
-import { formatSeconds, showToast } from "#utils/common";
+import { formatMinutes, formatSeconds, showToast } from "#utils/common";
 import SliderInput from "#components/ui/slider-input";
 import { Episode, MediaListed } from "#types/common";
 import { useGetFramePreview } from "#hooks/services/tv/useGetFramePreview";
@@ -11,10 +11,10 @@ import { useSaveThumbnail } from "#hooks/actions/tv/useSaveThumbnail";
 import { useSelectLocalThumbnail } from "#hooks/actions/tv/useSelectLocalThumbnail";
 
 const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onClose }: { open: boolean; media: MediaListed, episode?: Episode, type: string, onOpenChange: (open: boolean) => void; onClose: () => void; }) => {
+    const duration = episode ? episode.duration : media.duration;
 
     const [seconds, setSeconds] = useState<[number]>([0]);
     const debounced = Number(useDebounce(String(seconds[0]), 150));
-
 
     const { data: frame, isFetching, error } = useGetFramePreview(media.id, type, debounced, episode?.id);
 
@@ -99,10 +99,10 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                     <div className="space-y-3 rounded-xl border border-white/8 bg-white/2.5 p-3">
                         <SliderInput
                             label="Position"
-                            indicator={(value) => `${formatSeconds(value[0])} / ${formatSeconds(media.duration || 0)}`}
+                            indicator={(value) => `${formatSeconds(value[0])} / ${formatMinutes(duration || 0)}`}
                             value={seconds}
-                            min={0} max={(media.duration || 0) * 60}
-                            disabled={!media.duration || media.duration === 0}
+                            min={0} max={(duration || 0) * 60}
+                            disabled={!duration || duration === 0}
                             onCommit={(value) => setSeconds([value[0]])}
                         />
                         <div className="flex flex-wrap items-center gap-2 border-t border-white/6 pt-2.5">
@@ -121,8 +121,8 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                                         variant="ghost"
                                         size="xs"
                                         title={label}
-                                        disabled={!media.duration || media.duration === 0}
-                                        onClick={() => setSeconds((current) => [Math.max(0, Math.min(current[0] + amount, (media.duration || 0) * 60))])}
+                                        disabled={!duration || duration === 0}
+                                        onClick={() => setSeconds((current) => [Math.max(0, Math.min(current[0] + amount, (duration || 0) * 60))])}
                                         className="h-7 min-w-11 gap-1 rounded-md px-1.5 text-[10px] text-white/55 hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-30"
                                     >
                                         <Icon size={13} />{text}

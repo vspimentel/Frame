@@ -1,6 +1,6 @@
 import path from "node:path";
 import { copyFile, stat } from "node:fs/promises";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { Anime } from "../database/schema/anime";
 import { deleteAnime, getAnime, updateAnime } from "../database/services/anime-db-service";
 import { cacheRoot } from "../services/cache-service";
@@ -222,8 +222,7 @@ export async function markAnimeEpisodeWatched(episodeId: number, tracking: boole
     if (next && anilistTargetId) {
         try {
             await updateProgress(anilistTargetId, next);
-            const userId = (await getAnilistUser())?.id;
-            if (userId) anilistActivity = await getLatestListActivity(userId);
+            anilistActivity = await getLatestListActivity();
         }
         catch (error) {
             console.error("Failed to update AniList episode progress:", error);
@@ -398,12 +397,9 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[], addFile
         }
     }))
 
-    if (folder?.subtitleFolder) {
-        updateAnime(anime.id, {
-            subtitleFolder: folder?.subtitleFolder,
-            ...(!anime.anilistId && { episodes: newEpisodes.length }),
-        });
-    }
+    if (folder?.subtitleFolder) updateAnime(anime.id, { subtitleFolder: folder?.subtitleFolder });
+
+
     return newEpisodes;
 }
 
@@ -434,7 +430,7 @@ async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): 
             filename: episode.file,
             title: episode.title,
             number: episode.number,
-            duration: metadata?.duration ? metadata.duration / 60 : undefined,
+            duration: metadata?.duration ? Math.floor(metadata.duration / 60) : undefined,
             subtitleFiles: JSON.stringify(subtitleFiles),
             filesize: metadata?.filesize,
             resolution: JSON.stringify(metadata?.resolution || {}),
@@ -449,7 +445,6 @@ async function formatLocalEpisodeFiles(anime: Anime, episodes: LocalEpisode[]): 
     updateAnime(anime.id, {
         metadataRead: 1,
         subtitleFolder: folder?.subtitleFolder,
-        ...(!anime.anilistId && { episodes: newEpisodes.length }),
     });
 
     return newEpisodes;
@@ -460,7 +455,10 @@ export async function changeAnimeEpisodeSource(animeId: number, data: string): P
 
     if (!anime) return { success: false, message: "Anime not found" };
 
-    deleteEpisodes(eq(Episode.mediaId, animeId));
+    deleteEpisodes(and(
+        eq(Episode.mediaId, animeId),
+        isNull(Episode.groupId)
+    ));
     updateAnime(animeId, { metadataRead: 0 });
 
     const source = JSON.parse(data);
@@ -472,7 +470,10 @@ export async function changeAnimeEpisodeSource(animeId: number, data: string): P
         const selectedEpisodeIds = new Set(seasonData.episodes);
         const selectedEpisodes = episodes.filter((ep) => selectedEpisodeIds.has(String(ep.id)));
         newEpisodes = await formatTMDBEpisodes(anime, selectedEpisodes, true);
-        updateAnime(animeId, { seasonNumber: seasonData.season });
+        updateAnime(animeId, {
+            seasonNumber: seasonData.season,
+            ...(!anime.anilistId && { episodes: newEpisodes.length })
+        });
     } else if (source && source.type === "group") {
         const groupData = source as SourceGroupData;
         const group = await getTvShowEpisodeGroup(groupData.episodeGroup);
@@ -480,11 +481,17 @@ export async function changeAnimeEpisodeSource(animeId: number, data: string): P
         const selectedEpisodeIds = new Set(groupData.episodes);
         const selectedEpisodes = episodes.filter((ep) => selectedEpisodeIds.has(String(ep.id)));
         newEpisodes = await formatTMDBEpisodes(anime, selectedEpisodes, true);
-        updateAnime(animeId, { seasonNumber: null });
+        updateAnime(animeId, {
+            seasonNumber: null,
+            ...(!anime.anilistId && { episodes: newEpisodes.length })
+        });
     } else if (source && source.type === "local") {
         const localData = source as SourceLocalData;
         newEpisodes = await formatLocalEpisodeFiles(anime, localData.episodes);
-        updateAnime(animeId, { seasonNumber: null });
+        updateAnime(animeId, {
+            seasonNumber: null,
+            ...(!anime.anilistId && { episodes: newEpisodes.length })
+        });
     }
 
     try {

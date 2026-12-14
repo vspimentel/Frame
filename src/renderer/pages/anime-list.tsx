@@ -16,7 +16,7 @@ import AnimeSelectionModal from "#components/modals/anime/anime-selection";
 import { normalizeTitle } from "#utils/details";
 import { Field, FieldLabel } from "#components/ui/field";
 import DoubleSliderInput from "#components/ui/double-slider-input";
-import ManualAnimeAdditionModal from "#components/modals/anime/manual-aditon";
+import ManualAnimeAdditionModal from "#components/modals/anime/manual-addition";
 
 const ANIME_LIST_PREFERENCES_KEY = "anime-library-preferences";
 const ANIME_LIST_SCROLL_KEY = "anime-library-scroll";
@@ -124,8 +124,8 @@ const AnimeListPage = () => {
             const query = preferences.query.toLowerCase();
             filtered = filtered.filter((anime) => {
                 const title = anime.title?.toLowerCase() ?? "";
-                const originalTitle = anime.originalTitle?.toLowerCase() ?? "";
-                return title.includes(query) || originalTitle.includes(query);
+                const folder = anime.folder?.toLowerCase() ?? "";
+                return title.includes(query) || folder.includes(query);
             });
         }
 

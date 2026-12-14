@@ -4,7 +4,7 @@ import path from "node:path";
 import { AnilistActivity, AnilistActivityResponse, AnilistImportResponse, AnilistImportResult, AnilistListEntry, AnilistProgressUpdate, AnilistUser, AnilistUserResponse } from "../../types/anilist";
 import { requestAniList } from "./anilist-service";
 import { getConfig } from "../config-service";
-import { saveReview, updateReview } from "../../database/services/review-db-service";
+import { getReview, saveReview, updateReview } from "../../database/services/review-db-service";
 import { deleteActivity, getActivities, getLastActivity, saveActivity, updateActivity } from "../../database/services/activity-db-service";
 import { Activity } from "../../database/schema/activity";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
@@ -14,6 +14,7 @@ import { getAnimeList, updateAnime } from "../../database/services/anime-db-serv
 import { mediaHandlers } from "../../utils/handlers";
 import { getEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
+import { Review } from "../../database/schema/review";
 
 const REDIRECT_URI = "http://localhost/anilist-callback";
 const ANILIST_PARTITION = "persist:anilist";
@@ -107,7 +108,7 @@ export async function logoutFromAnilist(): Promise<void> {
     await clearToken();
 }
 
-const SAVE_ENTRY = `
+const UPDATE_PROGRESS = `
     mutation ($mediaId: Int, $progress: Int, $status: MediaListStatus, $repeat: Int) {
         SaveMediaListEntry(mediaId: $mediaId, progress: $progress, status: $status, repeat: $repeat) {
             id progress status repeat
@@ -129,10 +130,10 @@ export const APP_STATUS: Record<string, string> = {
 
 export async function updateProgress(anilistId: number, entry: AnilistProgressUpdate) {
     const status = ANILIST_STATUS[entry.status.toLowerCase()] ?? "CURRENT";
-    await requestAniList(SAVE_ENTRY, {
+    await requestAniList(UPDATE_PROGRESS, {
         mediaId: anilistId,
         progress: entry.progress,
-        status,
+        status: status === 'COMPLETED' ? 'CURRENT' : status,
         repeat: entry.repeat,
     });
 }
@@ -146,7 +147,11 @@ const LATEST_ACTIVITY = `
         }
     }`;
 
-export async function getLatestListActivity(userId: number) {
+export async function getLatestListActivity() {
+    const userId = (await getAnilistUser())?.id;
+
+    if (!userId) return null;
+
     const data = await requestAniList<AnilistActivityResponse>(LATEST_ACTIVITY, { userId });
     return data.Page.activities[0] ?? null;
 }
@@ -180,6 +185,7 @@ query ($userId: Int!, $page: Int!, $withLists: Boolean!) {
             repeat
             notes 
             progress
+            status
             updatedAt
             createdAt
         } 
@@ -199,6 +205,7 @@ query ($userId: Int!, $chunk: Int!) {
             repeat
             notes 
             progress
+            status
             updatedAt
             createdAt
         } 
@@ -330,13 +337,21 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
     for (const [anilistId, entry] of entries) {
         const anime = library.get(anilistId);
 
+        if (entry.mediaId === 195539) {
+            console.log(entry)
+        }
+
         if (anime) {
-            if (Number.isNaN(entry.score)) continue;
+            if (entry.score === anime.rating
+                && entry.repeat === anime.repeated
+                && APP_STATUS[entry.status] === anime.status
+                && entry.progress === anime.episodesWatched) continue;
 
             updateAnime(anime.id, {
                 rating: entry.score,
-                repeated: entry.repeat || anime.repeated,
-                episodesWatched: entry.progress || anime.episodesWatched,
+                repeated: entry.repeat,
+                status: entry.status ? APP_STATUS[entry.status] : anime.status,
+                episodesWatched: entry.progress,
             });
         }
 
@@ -348,6 +363,15 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
             const media = anime || getAnimeUnlisted(eq(AnimeUnlisted.anilistId, anilistId));
 
             if (!media) continue;
+
+            const existingReview = getReview(and(
+                eq(Review.mediaId, media.id),
+                eq(Review.type, "anime")
+            ));
+
+            if (existingReview
+                && existingReview.rating === entry.score
+                && existingReview.review === entry.notes) continue;
 
             const review = saveReview({
                 mediaId: media.id,
@@ -365,14 +389,14 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
             ));
 
             if (lastActivity) {
-                updateActivity(lastActivity.id, {
-                    reviewId: review.id
-                })
-                updateReview(review.id, {
-                    anilistId: lastActivity.anilistId
-                })
+                updateActivity(lastActivity.id, { reviewId: review.id })
+                updateReview(review.id, { anilistId: lastActivity.anilistId })
             }
         }
+
+        if (!anime || !entry.score) continue;
+
+        console.log(entry, anime?.title);
 
         updated++;
     }
@@ -443,9 +467,29 @@ const ENTRY_QUERY = `
 `;
 
 export async function getAnilistEntry(anilistId: number): Promise<AnilistListEntry | null> {
-    if (!getAnilistToken()) return null;
+    if (!(await getAnilistToken())) return null;
 
     const data = await requestAniList<{ Media: { mediaListEntry: AnilistListEntry | null } | null; }>(ENTRY_QUERY, { id: anilistId });
 
     return data.Media?.mediaListEntry ?? null;
+}
+
+const UPDATE_REVIEW = `
+mutation ($id: Int, $status: MediaListStatus, $scoreRaw: Int, $notes: String) {
+  SaveMediaListEntry(mediaId: $id, status: $status, scoreRaw: $scoreRaw, notes: $notes) {
+    id 
+    status
+    score(format: POINT_100) 
+    notes
+  }
+}`;
+
+export async function updateAnilistEntry(anilistId: number, score: number, notes: string): Promise<AnilistListEntry | null> {
+    if (!(await getAnilistToken())) return null;
+
+    console.log(`Updating AniList entry ${anilistId} with score ${score} and notes "${notes}"`);
+
+    const data = await requestAniList<{ SaveMediaListEntry: AnilistListEntry | null; }>(UPDATE_REVIEW, { id: anilistId, status: 'COMPLETED', scoreRaw: score, notes });
+
+    return data.SaveMediaListEntry;
 }

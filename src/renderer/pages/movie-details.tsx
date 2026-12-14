@@ -90,14 +90,17 @@ const MovieDetailsPage = () => {
     const handlePlayMovie = async () => {
         if (!movie || playingMovie) return;
 
-        let continuePlaying = false;
-        const continuePlayingAnswer = await continuePlayingAsk();
+        const audioLanguage = movie.selectedAudioLanguage || "";
+        const subtitleLanguage = movie.selectedSubtitleLanguage || "none";
 
-        if (continuePlayingAnswer === "continue") continuePlaying = true;
+        const continuePlayingAnswer = movie.lastPlaytime && movie.lastPlaytime > 0
+            ? await continuePlayingAsk()
+            : false
+
 
         setPlayingMovie(true);
         try {
-            const result = await window.electron.playMovie(movie.id, subtitleFile ?? subtitleLanguage, audioLanguage, continuePlaying);
+            const result = await window.electron.playMovie(movie.id, subtitleFile ?? subtitleLanguage, audioLanguage, continuePlayingAnswer === "continue");
             if (!result.success) {
                 setPlayingMovie(false);
                 showToast({
@@ -127,7 +130,7 @@ const MovieDetailsPage = () => {
                 if (markAnswer === "mark-finished") reviewButtonRef.current?.click();
             }
             setPlayingMovie(false);
-            queryClient.invalidateQueries({ queryKey: ["movie", movie?.id] });
+            queryClient.invalidateQueries({ queryKey: ["movieDetails", movie?.id] });
         });
     }, [movie]);
 
@@ -219,32 +222,7 @@ const MovieDetailsPage = () => {
     }, []);
 
     const [openPosterSelection, setOpenPosterSelection] = useState(false);
-
-    const handleOpenPosterSelection = () => {
-        if (!movie || !movie.tmbdId) {
-            showToast({
-                title: "Error opening poster selection",
-                message: "This movie does not have a TMDB ID, so poster selection is unavailable.",
-                type: "error",
-            });
-            return;
-        }
-        setOpenPosterSelection(true);
-    };
-
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
-
-    const handleOpenBackgroundSelection = () => {
-        if (!movie || !movie.tmbdId) {
-            showToast({
-                title: "Error opening background selection",
-                message: "This movie does not have a TMDB ID, so background selection is unavailable.",
-                type: "error",
-            });
-            return;
-        }
-        setOpenBackgroundSelection(true);
-    };
 
     const [openThumbnailSelection, setOpenThumbnailSelection] = useState(false);
     const [openExtraSelection, setOpenExtraSelection] = useState(false);
@@ -408,7 +386,7 @@ const MovieDetailsPage = () => {
         const confirmAnswer = await confirmAsk();
         if (confirmAnswer === 'cancel') return;
         try {
-            const result = await deleteReview.mutateAsync({ review });
+            const result = await deleteReview.mutateAsync({ type: "movie", review });
             showToast({
                 title: "Review deleted",
                 message: result.message,
@@ -479,10 +457,10 @@ const MovieDetailsPage = () => {
     }
 
     const movieMetadataRows: [LucideIcon, string, string][] = [
-        [HardDrive, "File", movie.filesize ? `${prettyBytes(movie.filesize)} · ${extension.toLocaleUpperCase()}` : "No video file"],
-        [Video, "Resolution", resolution?.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No video file"],
+        [HardDrive, "File", movie.filesize ? `${prettyBytes(movie.filesize)} · ${extension.toLocaleUpperCase()}` : "No data"],
+        [Video, "Resolution", resolution?.tag ? `${resolution.tag} (${resolution.width} × ${resolution.height})` : "No data"],
         [Clapperboard, "Video codec", (movie.videoCodec ? `${movie.videoCodec}` : "No data")],
-        [Headphones, "Audio codec", (audioCodecs ? `${audioCodecs.join(", ")}` : "No data")],
+        [Headphones, "Audio codec", (audioCodecs.length ? `${audioCodecs.join(", ")}` : "No data")],
     ];
 
     return (
@@ -518,7 +496,7 @@ const MovieDetailsPage = () => {
                                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                                     <ContextMenuItem
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                                        onClick={handleOpenPosterSelection}
+                                        onClick={() => setOpenPosterSelection(true)}
                                     >
                                         Change movie poster
                                     </ContextMenuItem>
@@ -632,7 +610,7 @@ const MovieDetailsPage = () => {
                 <ContextMenuContent className="min-w-48 rounded-xl border-white/10 bg-black/70 p-1 text-white shadow-2xl backdrop-blur-xl">
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                        onClick={handleOpenBackgroundSelection}
+                        onClick={() => setOpenBackgroundSelection(true)}
                     >
                         Change background image
                     </ContextMenuItem>
@@ -663,8 +641,9 @@ const MovieDetailsPage = () => {
                                     Feature film
                                 </span>
                                 <Button
-                                    type="button" variant="ghost" size="icon"
-                                    onCanPlay={handlePlayMovie}
+                                    variant="ghost" size="icon"
+                                    disabled={!movie.videoFile || playingMovie}
+                                    onClick={handlePlayMovie}
                                     className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/25 bg-black/45 text-white shadow-xl backdrop-blur-md hover:bg-white/20 hover:text-white"
                                 >
                                     <Play size={22} fill="currentColor" />
@@ -674,7 +653,7 @@ const MovieDetailsPage = () => {
                                         <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                                             <div className="min-w-0 flex-1">
                                                 <h3 className="truncate text-sm font-medium text-white/90 md:text-base">{movie.title}</h3>
-                                                <p className="mt-0.5 truncate text-[10px] text-white/50">{movie.videoFile || "Main feature"}</p>
+                                                <p className="mt-0.5 truncate text-[10px] text-white/50">{movie.videoFile || "No video file"}</p>
                                             </div>
                                             <span className="shrink-0 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] tabular-nums text-white/75 backdrop-blur-sm">
                                                 <Clock3 size={11} className="mr-1 inline text-cyan-100/70" />{formatMinutes(movie.duration ?? 0)}
@@ -1311,7 +1290,8 @@ const MovieDetailsPage = () => {
                 <LocalReviewModal
                     open={openLocalReview}
                     onOpenChange={setOpenLocalReview}
-                    movie={movie}
+                    media={movie}
+                    type="movie"
                     review={selectedReview}
                     onClose={() => {
                         setOpenLocalReview(false)

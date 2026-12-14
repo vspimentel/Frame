@@ -16,18 +16,33 @@ import { useSaveLocalReview } from "#hooks/actions/history/useSaveLocalReview";
 import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalReview";
 import { Activity, Review } from "#types/history";
 import { calculateRating, convertRating } from "#utils/details";
+import { Media } from "#types/common";
 
 
-export default function LocalReviewModal({ open, onOpenChange, movie, review, activity, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; review?: Review; activity?: Activity; onClose: () => void }) {
+
+
+
+export default function LocalReviewModal({ open, onOpenChange, media, type, review, activity, reviewForId, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Media; type: string, review?: Review; activity?: Activity; reviewForId?: number; onClose: () => void }) {
     const { config } = useAppContext();
 
+    const ratingSystems = {
+        movie: config.moviePreferences.ratingSystem,
+        anime: config.animePreferences.ratingSystem,
+    }
+
+    const mediaApiIds = {
+        movie: media.tmbdId,
+        anime: media.anilistId,
+    }
+
     const [reviewForm, setReviewForm] = useState({
-        rating: review ? Number(calculateRating((review.rating || 0), config.moviePreferences.ratingSystem)) : 0,
+        rating: review ? Number(calculateRating((review.rating || 0), ratingSystems[type as keyof typeof ratingSystems])) : 0,
         date: review ? new Date(review.date) || new Date() : new Date(),
         review: review ? review.review || "" : "",
     });
 
-    const ratingSystem = config.moviePreferences.ratingSystem || "over5";
+    const ratingSystem = ratingSystems[type as keyof typeof ratingSystems] || "over5";
+
     const maxRating = MAX_RATING_VALUES[ratingSystem] || 5;
     const ratingStep = ratingSystem === "over100" ? 1 : 0.5;
 
@@ -52,9 +67,9 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
     const handleSaveReview = async () => {
         const reviewData = {
             id: review?.id || undefined,
-            mediaId: movie.id,
-            mediaApiId: movie.tmbdId || movie.id,
-            type: "movie",
+            mediaId: media.id,
+            mediaApiId: mediaApiIds[type as keyof typeof mediaApiIds] || media.id,
+            type: type,
             rating: convertRating(reviewForm.rating, ratingSystem),
             review: reviewForm.review,
             date: reviewForm.date.toISOString(),
@@ -63,9 +78,9 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
         try {
             let result;
             if (review?.id) {
-                result = await updateLocalReview.mutateAsync({ review: reviewData });
+                result = await updateLocalReview.mutateAsync({ type: type, review: reviewData });
             } else {
-                result = await saveLocalReview.mutateAsync({ review: reviewData, activityId: activity?.id });
+                result = await saveLocalReview.mutateAsync({ type: type, review: reviewData, activityId: activity?.id, reviewForId: reviewForId });
             }
 
             showToast({
@@ -89,8 +104,8 @@ export default function LocalReviewModal({ open, onOpenChange, movie, review, ac
             <DialogContent className="grid max-h-[90vh] w-[min(94vw,560px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950 p-0 text-white shadow-2xl sm:max-w-none">
                 <DialogHeader className="border-b border-white/8 px-6 py-5 pr-14">
                     <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45"><Star size={15} /> Local review</div>
-                    <DialogTitle className="text-xl font-light tracking-tight">Review {movie.title}</DialogTitle>
-                    <DialogDescription className="text-sm text-white/45">Record your rating and thoughts about this movie.</DialogDescription>
+                    <DialogTitle className="text-xl font-light tracking-tight">Review {media.title}</DialogTitle>
+                    <DialogDescription className="text-sm text-white/45">Record your rating and thoughts about this media.</DialogDescription>
                 </DialogHeader>
 
                 <div className="space-y-5 overflow-y-auto px-6 py-5">

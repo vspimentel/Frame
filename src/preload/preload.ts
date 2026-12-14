@@ -107,7 +107,7 @@ contextBridge.exposeInMainWorld("electron", {
   deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { mediaId, type, sourceType, sourceValue }),
 
   // Activity actions
-  makeLocalReview: (reviewInput: string, activityId?: number) => ipcInvoke("makeLocalReview", { reviewInput, activityId }),
+  makeLocalReview: (reviewInput: string, activityId?: number, reviewForId?: number) => ipcInvoke("makeLocalReview", { reviewInput, activityId, reviewForId }),
   updateLocalReview: (reviewInput: string) => ipcInvoke("updateLocalReview", { reviewInput }),
   deleteLocalReview: (activityId: number) => ipcInvoke("deleteLocalReview", { activityId }),
   deleteActivity: (activityId: number) => ipcInvoke("deleteActivity", { activityId }),

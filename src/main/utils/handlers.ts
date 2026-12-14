@@ -20,7 +20,7 @@ type ResolvedAnime =
 function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
         eq(Movie.id, mediaId),
-        mediaApiId ? eq(Movie.tmbdId, mediaApiId) : undefined
+        mediaApiId !== mediaId ? eq(Movie.tmbdId, mediaApiId!) : undefined
     ));
 
     if (listed) return { source: "listed", media: listed };
@@ -97,7 +97,7 @@ function onActivityDeletedMovie(mediaId: number, mediaApiId: number | null) {
 function resolveAnime(mediaId: number, mediaApiId: number | null): ResolvedAnime | undefined {
     const listed = getAnime(and(
         eq(Anime.id, mediaId),
-        mediaApiId ? eq(Anime.anilistId, mediaApiId) : undefined
+        mediaApiId !== mediaId ? eq(Anime.anilistId, mediaApiId!) : undefined
     ));
 
     if (listed) return { source: "listed", media: listed };

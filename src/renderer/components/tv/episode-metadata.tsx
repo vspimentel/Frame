@@ -75,7 +75,7 @@ function EpisodeStreamMetadata({ episode, commonResolution, selectedAudioLanguag
         ...safeParse<SubtitleFile[]>(episode.subtitleFiles, []).map(file => file.language),
     ];
 
-    const uncommonResolution = commonResolution.toLowerCase() !== "unknown" && !!resolution && resolution.tag.toLowerCase() !== commonResolution.toLowerCase();
+    const uncommonResolution = commonResolution.toLowerCase() !== "unknown" && !!resolution && resolution.tag && resolution.tag.toLowerCase() !== commonResolution.toLowerCase();
 
     const audioUnavailable = !!selectedAudioLanguage && !includesLanguage(audioLanguages, selectedAudioLanguage);
     const subtitleUnavailable = showSubtitles && !includesLanguage(subtitleLanguages, selectedSubtitleLanguage);
