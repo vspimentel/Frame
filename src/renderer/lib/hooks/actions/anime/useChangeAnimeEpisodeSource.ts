@@ -12,7 +12,6 @@ export function useChangeAnimeEpisodeSource() {
             return result;
         },
         onSuccess: async (_result, { animeId }) => {
-            console.log(`Successfully changed anime episode source for animeId: ${animeId}`);
             await Promise.all([
                 client.invalidateQueries({ queryKey: ["animeList"] }),
                 client.invalidateQueries({ queryKey: ["animeDetails", animeId] }),

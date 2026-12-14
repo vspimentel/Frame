@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld("electron", {
   addAnimeManually: (anilistId: number, folderPath?: string) => ipcInvoke("addAnimeManually", { anilistId, folderPath }),
   addAnimeFolder: (animeId: number, folderPath: string) => ipcInvoke("addAnimeFolder", { animeId, folderPath }),
   createAnimeEpisodeGroup: (animeId: number, data: string) => ipcInvoke("createAnimeEpisodeGroup", { animeId, data }),
+  resetAnimeProgress: (animeId: number, episode: number, groupId?: number) => ipcInvoke("resetAnimeProgress", { animeId, episode, groupId }),
+  dropAnime: (animeId: number, groupId?: number) => ipcInvoke("dropAnime", { animeId, groupId }),
 
   // TV Shows actions
   saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("saveThumbnail", { mediaId, type, seconds, episodeId }),

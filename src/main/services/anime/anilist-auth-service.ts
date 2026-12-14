@@ -120,12 +120,14 @@ export const ANILIST_STATUS: Record<string, string> = {
     watching: "CURRENT",
     completed: "COMPLETED",
     rewatching: "REPEATING",
+    dropped: "DROPPED",
 }
 
 export const APP_STATUS: Record<string, string> = {
     "CURRENT": "watching",
     "COMPLETED": "completed",
     "REPEATING": "rewatching",
+    "DROPPED": "dropped",
 };
 
 export async function updateProgress(anilistId: number, entry: AnilistProgressUpdate) {
@@ -337,10 +339,6 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
     for (const [anilistId, entry] of entries) {
         const anime = library.get(anilistId);
 
-        if (entry.mediaId === 195539) {
-            console.log(entry)
-        }
-
         if (anime) {
             if (entry.score === anime.rating
                 && entry.repeat === anime.repeated
@@ -395,8 +393,6 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
         }
 
         if (!anime || !entry.score) continue;
-
-        console.log(entry, anime?.title);
 
         updated++;
     }
@@ -486,8 +482,6 @@ mutation ($id: Int, $status: MediaListStatus, $scoreRaw: Int, $notes: String) {
 
 export async function updateAnilistEntry(anilistId: number, score: number, notes: string): Promise<AnilistListEntry | null> {
     if (!(await getAnilistToken())) return null;
-
-    console.log(`Updating AniList entry ${anilistId} with score ${score} and notes "${notes}"`);
 
     const data = await requestAniList<{ SaveMediaListEntry: AnilistListEntry | null; }>(UPDATE_REVIEW, { id: anilistId, status: 'COMPLETED', scoreRaw: score, notes });
 

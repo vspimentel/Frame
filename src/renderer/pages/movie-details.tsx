@@ -384,7 +384,7 @@ const MovieDetailsPage = () => {
     const handleDeleteReview = async (review: Review) => {
         if (!review) return;
         const confirmAnswer = await confirmAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         try {
             const result = await deleteReview.mutateAsync({ type: "movie", review });
             showToast({

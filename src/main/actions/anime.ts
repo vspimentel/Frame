@@ -14,7 +14,7 @@ import { deleteEpisodes, getEpisode, saveEpisodes } from "../database/services/e
 import { Episode, NewEpisode } from "../database/schema/episodes";
 import { getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { getVideoMetadata, trackVLC } from "../services/metadata-service";
-import { APP_STATUS, getAnilistEntry, getAnilistUser, getLatestListActivity, updateProgress } from "../services/anime/anilist-auth-service";
+import { APP_STATUS, getAnilistEntry, getLatestListActivity, updateProgress } from "../services/anime/anilist-auth-service";
 import { getActivities, getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -23,7 +23,7 @@ import { ipcWebContentsSend } from "../utils/electron";
 import { getConfig } from "../services/config-service";
 import { BrowserWindow } from "electron";
 import { Activity } from "../database/schema/activity";
-import { AnilistActivity, AnilistProgressSource, AnilistProgressUpdate } from "../types/anilist";
+import { AnilistActivity, AnilistProgressSource } from "../types/anilist";
 import { ActivityEpisode, EpisodeFileIndex, GroupData, LocalEpisode, SourceGroupData, SourceLocalData, SourceSeasonData } from "../types/episodes";
 import { TMDBEpisode } from "../types/tmdb";
 import { AnimeFolder } from "../types/anime";
@@ -199,7 +199,7 @@ export async function markAnimeEpisodeWatched(episodeId: number, tracking: boole
     const now = new Date().toISOString();
     updateEpisode(episode.id, { lastPlaytime: 0, lastWatched: now });
 
-    const next = tracking && episode.number ? computeProgress(base, episode.number) : null;
+    const next = episode.number ? computeProgress(base, episode.number) : null;
 
     if (ownGroup) {
         if (next) {
@@ -219,7 +219,7 @@ export async function markAnimeEpisodeWatched(episodeId: number, tracking: boole
 
     let anilistActivity: AnilistActivity | null = null;
 
-    if (next && anilistTargetId) {
+    if (tracking && next && anilistTargetId) {
         try {
             await updateProgress(anilistTargetId, next);
             anilistActivity = await getLatestListActivity();
@@ -669,3 +669,75 @@ export async function createAnimeEpisodeGroup(animeId: number, data: string): Pr
 
     return { success: true, message: "Anime episode source updated successfully" };
 }
+
+export async function resetAnimeProgress(animeId: number, episode: number, groupId?: number): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    let group: EpisodeGroup | undefined;
+    if (groupId) group = getEpisodeGroup(eq(EpisodeGroup.id, groupId));
+
+    const ownGroup = group?.mediaApiId ? group : undefined;
+    const anilistTargetId = ownGroup ? ownGroup.mediaApiId : anime.anilistId;
+
+    if (ownGroup) {
+        updateEpisodeGroup(ownGroup.id, {
+            status: 'watching',
+            episodesWatched: episode - 1
+        });
+    } else {
+        updateAnime(anime.id, {
+            status: 'watching',
+            episodesWatched: episode - 1
+        });
+    }
+
+    if (anilistTargetId) {
+        try {
+            await updateProgress(anilistTargetId, {
+                status: 'watching',
+                progress: episode - 1,
+                repeat: anime.repeated
+            });
+        }
+        catch (error) {
+            console.error("Failed to update AniList episode progress:", error);
+            return { success: false, message: error instanceof Error ? error.message : "Failed to update AniList progress." };
+        }
+    }
+
+    return { success: true, message: "Progress reset successfully" };
+}
+
+export async function dropAnime(animeId: number, groupId?: number): Promise<ResultResponse> {
+    const anime = getAnime(eq(Anime.id, animeId));
+
+    if (!anime) return { success: false, message: "Anime not found" };
+
+    let group: EpisodeGroup | undefined;
+    if (groupId) group = getEpisodeGroup(eq(EpisodeGroup.id, groupId));
+
+    const ownGroup = group?.mediaApiId ? group : undefined;
+    const anilistTargetId = ownGroup ? ownGroup.mediaApiId : anime.anilistId;
+
+    if (ownGroup) updateEpisodeGroup(ownGroup.id, { status: 'dropped' });
+    else updateAnime(anime.id, { status: 'dropped' });
+
+    if (anilistTargetId) {
+        try {
+            await updateProgress(anilistTargetId, {
+                status: 'dropped',
+                progress: anime.episodesWatched,
+                repeat: anime.repeated
+            });
+        }
+        catch (error) {
+            console.error("Failed to update AniList episode progress:", error);
+            return { success: false, message: error instanceof Error ? error.message : "Failed to update AniList progress." };
+        }
+    }
+
+    return { success: true, message: "Anime dropped successfully" };
+}
+

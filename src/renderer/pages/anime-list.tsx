@@ -368,7 +368,7 @@ const AnimeListPage = () => {
                             <div className="mb-5 flex items-center justify-between gap-3">
                                 <div className="flex items-center gap-2 text-xs text-white/45">
                                     <span className="rounded-md border border-white/8 bg-white/5 px-2 py-1 font-medium tabular-nums text-white/75">{isLoading ? "—" : filteredOrderedAnime.length}</span>
-                                    <span>titles in your library</span>
+                                    <span>{activeFilterCount > 0 || preferences.query ? "results found in your library" : "titles in your library"}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Select

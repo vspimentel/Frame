@@ -42,7 +42,7 @@ const ManualMovieAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpe
 
     const handleAddMovie = async (movieId: number) => {
         const confirmAnswer = await confirmAsk()
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         setSelectedMovieId(movieId);
         try {
             const result = await addMovie({ tmdbId: movieId, folderPath: folder });

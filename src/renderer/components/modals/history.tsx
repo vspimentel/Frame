@@ -188,7 +188,7 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
 
     const handleDeleteActivity = async (activity: Activity) => {
         const confirmAnswer = await confirmAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         try {
             const result = await deleteActivity.mutateAsync({ activity, type: activity.category });
             showToast({

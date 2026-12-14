@@ -13,6 +13,7 @@ export type Anime = {
     seasonYear: number | null,
     sources: string | null,
     seasonNumber: number | null,
+    status: string | null,
     originalTitle: string | null,
     selectedAudioLanguage: string | null,
     selectedSubtitleLanguage: string | null,

@@ -104,6 +104,8 @@ declare global {
     addAnimeManually: { anilistId: number; folderPath?: string };
     addAnimeFolder: { animeId: number; folderPath: string };
     createAnimeEpisodeGroup: { animeId: number; data: string };
+    resetAnimeProgress: { animeId: number; episode: number; groupId?: number };
+    dropAnime: { animeId: number; groupId?: number };
 
     // TV Shows actions
     saveThumbnail: { mediaId: number; type: string; seconds: number; episodeId?: number };
@@ -223,6 +225,8 @@ declare global {
     addAnimeManually: ResultResponse;
     addAnimeFolder: ResultResponse;
     createAnimeEpisodeGroup: ResultResponse;
+    resetAnimeProgress: ResultResponse;
+    dropAnime: ResultResponse;
 
     // TV Shows actions
     saveThumbnail: ResultResponse;
@@ -342,6 +346,8 @@ declare global {
     addAnimeManually: (anilistId: number, folderPath?: string) => Promise<ResultResponse>;
     addAnimeFolder: (animeId: number, folderPath: string) => Promise<ResultResponse>;
     createAnimeEpisodeGroup: (animeId: number, data: string) => Promise<ResultResponse>;
+    resetAnimeProgress: (animeId: number, episode: number, groupId?: number) => Promise<ResultResponse>;
+    dropAnime: (animeId: number, groupId?: number) => Promise<ResultResponse>;
 
     // TV Shows actions
     saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => Promise<ResultResponse>;

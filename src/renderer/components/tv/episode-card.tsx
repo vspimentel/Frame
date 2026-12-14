@@ -45,7 +45,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
     const handleDeleteEpisodeFile = async () => {
         if (!episode || !media) return;
         const confirmAnswer = await deleteAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         try {
             const result = await deleteEpisodeFile.mutateAsync({ mediaId: media.id, type: type, episodeId: episode.id });
             showToast({
@@ -69,7 +69,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
     const handleDeleteEpisode = async () => {
         if (!episode || !media) return;
         const confirmAnswer = await deleteEpisodeAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         try {
             const result = await deleteEpisode.mutateAsync({ mediaId: media.id, type: type, episodeId: episode.id });
             showToast({
@@ -195,7 +195,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                     open={deleteAlertProps.open}
                     onOpenChange={deleteAlertProps.onOpenChange}
                     title="Delete this episode?"
-                    description="This will unset the video file for this episode. Your files will not be deleted from your computer."
+                    description="This will unset the video file for this episode. Your files will not be deleted."
                     actionLabel="Remove"
                     destructive
                     onAction={deleteAlertProps.onAction}
@@ -206,7 +206,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                     open={deleteEpisodeAlertProps.open}
                     onOpenChange={deleteEpisodeAlertProps.onOpenChange}
                     title="Delete this episode?"
-                    description="This will delete this episode from the database. Your files will not be deleted from your computer."
+                    description="This will delete this episode from the database. Groups related to a remote entry require their full episode list and deleting an episode will delete the whole group. Your files will not be deleted from your computer."
                     actionLabel="Remove"
                     destructive
                     onAction={deleteEpisodeAlertProps.onAction}

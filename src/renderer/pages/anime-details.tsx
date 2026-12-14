@@ -35,6 +35,7 @@ import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
 import LocalReviewModal from "#components/modals/movies/local-review";
 import { Review } from "#types/history";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
+import { useResetAnimeProgress } from "#hooks/actions/anime/useResetAnimeProgress";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -47,7 +48,6 @@ const AnimeDetailsPage = () => {
     const anime = animeDetails?.anime;
 
     const { isMovie, season, genres, studios, torrents, links } = useMemo(() => {
-
         const isMovie = anime?.format && anime.format === "MOVIE";
         const season = anime?.season && anime.seasonYear ? `${ANIME_SEASONS_LABELS[anime.season]} ${anime.seasonYear}` : "Unknown";
         const genres = safeParse<string[]>(anime?.genres, []);
@@ -61,6 +61,15 @@ const AnimeDetailsPage = () => {
     }, [anime]);
 
     const { data: episodes, isLoading: isLoadingEpisodes } = useGetAnimeEpisodes(animeId ? parseInt(animeId) : 0);
+
+    const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+
+    useEffect(() => {
+        if (!anime) return;
+        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
+        setAudioLanguage(anime.selectedAudioLanguage || "");
+    }, [anime?.id, anime?.selectedAudioLanguage, anime?.selectedSubtitleLanguage]);
 
     const mediaInfo = useMemo(() => {
         const mainEpisodes = episodes?.filter(ep => !ep.groupId) || [];
@@ -76,13 +85,14 @@ const AnimeDetailsPage = () => {
             episodes: episodes?.filter(ep => ep.groupId === group.id) || []
         })) || [];
 
-        const audioLanguages = mostFrequent(available.map(ep => ep.audioLanguages || "[]"));
-        const subtitleLanguages = mostFrequent(available.map(ep => ep.subtitleLanguages || "[]"));
-        const subtitleFileLanguages = mostFrequent(available.map(ep => ep.subtitleFiles || "[]"));
+        const unionLanguages = (lists: (string | null | undefined)[]) =>
+            [...new Set(lists.flatMap(list => safeParse<string[]>(list, [])))];
 
-        const parsedAudio = safeParse<string[]>(audioLanguages, []);
-        const parsedSubtitle = safeParse<string[]>(subtitleLanguages, []);
-        const parsedSubtitleFiles = safeParse<SubtitleFile[]>(subtitleFileLanguages, []).map(file => file.language);
+        const parsedAudio = unionLanguages(available.map(ep => ep.audioLanguages));
+        const parsedSubtitle = unionLanguages(available.map(ep => ep.subtitleLanguages));
+        const parsedSubtitleFiles = [...new Set(
+            available.flatMap(ep => safeParse<SubtitleFile[]>(ep.subtitleFiles, []).map(file => file.language))
+        )];
 
         return {
             movieEpisode,
@@ -97,9 +107,9 @@ const AnimeDetailsPage = () => {
             audioCodecs: safeParse<string[]>(mostFrequent(available.map(ep => ep.audioCodecs || "[]")), []),
             audioLanguagesItems: parsedAudio.map(toLanguageItem),
             subtitleLanguagesItems: buildSubtitleItems(parsedSubtitle, parsedSubtitleFiles),
-            hasEpisodeListMismatch: !isMovie && (episodes?.length === 0 || (anime?.episodes != null && anime.episodes !== mainEpisodes?.length)),
+            hasEpisodeListMismatch: !isMovie && (episodes?.length === 0 || (anime?.episodes != null && anime.episodes !== mainEpisodes.length)),
         };
-    }, [episodes, isMovie, anime?.episodes]);
+    }, [episodes, isMovie, anime?.episodes, anime?.duration, animeDetails?.episodeGroups]);
 
     const { movieEpisode, mainEpisodes, episodeGroups, movieProgress, filesize, extension, resolution, availableCount, videoCodec, audioCodecs, audioLanguagesItems, subtitleLanguagesItems, hasEpisodeListMismatch } = mediaInfo;
 
@@ -110,87 +120,93 @@ const AnimeDetailsPage = () => {
 
     const { username } = useAnilistSession();
 
-    const { ask: continuePlayingAsk, alertProps: continuePlayingAlertProps, } = useAskAlert("continue");
-
-    const handleWatchAnime = async () => {
-        if (!anime || !episodes || !episodes.length || playingEpisode) return;
-
-        const nextEpisode = anime.episodesWatched + 1;
-        const episodeToPlay = isMovie ? movieEpisode : episodes.find((ep) => ep.number === nextEpisode) || episodes[0];
-
-        if (episodeToPlay) {
-            setPlayingEpisode(episodeToPlay);
-            const continueAnswer = episodeToPlay.lastPlaytime && episodeToPlay.lastPlaytime > 0
-                ? await continuePlayingAsk()
-                : false;
-            handlePlayEpisode(episodeToPlay, continueAnswer === "continue");
-        }
-    }
+    const { ask: continuePlayingAsk, alertProps: continuePlayingAlertProps } = useAskAlert("continue", "restart");
 
     const [watchWithoutTracking, setWatchWithoutTracking] = useState(false);
+    const watchWithoutTrackingRef = useRef(false);
+    const updateWatchWithoutTracking = (value: boolean) => {
+        watchWithoutTrackingRef.current = value;
+        setWatchWithoutTracking(value);
+    };
 
     const { ask: trackingAsk, alertProps: trackingAlertProps } = useAskAlert("mark-watched", "without-tracking");
-    const { mutateAsync: markEpisodeAsWatched, isPending: isMarkingEpisodeAsWatched } = useMarkAnimeEpisodeAsWatched();
+    const { ask: resetAsk, alertProps: resetAlertProps } = useAskAlert("reset-progress", "without-tracking");
 
-    const handleMarkEpisodesAsWatched = async (episodeIds: number[]) => {
-        if (!anime || !episodeIds.length) return;
+    const { mutateAsync: markEpisodeAsWatched, isPending: isMarkingEpisodeAsWatched } = useMarkAnimeEpisodeAsWatched();
+    const { mutateAsync: resetAnimeProgress, isPending: isResettingAnimeProgress } = useResetAnimeProgress();
+
+    const handleMarkEpisodesAsWatched = async (episodeIds: number[], tracking: boolean): Promise<boolean> => {
+        if (!anime || !episodeIds.length) return true;
 
         try {
             for (const episodeId of episodeIds) {
-                const result = await markEpisodeAsWatched({
-                    animeId: anime.id,
-                    episodeId,
-                    tracking: !watchWithoutTracking,
-                });
+                const result = await markEpisodeAsWatched({ animeId: anime.id, episodeId, tracking });
                 if (!result.success) {
                     throw new Error(result.message || "Failed to mark episode as watched.");
                 }
             }
+            return true;
         } catch (error) {
-            console.error("Error marking episodes as watched:", error);
+            showToast({
+                title: "Could not mark previous episodes as watched",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+            return false;
         }
-    }
+    };
 
     const handlePlayEpisode = async (episode: Episode, continuePlaying: boolean) => {
         if (!anime || !episodes) return;
 
-        const audioLanguage = anime.selectedAudioLanguage || "";
-        const subtitleLanguage = anime.selectedSubtitleLanguage || "none";
-
-        let trackingAnswer: string | null = null;
-        const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
-
-        const isSkippingEpisode = group
-            ? (episode.number || 0) > group.episodesWatched + 1
-            : (episode.number || 0) > anime.episodesWatched + 1;
-
-        if (isSkippingEpisode) trackingAnswer = await trackingAsk();
         setPlayingEpisode(episode);
-
-        if (trackingAnswer === "mark-watched") {
-            let episodesId = []
-            for (let i = anime.episodesWatched + 1; i <= (episode.number || 0); i++) {
-                const episodeId = episodes.find((ep) => ep.number === i)?.id;
-                if (episodeId) episodesId.push(episodeId);
-            }
-            await handleMarkEpisodesAsWatched(episodesId);
-        } else if (trackingAnswer === "without-tracking") {
-            setWatchWithoutTracking(true);
-        }
-
-        const subtitleFile: string | null = episode.subtitleFiles ? JSON.parse(episode.subtitleFiles)
-            .find((file: SubtitleFile) => file.language === subtitleLanguage)?.file || null : null;
+        setFinishedEpisode(null);
 
         try {
-            const result = await window.electron.playAnimeEpisode(episode.id, subtitleFile || subtitleLanguage, audioLanguage, continuePlaying);
-            if (!result.success) {
-                setPlayingEpisode(null);
-                showToast({
-                    title: "Error playing episode",
-                    message: result.message,
-                    type: "error",
-                });
+            const number = episode.number ?? 0;
+            const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
+            const watched = group ? group.episodesWatched : anime.episodesWatched;
+
+            let answer: string | null = null;
+
+            if (!isMovie && episode.number != null) {
+                if (number > watched + 1) answer = await trackingAsk();
+                else if (number <= watched) answer = await resetAsk();
+
+                if (answer === "cancel") {
+                    setPlayingEpisode(null);
+                    return;
+                }
             }
+
+            updateWatchWithoutTracking(answer === "without-tracking");
+
+            if (answer === "mark-watched") {
+                const scope = group ? group.episodes : mainEpisodes;
+                const ids = scope
+                    .filter(ep => (ep.number ?? 0) > watched && (ep.number ?? 0) < number)
+                    .map(ep => ep.id);
+
+                const ok = await handleMarkEpisodesAsWatched(ids, true);
+                if (!ok) {
+                    setPlayingEpisode(null);
+                    return;
+                }
+            } else if (answer === "reset-progress") {
+                await resetAnimeProgress({ animeId: anime.id, episode: number, groupId: episode.groupId || 0 });
+            }
+
+            const subtitleFile = safeParse<SubtitleFile[]>(episode.subtitleFiles, [])
+                .find((file: SubtitleFile) => file.language === subtitleLanguage)?.file ?? null;
+
+            const result = await window.electron.playAnimeEpisode(
+                episode.id,
+                subtitleFile || subtitleLanguage,
+                audioLanguage,
+                continuePlaying
+            );
+
+            if (!result.success) throw new Error(result.message || "Could not start playback.");
         } catch (error) {
             setPlayingEpisode(null);
             showToast({
@@ -201,55 +217,107 @@ const AnimeDetailsPage = () => {
         }
     };
 
-    const { ask: confirmMarkEpisodeAsk, alertProps: confirmMarkEpisodeAlertProps } = useAskAlert("mark-watched");
-    const queryClient = useQueryClient();
+    const handleWatchAnime = async () => {
+        if (!anime || !episodes || !episodes.length || playingEpisode) return;
 
-    useEffect(() => {
-        return window.electron.animeEpisodeClosed(async (payload: PlaybackResult) => {
-            if (payload.finished) {
-                const markAnswer = await confirmMarkEpisodeAsk();
-                if (markAnswer === "mark-watched") await handleMarkEpisodeAsWatched(playingEpisode!.id);
-                setFinishedEpisode(playingEpisode);
-            }
-            setPlayingEpisode(null);
-            queryClient.invalidateQueries({ queryKey: ["animeEpisodes", anime?.id] });
-        });
-    }, [anime, playingEpisode]);
+        const episodeToPlay = isMovie
+            ? movieEpisode
+            : mainEpisodes.find(ep => ep.number === anime.episodesWatched + 1 && !!ep.filename)
+            ?? mainEpisodes.find(ep => !!ep.filename);
 
-    useEffect(() => {
-        if (!anime || !finishedEpisode) return;
-        const group = finishedEpisode.groupId ? episodeGroups.find(g => g.id === finishedEpisode.groupId) : null;
-        const totalEpisodes = group ? group.episodes.length : anime.episodes || 0;
-        if (finishedEpisode && (finishedEpisode.number || 0) >= totalEpisodes) {
-            setReviewAnilistId(anime.anilistId || null);
-            setOpenLocalReview(true);
+        if (!episodeToPlay) {
+            showToast({
+                title: "No playable episode",
+                message: "There are no episodes with a video file available.",
+                type: "error",
+            });
+            return;
         }
-        setFinishedEpisode(null);
-    }, [anime, finishedEpisode])
 
-    useEffect(() => {
-        if (!shouldPlay || !anime) return;
-        setShouldPlay(false);
-        if (anime.folder) handleWatchAnime();
-    }, [shouldPlay, anime]);
+        setPlayingEpisode(episodeToPlay);
 
-    const handleMarkEpisodeAsWatched = async (episodeId: number) => {
-        if (!anime || !episodeId) return;
+        const answer = episodeToPlay.lastPlaytime && episodeToPlay.lastPlaytime > 0
+            ? await continuePlayingAsk()
+            : "restart";
+
+        if (answer === "cancel") {
+            setPlayingEpisode(null);
+            return;
+        }
+
+        await handlePlayEpisode(episodeToPlay, answer === "continue");
+    };
+
+    const handleMarkEpisodeAsWatched = async (episodeId: number): Promise<boolean> => {
+        if (!anime || !episodeId) return false;
         try {
-            const result = await markEpisodeAsWatched({ animeId: anime.id, episodeId: episodeId, tracking: !watchWithoutTracking });
+            const result = await markEpisodeAsWatched({
+                animeId: anime.id,
+                episodeId,
+                tracking: !watchWithoutTrackingRef.current,
+            });
             showToast({
                 title: "Episode marked as watched",
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
+            return result.success;
         } catch (error) {
             showToast({
                 title: "Could not mark episode as watched",
                 message: error instanceof Error ? error.message : "An unexpected error occurred",
                 type: "error",
             });
+            return false;
         }
     };
+
+    const { ask: confirmMarkEpisodeAsk, alertProps: confirmMarkEpisodeAlertProps } = useAskAlert("mark-watched");
+    const queryClient = useQueryClient();
+
+    const isSeriesCompleted = (episode: Episode) => {
+        if (!anime) return false;
+        if (isMovie) return true;
+
+        const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
+        const totalEpisodes = group
+            ? group.episodes.length
+            : (anime.episodes ?? mainEpisodes.length);
+
+        return totalEpisodes > 0 && (episode.number ?? 0) >= totalEpisodes;
+    };
+
+    useEffect(() => {
+        return window.electron.animeEpisodeClosed(async (payload: PlaybackResult) => {
+            const episode = playingEpisode;
+            if (!episode) return;
+
+            if (payload.finished) {
+                const answer = await confirmMarkEpisodeAsk();
+
+                if (answer === "mark-watched") {
+                    const tracking = !watchWithoutTrackingRef.current;
+
+                    setFinishedEpisode(episode);
+                    const ok = await handleMarkEpisodeAsWatched(episode.id);
+
+                    if (ok && tracking && isSeriesCompleted(episode)) {
+                        setReviewAnilistId(anime?.anilistId || null);
+                        setOpenLocalReview(true);
+                    }
+                }
+            }
+
+            setPlayingEpisode(null);
+            queryClient.invalidateQueries({ queryKey: ["animeEpisodes", anime?.id] });
+        });
+    }, [anime, playingEpisode, episodeGroups, mainEpisodes]);
+
+    useEffect(() => {
+        if (!shouldPlay || !anime || isLoadingEpisodes || !episodes) return;
+        setShouldPlay(false);
+        if (anime.folder) handleWatchAnime();
+    }, [shouldPlay, anime, episodes, isLoadingEpisodes]);
 
     const handleOpenFolder = async () => {
         if (!anime || !anime.folder) return;
@@ -259,7 +327,7 @@ const AnimeDetailsPage = () => {
             message: result.message,
             type: "error",
         });
-    }
+    };
 
     const addAnimeFolder = useAddAnimeFolder();
 
@@ -288,7 +356,7 @@ const AnimeDetailsPage = () => {
                 type: "error",
             });
         }
-    }
+    };
 
     const reviewButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -318,16 +386,7 @@ const AnimeDetailsPage = () => {
                 type: "error",
             });
         }
-    }
-
-    const [audioLanguage, setAudioLanguage] = useState<string>("");
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
-
-    useEffect(() => {
-        if (!anime) return;
-        setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
-        setAudioLanguage(anime.selectedAudioLanguage || "");
-    }, [anime]);
+    };
 
     const animeMetadata = { filesize, extension, resolution, videoCodec, audioCodecs, audioLanguage, subtitleLanguage };
 
@@ -344,7 +403,6 @@ const AnimeDetailsPage = () => {
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
-
         } catch (error) {
             showToast({
                 title: "Subtitle file not added",
@@ -371,7 +429,6 @@ const AnimeDetailsPage = () => {
     const [openPosterSelection, setOpenPosterSelection] = useState(false);
     const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
 
-
     const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
 
     const handleEditReview = (review: Review) => {
@@ -386,7 +443,7 @@ const AnimeDetailsPage = () => {
     const handleDeleteReview = async (review: Review) => {
         if (!review) return;
         const confirmAnswer = await confirmAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== "confirm") return;
         try {
             const result = await deleteReview.mutateAsync({ type: "anime", review });
             showToast({
@@ -394,7 +451,6 @@ const AnimeDetailsPage = () => {
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
-
         } catch (error) {
             showToast({
                 title: "Could not delete review",
@@ -546,9 +602,11 @@ const AnimeDetailsPage = () => {
                                                 ? "Watching..."
                                                 : anime.episodesWatched === 0
                                                     ? "Start watching"
-                                                    : anime.episodesWatched == anime.episodes
-                                                        ? "Start rewatch"
-                                                        : "Continue watching"
+                                                    : anime.status === "dropped"
+                                                        ? "Retake series"
+                                                        : anime.status === "completed"
+                                                            ? "Start rewatch"
+                                                            : "Continue watching"
                                         }
                                     </Button>
                                     {anime.folder ? (
@@ -696,10 +754,11 @@ const AnimeDetailsPage = () => {
                         <div className="flex flex-1 flex-col">
                             <ContextMenu>
                                 <ContextMenuTrigger className="relative block min-h-80 flex-1 overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left">
-                                    {movieEpisode.thumbnail || anime.backdrop
-                                        ? <img src={movieEpisode.thumbnail || anime.backdrop || undefined} className="absolute inset-0 size-full object-cover" />
-                                        : <div className="absolute inset-0 bg-gray-800" />
-                                    }
+                                    {movieEpisode.thumbnail || anime.backdrop ? (
+                                        <img src={movieEpisode.thumbnail || anime.backdrop || undefined} className="absolute inset-0 size-full object-cover" />
+                                    ) : (
+                                        <div className="absolute inset-0 bg-gray-800" />
+                                    )}
                                     <div className="absolute inset-0 bg-linear-to-t from-black/90 via-black/20 to-black/25" />
                                     <span className="absolute left-4 top-4 rounded-md border border-white/15 bg-black/45 px-2 py-1 text-[10px] font-medium uppercase tracking-[.15em] text-white/75 backdrop-blur-sm">
                                         Feature film
@@ -780,7 +839,7 @@ const AnimeDetailsPage = () => {
                                                         variant="ghost" size="icon"
                                                         title="Play episode"
                                                         onClick={() => handlePlayEpisode(episode, false)}
-                                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
                                                         className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
                                                     >
                                                         {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
@@ -816,7 +875,7 @@ const AnimeDetailsPage = () => {
                                         variant="ghost" size="icon"
                                         title="Play episode"
                                         onClick={() => handlePlayEpisode(episode, false)}
-                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
                                         className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
                                     >
                                         {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
@@ -828,7 +887,7 @@ const AnimeDetailsPage = () => {
                             ))}
 
                             {episodeGroups.map((group) => (
-                                <>
+                                <div key={group.id}>
                                     <div className="flex items-center gap-3 py-2">
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                         <span className="shrink-0 text-[10px] font-medium uppercase tracking-[.14em] text-violet-100/65">
@@ -849,7 +908,7 @@ const AnimeDetailsPage = () => {
                                                 variant="ghost" size="icon"
                                                 title="Play episode"
                                                 onClick={() => handlePlayEpisode(episode, false)}
-                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched}
+                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
                                                 className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
                                             >
                                                 {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
@@ -859,7 +918,7 @@ const AnimeDetailsPage = () => {
                                             </Button>
                                         </EpisodeCard>
                                     ))}
-                                </>
+                                </div>
                             ))}
                         </div>
                     )}
@@ -1323,6 +1382,25 @@ const AnimeDetailsPage = () => {
                         label: "Watch without tracking",
                         onSelect: () => {
                             trackingAlertProps.onSecondaryAction();
+                        }
+                    }}
+                />
+            )}
+
+            {resetAlertProps.open && (
+                <ConfirmationAlert
+                    open={resetAlertProps.open}
+                    onOpenChange={(open) => { if (!open) resetAlertProps.onOpenChange(false); }}
+                    title="Episode already finished"
+                    description="You already finished this episode. Do you want to reset the progress or watch this episode without tracking?"
+                    actionLabel="Reset progress"
+                    onAction={() => {
+                        resetAlertProps.onAction()
+                    }}
+                    secondaryAction={{
+                        label: "Watch without tracking",
+                        onSelect: () => {
+                            resetAlertProps.onSecondaryAction();
                         }
                     }}
                 />

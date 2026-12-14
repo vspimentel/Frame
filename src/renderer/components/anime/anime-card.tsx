@@ -20,6 +20,9 @@ import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { useRemoveAnimeEntry } from "#hooks/actions/anime/useRemoveAnimeEntry";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
+import { useResetAnimeProgress } from "#hooks/actions/anime/useResetAnimeProgress";
+import { useDropAnime } from "#hooks/actions/anime/useDropAnime";
+import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
 
 const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -90,14 +93,62 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
         }
     }
 
-    const { ask: confirmAsk, alertProps: confirmAlertProps } = useAskAlert("confirm");
+    const { ask: confirmResetAsk, alertProps: confirmResetAlertProps } = useAskAlert("confirm");
+    const { mutateAsync: resetAnimeProgress } = useResetAnimeProgress();
+
+    const handleResetProgress = async () => {
+        if (!anime) return;
+        const confirmResetAnswer = await confirmResetAsk();
+        if (confirmResetAnswer !== 'confirm') return;
+        try {
+            const result = await resetAnimeProgress({ animeId: anime.id, episode: 1 });
+            showToast({
+                title: result.success ? "Anime progress reset" : "Anime progress not reset",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Anime progress not reset",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+    const { username } = useAnilistSession();
+
+    const { ask: confirmDropAsk, alertProps: confirmDropAlertProps } = useAskAlert("confirm");
+    const { mutateAsync: dropAnime } = useDropAnime();
+
+    const handleDropAnime = async () => {
+        if (!anime) return;
+        const confirmDropAnswer = await confirmDropAsk();
+        if (confirmDropAnswer !== 'confirm') return;
+        try {
+            const result = await dropAnime({ animeId: anime.id });
+            showToast({
+                title: result.success ? "Anime dropped" : "Anime not dropped",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Anime could not be dropped",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
+
+    const { ask: confirmDeleteAsk, alertProps: confirmDeleteAlertProps } = useAskAlert("confirm");
 
     const removeAnimeEntry = useRemoveAnimeEntry();
 
     const handleRemoveAnimeEntry = async () => {
         if (!anime) return;
-        const confirmAnswer = await confirmAsk();
-        if (confirmAnswer === 'cancel') return;
+        const confirmDeleteAnswer = await confirmDeleteAsk();
+        if (confirmDeleteAnswer !== 'confirm') return;
         try {
             const result = await removeAnimeEntry.mutateAsync({ animeId: anime.id });
             showToast({
@@ -113,7 +164,6 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
             });
         }
     }
-
 
     const navigate = useNavigate();
     const handlePlayAnime = () => {
@@ -325,6 +375,21 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
+                        onClick={handleResetProgress}
+                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                    >
+                        Reset progress
+                    </ContextMenuItem>
+                    {username && anime.status === "watching" &&
+                        <ContextMenuItem
+                            onClick={handleDropAnime}
+                            className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
+                        >
+                            Drop anime
+                        </ContextMenuItem>
+                    }
+                    <ContextMenuSeparator className="bg-white/10" />
+                    <ContextMenuItem
                         onClick={handleRemoveAnimeEntry}
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                     >
@@ -332,15 +397,37 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
-            {confirmAlertProps.open && (
+            {confirmDeleteAlertProps.open && (
                 <ConfirmationAlert
-                    open={confirmAlertProps.open}
-                    onOpenChange={confirmAlertProps.onOpenChange}
+                    open={confirmDeleteAlertProps.open}
+                    onOpenChange={confirmDeleteAlertProps.onOpenChange}
                     title="Delete this anime?"
                     description="This will remove this anime from your anime collection. Your files will not be deleted from your computer."
                     actionLabel="Delete"
                     destructive
-                    onAction={confirmAlertProps.onAction}
+                    onAction={confirmDeleteAlertProps.onAction}
+                />
+            )}
+            {confirmResetAlertProps.open && (
+                <ConfirmationAlert
+                    open={confirmResetAlertProps.open}
+                    onOpenChange={confirmResetAlertProps.onOpenChange}
+                    title="Reset this anime's progress?"
+                    description="This will reset the progress of this anime on the app and Anilist if you're logged in."
+                    actionLabel="Reset"
+                    destructive
+                    onAction={confirmResetAlertProps.onAction}
+                />
+            )}
+            {confirmDropAlertProps.open && (
+                <ConfirmationAlert
+                    open={confirmDropAlertProps.open}
+                    onOpenChange={confirmDropAlertProps.onOpenChange}
+                    title="Drop this anime?"
+                    description="This will change this anime's status to 'Dropped' on Anilist"
+                    actionLabel="Drop"
+                    destructive
+                    onAction={confirmDropAlertProps.onAction}
                 />
             )}
         </>

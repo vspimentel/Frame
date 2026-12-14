@@ -44,7 +44,7 @@ const ManualAnimeAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpe
 
     const handleAddAnime = async (animeId: number) => {
         const confirmAnswer = await confirmAsk()
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         setSelectedAnimeId(animeId);
         try {
             const result = await addAnime({ anilistId: animeId, folderPath: folder });

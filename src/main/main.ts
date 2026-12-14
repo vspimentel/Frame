@@ -18,7 +18,7 @@ import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
 import { getAnimeDetails, getAnimeEpisodes, getAnimeImages, getAnimeList, getLocalEpisodeFiles } from './services/anime/anime-service';
-import { addAnimeFolder, addAnimeManually, changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, createAnimeEpisodeGroup, markAnimeEpisodeWatched, playAnimeEpisode, removeAnimeEntry, selectLocalAnimeImage, updateAnimeFiles } from './actions/anime';
+import { addAnimeFolder, addAnimeManually, changeAnime, changeAnimeEpisodeSource, changeAnimeImage, changeAnimeTMDBId, createAnimeEpisodeGroup, dropAnime, markAnimeEpisodeWatched, playAnimeEpisode, removeAnimeEntry, resetAnimeProgress, selectLocalAnimeImage, updateAnimeFiles } from './actions/anime';
 import { searchTvShows } from './services/tv/tmdb-tv-service';
 import { getTrendingAnime, searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
@@ -154,6 +154,8 @@ async function createWindow() {
   ipcMainHandle("addAnimeManually", async (args) => await addAnimeManually(args.anilistId, args.folderPath));
   ipcMainHandle("addAnimeFolder", async (args) => await addAnimeFolder(args.animeId, args.folderPath));
   ipcMainHandle("createAnimeEpisodeGroup", async (args) => await createAnimeEpisodeGroup(args.animeId, args.data));
+  ipcMainHandle("resetAnimeProgress", async (args) => await resetAnimeProgress(args.animeId, args.episode, args.groupId));
+  ipcMainHandle("dropAnime", async (args) => await dropAnime(args.animeId, args.groupId));
 
   // TV Shows actions
   ipcMainHandle("saveThumbnail", async (args) => await saveThumbnail(args.mediaId, args.type, args.seconds, args.episodeId));

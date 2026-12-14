@@ -200,8 +200,12 @@ export function trackVLC(child: ChildProcess, port: number, password: string, st
                 lastTime = status.time;
                 onProgress(lastTime, length);
             }
-        } catch (error) { if (!closed) console.warn("Failed to fetch VLC status:", (error as Error).message); }
-        finally { if (!closed) timer = setTimeout(poll, 1000); }
+        } catch (error) {
+            if (!closed) console.warn("Failed to fetch VLC status:", (error as Error).message);
+        }
+        finally {
+            if (!closed) timer = setTimeout(poll, 1000);
+        }
     };
 
     timer = setTimeout(poll, 1000);

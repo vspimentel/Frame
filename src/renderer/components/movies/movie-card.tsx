@@ -76,7 +76,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
     const handleRemoveMovieEntry = async () => {
         if (!movie) return;
         const confirmAnswer = await confirmAsk();
-        if (confirmAnswer === 'cancel') return;
+        if (confirmAnswer !== 'confirm') return;
         try {
             const result = await removeMovieEntry.mutateAsync({ movieId: movie.id });
             showToast({

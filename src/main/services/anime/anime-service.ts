@@ -12,7 +12,6 @@ import { Episode, NewEpisode } from "../../database/schema/episodes";
 import { getImage, getImageDimensions, mostFrequent, normalizeTitle, safeParse } from "../../utils/common";
 import { formatMovieImages, getMovieImages, getMovieInfo } from "../movies/tmdb-movie-service";
 import { getTvShowSeason, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
-import console from "node:console";
 import { FormattedTMDBImage, TMDBEpisode, TMDBMultiResult } from "../../types/tmdb";
 import { getAnilistDetails, getAnimeExtras, searchAnimeIds } from "./anilist-service";
 import { buildEpisodeFileIndex, findEpisodeFile, findSubtitleFiles } from "../tv/episode-service";
@@ -507,8 +506,6 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
     if (newAnime.anilistId) {
         await updateActivities(newAnime);
         const entry = await getAnilistEntry(newAnime.anilistId);
-        console.log(entry)
-        console.log(entry?.status ? APP_STATUS[entry?.status] : null)
         if (entry) updateAnime(newAnime.id, {
             rating: entry?.score,
             status: entry?.status ? APP_STATUS[entry?.status] : null,

@@ -149,15 +149,15 @@ export async function deleteEpisode(episodeId: number): Promise<ResultResponse> 
     if (!episode) return { success: false, message: "Episode not found" };
 
     const group = episode.groupId ? getEpisodeGroup(eq(EpisodeGroup.id, episode.groupId)) : null;
-    if (group) {
-        const episodesInGroup = getEpisodes(eq(Episode.groupId, group.id))
-        if (episodesInGroup.length === 1) deleteEpisodeGroup(group.id);
-    }
+    if (!group) return { success: false, message: "Episodes without a group cannot be deleted" };
 
-    try {
+    if (group.mediaApiId) {
+        deleteEpisodes(eq(Episode.groupId, group.id));
+        deleteEpisodeGroup(group.id);
+    } else {
         deleteEpisodeDB(episodeId);
-    } catch (e) {
-        return { success: false, message: "Failed to remove episode" };
+        const remainingEpisodes = getEpisodes(eq(Episode.groupId, group.id));
+        if (remainingEpisodes.length === 0) deleteEpisodeGroup(group.id);
     }
 
     return { success: true, message: "Episode removed successfully" };
