@@ -5,7 +5,7 @@ import pLimit from "p-limit";
 import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
-import { saveMovie, getMovies as getMoviesDB, getMovie as getMovieDB, updateMovie as updateMovieDB, updateMovie } from "../../database/services/movie-db-service";
+import { saveMovie, getMovies as getMoviesDB, updateMovie as updateMovieDB, getMovie } from "../../database/services/movie-db-service";
 import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, searchMovies, formatMovieImages, pickBestMatch } from "./tmdb-movie-service";
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
@@ -36,7 +36,7 @@ export async function getMovies(update: boolean): Promise<Movie[]> {
 }
 
 export async function getMovieDetails(id: number): Promise<MovieDetails | undefined> {
-  const movie = getMovieDB(eq(Movie.id, id));
+  const movie = getMovie(eq(Movie.id, id));
 
   if (!movie) return undefined;
 
@@ -88,7 +88,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   });
 
   const similar: TMDBMovieResult[] = (similarResults.results?.slice(0, 10) ?? []).map((result) => {
-    const existingMovie = getMovieDB(eq(Movie.tmbdId, result.id));
+    const existingMovie = getMovie(eq(Movie.tmbdId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
   });
@@ -107,7 +107,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
 }
 
 export async function getMovieExtraFiles(movieId: number): Promise<string[]> {
-  const movie = getMovieDB(eq(Movie.id, movieId));
+  const movie = getMovie(eq(Movie.id, movieId));
   if (!movie) throw new Error(`Movie with ID ${movieId} not found.`);
   if (!movie.folder) return [];
 
@@ -124,7 +124,7 @@ async function getMoviesFromFolder(): Promise<Movie[]> {
   await Promise.all(
     movieFolders.map((folder) =>
       limit(async () => {
-        try { if (!getMovieDB(eq(Movie.folder, folder))) await addMovie(folder); }
+        try { if (!getMovie(eq(Movie.folder, folder))) await addMovie(folder); }
         catch (error) { console.error(`Failed to process movie folder "${folder}":`, error); }
       }),
     ),
@@ -342,7 +342,7 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   const movieData = await formatMovieInfo(movieInfo);
 
-  const sameMovie = movieInfo?.id ? getMovieDB(eq(Movie.tmbdId, movieInfo.id)) : undefined;
+  const sameMovie = movieInfo?.id ? getMovie(eq(Movie.tmbdId, movieInfo.id)) : undefined;
 
   let newMovie: Movie | undefined;
   if (!folder) {

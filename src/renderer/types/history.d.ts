@@ -1,6 +1,4 @@
-import { Review } from "./common";
-import { Movie, MovieUnlisted } from "./movies";
-import { Anime, AnimeUnlisted } from "./anime";
+import { Media } from "./common";
 
 export type ActivityKind =
     | "movie-watched"

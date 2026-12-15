@@ -1,9 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
 
-/**
- * Fetches a list of movies using React Query.
- */
 export function useGetMovies() {
   const updateRef = useRef(false);
   const queryClient = useQueryClient();

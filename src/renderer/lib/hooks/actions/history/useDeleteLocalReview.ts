@@ -19,6 +19,9 @@ export function useDeleteLocalReview() {
             } else if (type === "anime") {
                 await queryClient.invalidateQueries({ queryKey: ["animeDetails", review.mediaId] });
                 await queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            } else if (type === "series" || type === "tv") {
+                await queryClient.invalidateQueries({ queryKey: ["tvShowDetails", review.mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["tvShowList"] });
             }
             await queryClient.invalidateQueries({ queryKey: ["activities"] });
         }

@@ -11,7 +11,7 @@ import { saveEpisode, saveEpisodes } from "../../database/services/episode-db-se
 import { Episode, NewEpisode } from "../../database/schema/episodes";
 import { getImage, getImageDimensions, mostFrequent, normalizeTitle, safeParse } from "../../utils/common";
 import { formatMovieImages, getMovieImages, getMovieInfo } from "../movies/tmdb-movie-service";
-import { getTvShowSeason, getTVShowInfo, getTvShowsImages } from "../tv/tmdb-tv-service";
+import { getTvShowSeason, getTVShowInfo, getTvShowImages } from "../tv/tmdb-tv-service";
 import { FormattedTMDBImage, TMDBEpisode, TMDBMultiResult } from "../../types/tmdb";
 import { getAnilistDetails, getAnimeExtras, searchAnimeIds } from "./anilist-service";
 import { buildEpisodeFileIndex, findEpisodeFile, findSubtitleFiles } from "../tv/episode-service";
@@ -29,7 +29,7 @@ import { MovieUnlisted } from "../../database/schema/movies-unlisted";
 import { deleteMovieUnlisted, getMovieUnlisted } from "../../database/services/movie-unlisted-db-service";
 import { Review } from "../../database/schema/review";
 import { getActivities, updateActivity } from "../../database/services/activity-db-service";
-import { getEpisodeGroups, updateEpisodeGroup } from "../../database/services/episode-group-db-service";
+import { getEpisodeGroups } from "../../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../../database/schema/episode-groups";
 import { APP_STATUS, getAnilistEntry } from "./anilist-auth-service";
 export async function getAnimeList(update: boolean): Promise<Anime[]> {
@@ -37,9 +37,9 @@ export async function getAnimeList(update: boolean): Promise<Anime[]> {
 
     if (!TMDB_KEY) return getAnimeListDB();
 
-    const anime = getAnimeListDB();
-    if (anime.length === 0 || update) return getAnimeFromFolder();
-    return anime;
+    const animeList = getAnimeListDB();
+    if (animeList.length === 0 || update) return getAnimeFromFolder();
+    return animeList;
 }
 
 export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefined> {
@@ -176,7 +176,7 @@ export function formatAnimeFolder(folder: string, root?: string | null): AnimeFo
 }
 
 export async function getAnimeImages(tmdbId: number, format: string, type: string): Promise<FormattedTMDBImage[]> {
-    const images = format === "MOVIE" ? await getMovieImages(tmdbId) : await getTvShowsImages(tmdbId);
+    const images = format === "MOVIE" ? await getMovieImages(tmdbId) : await getTvShowImages(tmdbId);
     return formatMovieImages(images[`${type}s` as keyof typeof images], type as "poster" | "backdrop");
 }
 
@@ -454,6 +454,7 @@ export async function updateActivities(anime: Anime): Promise<void> {
         }
     }
 }
+
 export async function addAnime(folderPath?: string, anilistData?: AnilistMedia): Promise<Anime> {
     const ANIME_FOLDER = getConfig().animeFolder;
 
@@ -478,6 +479,8 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
     if (!folder && !anilistData) throw new Error("Invalid folder path or Anilist data was not found.");
 
     const animeData = anilistData ? await formatAnimeInfo(anilistData, folder?.name) : {};
+
+    if (anilistData?.countryOfOrigin && anilistData?.countryOfOrigin !== "JP") throw new Error(`Korean and Chinese cartoons are not anime. This entry will not be added to the anime library. Add it as a TV show entry instead`);
 
     const sameAnime = animeData.id ? getAnimeDB(eq(Anime.anilistId, animeData.id)) : undefined;
 

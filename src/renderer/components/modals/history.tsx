@@ -29,6 +29,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
     const ratingSystems = {
         movie: config.moviePreferences.ratingSystem,
         anime: config.animePreferences.ratingSystem,
+        series: config.tvPreferences?.ratingSystem,
     }
 
     const ratingSystem = ratingSystems[activity.category as keyof typeof ratingSystems] || "over5";

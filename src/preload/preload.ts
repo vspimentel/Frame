@@ -37,12 +37,16 @@ contextBridge.exposeInMainWorld("electron", {
   getTrendingAnime: () => ipcInvoke("getTrendingAnime"),
 
   // TV Shows services
+  getTvShows: (update = false) => ipcInvoke("getTvShows", { update }),
+  getTvShowDetails: (tvShowId: number) => ipcInvoke("getTvShowDetails", { tvShowId }),
   searchTvShows: (query: string) => ipcInvoke("searchTvShows", { query }),
+  getTvShowImages: (tmdbId: number, type: string) => ipcInvoke("getTvShowImages", { tmdbId, type }),
   getTvShowSeasons: (tmdbId: number) => ipcInvoke("getTvShowSeasons", { tmdbId }),
   getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => ipcInvoke("getTvShowEpisodes", { tmdbId, seasonNumber }),
   getTvShowEpisodeGroups: (tmdbId: number) => ipcInvoke("getTvShowEpisodeGroups", { tmdbId }),
   getTvShowEpisodeGroup: (groupId: number) => ipcInvoke("getTvShowEpisodeGroup", { groupId }),
   getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("getFramePreview", { mediaId, type, seconds, episodeId }),
+  getTrendingTvShows: () => ipcInvoke("getTrendingTvShows"),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -92,6 +96,17 @@ contextBridge.exposeInMainWorld("electron", {
   dropAnime: (animeId: number, groupId?: number) => ipcInvoke("dropAnime", { animeId, groupId }),
 
   // TV Shows actions
+  addTvShowManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addTvShowManually", { tmdbId, folderPath }),
+  addTvShowFolder: (tvShowId: number, folderPath: string) => ipcInvoke("addTvShowFolder", { tvShowId, folderPath }),
+  changeTvShow: (tvShowId: number, tmdbId: number) => ipcInvoke("changeTvShow", { tvShowId, tmdbId }),
+  changeTvShowImage: (tvShowId: number, imagePath: string, type: string) => ipcInvoke("changeTvShowImage", { tvShowId, imagePath, type }),
+  selectLocalTvShowImage: (tvShowId: number, image: File, type: string) => ipcInvoke("selectLocalTvShowImage", { tvShowId, sourcePath: webUtils.getPathForFile(image), type }),
+  removeTvShowEntry: (tvShowId: number) => ipcInvoke("removeTvShowEntry", { tvShowId }),
+  resetTvShowProgress: (tvShowId: number, season: number, episode: number) => ipcInvoke("resetTvShowProgress", { tvShowId, season, episode }),
+  playTvShowEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playTvShowEpisode", { episodeId, audio, subtitle, continuePlaying }),
+  markTvEpisodeWatched: (episodeId: number) => ipcInvoke("markTvEpisodeWatched", { episodeId }),
+  updateTvShowFiles: (tvShowId: number) => ipcInvoke("updateTvShowFiles", { tvShowId }),
+  addTvShowEpisodeGroup: (tvShowId: number, tmdbGroupId: number) => ipcInvoke("addTvShowEpisodeGroup", { tvShowId, tmdbGroupId }),
   saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("saveThumbnail", { mediaId, type, seconds, episodeId }),
   selectLocalThumbnail: (mediaId: number, type: string, image: File, episodeId?: number) => ipcInvoke("selectLocalThumbnail", { mediaId, type, sourcePath: webUtils.getPathForFile(image), episodeId }),
   changeEpisodeFile: (episodeId: number, file: File) => ipcInvoke("changeEpisodeFile", { episodeId, sourcePath: webUtils.getPathForFile(file) }),
@@ -120,6 +135,7 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Anime events
   animeEpisodeClosed: (callback: (payload: PlaybackResult & { animeId: number; episodeId: number }) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult & { animeId: number; episodeId: number }) => callback(payload)),
+  tvEpisodeClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("tvEpisodeClosed", (payload: PlaybackResult) => callback(payload)),
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

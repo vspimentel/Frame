@@ -3,11 +3,11 @@ import { Check, Clapperboard, Image, Languages } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "#components/ui/button";
 import { useGetMovieImages } from "#hooks/services/movies/useGetMovieImages";
-import { useChangeImage } from "#hooks/actions/movies/useChangeImage";
 import { getLanguageName, showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMovieImage";
 import { FormattedTMDBImage } from "../../../../main/types/tmdb";
+import { useChangeMovieImage } from "#hooks/actions/movies/useChangeMovieImage";
 
 
 const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
@@ -67,7 +67,7 @@ const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { ope
         setSelectedLanguage(language);
     };
 
-    const changePoster = useChangeImage();
+    const changePoster = useChangeMovieImage();
 
     const handleChangePoster = async () => {
         if (!selectedPoster) return

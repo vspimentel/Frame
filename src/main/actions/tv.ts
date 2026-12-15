@@ -1,16 +1,36 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, lte } from "drizzle-orm";
 import { getVideoMetadata, saveFrame } from "../services/metadata-service";
 import { MediaListed, ResultResponse } from "../types/common";
 import { mediaHandlers } from "../utils/handlers";
 import { deleteEpisode as deleteEpisodeDB, deleteEpisodes, getEpisode, getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { Episode } from "../database/schema/episodes";
 import path from "node:path";
-import { copyFile } from "node:fs/promises";
+import { copyFile, mkdir } from "node:fs/promises";
 import { cacheRoot } from "../services/cache-service";
-import { pathToCacheURL } from "../utils/common";
+import { getImage, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../utils/constants";
-import { deleteEpisodeGroup, getEpisodeGroup } from "../database/services/episode-group-db-service";
+import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, saveEpisodeGroup, updateEpisodeGroup } from "../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../database/schema/episode-groups";
+import { TvShow } from "../database/schema/tv-show";
+import { deleteTvShow, getTvShow, updateTvShow } from "../database/services/tv-show-db-service";
+import { addTvShow, formatTvShowFolder } from "../services/tv/tv-service";
+import { updateEpisodeGroup as updateEpisodeGroupDB } from "../database/services/episode-group-db-service";
+import { BrowserWindow } from "electron";
+import { spawn } from "node:child_process";
+import crypto from "node:crypto";
+import langs from "langs";
+import { getConfig } from "../services/config-service";
+import { getFreePort } from "../utils/common";
+import { trackVLC } from "../services/metadata-service";
+import { ipcWebContentsSend } from "../utils/electron";
+import { getTvShowEpisodeGroup } from "../services/tv/tv-service";
+import { buildEpisodeFileIndex, findEpisodeFile } from "../services/tv/episode-service";
+import { TMDBEpisode } from "../types/tmdb";
+import { saveEpisodes } from "../database/services/episode-db-service";
+import { Activity } from "../database/schema/activity";
+import { getActivities, getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
+import { saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-service";
+import { updateReview } from "../database/services/review-db-service";
 
 export async function selectLocalThumbnail(mediaId: number, type: string, sourcePath: string, episodeId?: number): Promise<ResultResponse> {
     const handler = mediaHandlers[type as keyof typeof mediaHandlers];
@@ -161,4 +181,139 @@ export async function deleteEpisode(episodeId: number): Promise<ResultResponse> 
     }
 
     return { success: true, message: "Episode removed successfully" };
+}
+
+export async function removeTvShowEntry(tvShowId: number): Promise<ResultResponse> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    const activities = getActivities(and(
+        eq(Activity.mediaId, tvShow.id),
+        eq(Activity.mediaApiId, (tvShow.tmdbId || tvShow.id))
+    ));
+
+    if (activities.length > 0) {
+        const tvShowUnlisted = saveTvShowUnlisted({
+            tmdbId: tvShow.tmdbId,
+            title: tvShow.title,
+            poster: tvShow.poster,
+        });
+
+        if (!tvShowUnlisted) return { success: false, message: "Failed to save unlisted TV show entry" };
+
+        for (const activity of activities) {
+            updateActivity(activity.id, {
+                mediaId: tvShowUnlisted.id,
+                mediaApiId: tvShowUnlisted.tmdbId || tvShowUnlisted.id,
+            });
+            if (activity.reviewId) {
+                updateReview(activity.reviewId, { mediaId: tvShowUnlisted.id });
+            }
+        }
+    }
+
+    try {
+        deleteEpisodes(and(
+            eq(Episode.type, "tv"),
+            eq(Episode.mediaId, tvShow.id)
+        ));
+        deleteTvShow(tvShow.id);
+    } catch (error) {
+        return { success: false, message: `Failed to remove TV show entry: ${(error as Error).message}` };
+    }
+
+    return { success: true, message: "TV show entry removed successfully" };
+}
+
+export async function changeTvShowImage(tvShowId: number, imagePath: string, type: string): Promise<ResultResponse> {
+    if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid movie image type" };
+
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    const image = await getImage(`https://image.tmdb.org/t/p/original${imagePath}`, "tv-shows");
+
+    updateTvShow(tvShowId, { [type]: image, [`${type}Filename`]: imagePath });
+
+    return { success: true, message: `TV show ${type} updated successfully` };
+}
+
+export async function selectLocalTvShowImage(tvShowId: number, sourcePath: string, type: string): Promise<ResultResponse> {
+    if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid movie image type" };
+
+    const movie = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!movie) return { success: false, message: "Movie not found" }
+
+    const sourceFilePath = path.resolve(sourcePath);
+    const extension = path.extname(sourceFilePath).toLowerCase();
+
+    if (!IMAGE_EXTENSIONS.includes(extension)) return { success: false, message: "Unsupported image file format" };
+
+
+    const directory = path.join(cacheRoot(), "images", "tv-shows");
+    const filename = `${tvShowId}-${type}-${path.basename(sourceFilePath)}`;
+    const destination = path.join(directory, filename);
+
+    try { await copyFile(sourceFilePath, destination); }
+    catch (error) { return { success: false, message: `Failed to copy image file: ${error instanceof Error ? error.message : "Unknown error"}` }; }
+
+    const image = pathToCacheURL(destination);
+
+    try {
+        updateTvShow(tvShowId, { [type]: image, [`${type}Filename`]: filename });
+        return { success: true, message: `TV show ${type} updated successfully` };
+    } catch (error) {
+        return { success: false, message: `Failed to update TV show ${type}: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+}
+
+export async function resetTvShowProgress(tvShowId: number, season: number, episode: number): Promise<ResultResponse> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    const group = getEpisodeGroup(eq(EpisodeGroup.number, season));
+    if (!group) return { success: false, message: "Season not found" };
+
+    updateEpisodeGroup(group.id, {
+        status: 'watching',
+        episodesWatched: episode - 1
+    });
+
+    const seasons = getEpisodeGroups(and(
+        eq(EpisodeGroup.mediaId, tvShow.id),
+        eq(EpisodeGroup.type, "tv"),
+        lte(EpisodeGroup.number, group.number!)
+    ));
+
+    const totalWatched = seasons.reduce((sum, group) => sum + group.episodesWatched, 0);
+
+    updateTvShow(tvShow.id, {
+        status: "watching",
+        episodesWatched: totalWatched,
+    });
+
+    return { success: true, message: "Progress reset successfully" };
+}
+
+
+export async function addTvShowManually(tmdbId: number, folderPath?: string): Promise<ResultResponse> {
+    if (folderPath) {
+        const folder = path.basename(folderPath);
+        const root = path.dirname(folderPath);
+
+        const existingTvShow = getTvShow(and(
+            eq(TvShow.folder, folder),
+            eq(TvShow.root, root)
+        ));
+        if (existingTvShow) return { success: false, message: "This folder is already associated with another TV show." };
+    }
+
+    try { await addTvShow(folderPath, tmdbId); }
+    catch (error) { return { success: false, message: `Failed to add TV show: ${(error as Error).message}` }; }
+
+    return { success: true, message: "TV show added successfully" };
 }

@@ -183,6 +183,12 @@ export async function changeMovie(movieId: number, tmbdId: number): Promise<Resu
 }
 
 export async function changeMovieImage(movieId: number, imagePath: string, type: string): Promise<ResultResponse> {
+    if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid movie image type" };
+
+    const movie = getMovie(eq(Movie.id, movieId));
+
+    if (!movie) return { success: false, message: "Movie not found" };
+
     const image = await getImage(`https://image.tmdb.org/t/p/original${imagePath}`, "movies");
 
     updateMovie(movieId, { [type]: image, [`${type}Filename`]: imagePath });

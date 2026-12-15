@@ -195,13 +195,13 @@ const AnimeListPage = () => {
         if (result.isError) {
             showToast({
                 title: "Could not update the library",
-                message: "Something went wrong while updating your movie library.",
+                message: "Something went wrong while updating your anime library.",
                 type: "error"
             });
         } else {
             showToast({
-                title: "Movie library updated",
-                message: "Your movie library has been successfully updated.",
+                title: "Anime library updated",
+                message: "Your anime library has been successfully updated.",
                 type: "success"
             });
         }
@@ -227,8 +227,8 @@ const AnimeListPage = () => {
                     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/8 px-5 py-5 md:px-7 md:py-6">
                         <div>
                             <div className="mb-1 text-[10px] font-medium uppercase tracking-[0.22em] text-cyan-100/55">Your collection</div>
-                            <h1 className="text-2xl font-light tracking-tight md:text-3xl">All movies</h1>
-                            <p className="mt-1.5 text-xs text-white/40">Detailed information about your movie library</p>
+                            <h1 className="text-2xl font-light tracking-tight md:text-3xl">All anime</h1>
+                            <p className="mt-1.5 text-xs text-white/40">Detailed information about your anime library</p>
                         </div>
                         <div className="flex items-center gap-2">
                             <InputGroup className="flex h-10 w-36 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-white/20 focus-within:ring-0 sm:w-64">
@@ -263,7 +263,7 @@ const AnimeListPage = () => {
                                 <PopoverContent align="end" className="w-[min(92vw,360px)] gap-3 rounded-xl border border-white/10 bg-zinc-950 p-4 text-white shadow-2xl">
                                     <div className="flex items-center justify-between">
                                         <PopoverTitle className="text-sm text-white/90">
-                                            Filter movies
+                                            Filter anime
                                         </PopoverTitle>
                                         <Button
                                             type="button" variant="ghost" size="xs"
@@ -432,7 +432,7 @@ const AnimeListPage = () => {
                                     <AnimeCard
                                         key={anime.id}
                                         anime={anime}
-                                        onChangeMovie={setAnimeForChange}
+                                        onChangeAnime={setAnimeForChange}
                                         onChangePoster={setAnimeForPosterChange}
                                         layout={preferences.layout}
                                     />

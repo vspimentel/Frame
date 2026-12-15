@@ -3,6 +3,7 @@ export type AppConfig = {
   openSubtitlesApiKey: string;
   anilistKey: string;
   moviesFolder: string;
+  tvShowsFolder: string;
   animeFolder: string;
   VLCPath: string;
   moviePreferences: {
@@ -16,7 +17,13 @@ export type AppConfig = {
     ratingSystem: string;
     audioLanguage: string[];
     subtitleLanguage: string[];
-  }
+  };
+  tvPreferences: {
+    reviewWith: string;
+    ratingSystem: string;
+    audioLanguage: string[];
+    subtitleLanguage: string[];
+  };
 };
 
 export type VideoMetadata = {
@@ -52,4 +59,6 @@ export type SubtitleFile = {
 }
 
 
-export type MediaListed = Movie | Anime;
+import { TvShow } from "../database/schema/tv-show";
+
+export type MediaListed = Movie | Anime | TvShow;

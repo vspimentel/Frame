@@ -5,6 +5,7 @@ export const EpisodeGroup = sqliteTable("episode-groups", {
     mediaId: integer("media_id").notNull(),
     type: text("type").notNull(),
     title: text("title"),
+    number: integer("number"),
     episodes: integer("episodes"),
     episodesWatched: integer("episodes_watched").notNull().default(0),
     status: text("status"),

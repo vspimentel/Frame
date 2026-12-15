@@ -36,9 +36,11 @@ const ListSidebar = () => {
                             <Clapperboard size={16} className="text-cyan-100/80" /> Movies <span className="ml-auto text-xs text-white/40">{counts?.movies && counts.movies > 0 ? counts.movies : "—"}</span>
                         </Button>
                     </Link>
-                    <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/tv" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
-                        <Tv size={16} className="text-white/40" /> TV shows <span className="ml-auto text-xs text-white/40">{counts?.tvShows && counts.tvShows > 0 ? counts.tvShows : "—"}</span>
-                    </Button>
+                    <Link to="/tv">
+                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/tv" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                            <Tv size={16} className="text-white/40" /> TV shows <span className="ml-auto text-xs text-white/40">{counts?.tvShows && counts.tvShows > 0 ? counts.tvShows : "—"}</span>
+                        </Button>
+                    </Link>
                     <Link to="/anime" >
                         <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/anime" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                             <Sparkles size={16} className="text-white/40" />Anime <span className="ml-auto text-xs text-white/40">{counts?.anime && counts.anime > 0 ? counts.anime : "—"}</span>

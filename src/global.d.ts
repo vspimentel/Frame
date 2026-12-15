@@ -9,6 +9,7 @@ import type { Anime } from "#types/anime";
 import type { AnimeDetails } from "./main/types/anime";
 import type { Activity } from "#types/history";
 import type { AnilistImportResult, AnilistMedia } from "./main/types/anilist";
+import { TvShow } from "#types/tv";
 
 declare module "*.css";
 
@@ -53,12 +54,16 @@ declare global {
     getTrendingAnime: void;
 
     // TV Shows services
+    getTvShows: { update?: boolean };
+    getTvShowDetails: { tvShowId: number };
     searchTvShows: { query: string };
+    getTvShowImages: { tmdbId: number; type: string };
     getTvShowSeasons: { tmdbId: number };
     getTvShowEpisodes: { tmdbId: number; seasonNumber: number };
     getTvShowEpisodeGroups: { tmdbId: number };
     getTvShowEpisodeGroup: { groupId: number };
     getFramePreview: { mediaId: number, type: string, seconds: number, episodeId?: number };
+    getTrendingTvShows: void;
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -98,6 +103,10 @@ declare global {
     updateAnimeFiles: { animeId: number };
     changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string, type: string };
     playAnimeEpisode: { episodeId: number, audio: string, subtitle: string, continuePlaying: boolean };
+    playTvShowEpisode: { episodeId: number, audio: string, subtitle: string, continuePlaying: boolean };
+    markTvEpisodeWatched: { episodeId: number };
+    updateTvShowFiles: { tvShowId: number };
+    addTvShowEpisodeGroup: { tvShowId: number; tmdbGroupId: number };
     markAnimeEpisodeAsWatched: { episodeId: number, tracking: boolean };
     changeAnimeEpisodeSource: { animeId: number; data: string };
     removeAnimeEntry: { animeId: number };
@@ -108,6 +117,13 @@ declare global {
     dropAnime: { animeId: number; groupId?: number };
 
     // TV Shows actions
+    addTvShowManually: { tmdbId: number; folderPath?: string };
+    addTvShowFolder: { tvShowId: number; folderPath: string };
+    changeTvShow: { tvShowId: number; tmdbId: number };
+    changeTvShowImage: { tvShowId: number; imagePath: string; type: string };
+    selectLocalTvShowImage: { tvShowId: number; sourcePath: string; type: string };
+    removeTvShowEntry: { tvShowId: number };
+    resetTvShowProgress: { tvShowId: number, season: number, episode: number };
     saveThumbnail: { mediaId: number; type: string; seconds: number; episodeId?: number };
     selectLocalThumbnail: { mediaId: number; type: string; sourcePath: string; episodeId?: number };
     changeEpisodeFile: { episodeId: number; sourcePath: string; };
@@ -136,6 +152,7 @@ declare global {
 
     // Anime events
     animeEpisodeClosed: {};
+    tvEpisodeClosed: {};
   };
 
   type EventPayloadMapping = {
@@ -174,12 +191,16 @@ declare global {
     getTrendingAnime: AnilistMedia[];
 
     // TV Shows services
+    getTvShows: TvShow[];
+    getTvShowDetails: TvShowDetails | undefined;
     searchTvShows: TMDBTvShowResult[];
+    getTvShowImages: FormattedTMDBImage[];
     getTvShowSeasons: TMDBSeason[];
     getTvShowEpisodes: TMDBEpisode[];
     getTvShowEpisodeGroups: TMDBEpisodeGroup[];
     getTvShowEpisodeGroup: TMDBEpisodeGroupDetails;
     getFramePreview: string | null;
+    getTrendingTvShows: TMDBTvShowResult[];
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -219,6 +240,10 @@ declare global {
     updateAnimeFiles: ResultResponse;
     changeAnimeTMDBId: ResultResponse;
     playAnimeEpisode: ResultResponse;
+    playTvShowEpisode: ResultResponse;
+    markTvEpisodeWatched: ResultResponse;
+    updateTvShowFiles: ResultResponse;
+    addTvShowEpisodeGroup: ResultResponse;
     markAnimeEpisodeAsWatched: ResultResponse;
     changeAnimeEpisodeSource: ResultResponse;
     removeAnimeEntry: ResultResponse;
@@ -229,6 +254,13 @@ declare global {
     dropAnime: ResultResponse;
 
     // TV Shows actions
+    addTvShowManually: ResultResponse;
+    addTvShowFolder: ResultResponse;
+    changeTvShow: ResultResponse;
+    changeTvShowImage: ResultResponse;
+    selectLocalTvShowImage: ResultResponse;
+    removeTvShowEntry: ResultResponse;
+    resetTvShowProgress: ResultResponse;
     saveThumbnail: ResultResponse;
     selectLocalThumbnail: ResultResponse;
     changeEpisodeFile: ResultResponse;
@@ -257,6 +289,7 @@ declare global {
 
     // Anime events
     animeEpisodeClosed: PlaybackResult;
+    tvEpisodeClosed: PlaybackResult;
   };
 
   interface ElectronApi {
@@ -295,12 +328,16 @@ declare global {
     getTrendingAnime: () => Promise<AnilistMedia[]>;
 
     // TV Shows services
+    getTvShows: (update?: boolean) => Promise<TvShowLibraryEntry[]>;
+    getTvShowDetails: (tvShowId: number) => Promise<TvShowDetails | undefined>;
     searchTvShows: (query: string) => Promise<TMDBTvShowResult[]>;
+    getTvShowImages: (tmdbId: number, type: string) => Promise<FormattedTMDBImage[]>;
     getTvShowSeasons: (tmdbId: number) => Promise<TMDBSeason[]>;
     getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => Promise<TMDBEpisode[]>;
     getTvShowEpisodeGroups: (tmdbId: number) => Promise<TMDBEpisodeGroup[]>;
     getTvShowEpisodeGroup: (groupId: number) => Promise<TMDBEpisodeGroupDetails>;
     getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => Promise<string | null>;
+    getTrendingTvShows: () => Promise<TMDBTvShowResult[]>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;
@@ -340,6 +377,10 @@ declare global {
     updateAnimeFiles: (animeId: number) => Promise<ResultResponse>;
     changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => Promise<ResultResponse>;
     playAnimeEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => Promise<ResultResponse>;
+    playTvShowEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => Promise<ResultResponse>;
+    markTvEpisodeWatched: (episodeId: number) => Promise<ResultResponse>;
+    updateTvShowFiles: (tvShowId: number) => Promise<ResultResponse>;
+    addTvShowEpisodeGroup: (tvShowId: number, tmdbGroupId: number) => Promise<ResultResponse>;
     markAnimeEpisodeAsWatched: (episodeId: number, tracking: boolean) => Promise<ResultResponse>;
     changeAnimeEpisodeSource: (animeId: number, data: string) => Promise<ResultResponse>;
     removeAnimeEntry: (animeId: number) => Promise<ResultResponse>;
@@ -350,6 +391,13 @@ declare global {
     dropAnime: (animeId: number, groupId?: number) => Promise<ResultResponse>;
 
     // TV Shows actions
+    addTvShowManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;
+    addTvShowFolder: (tvShowId: number, folderPath: string) => Promise<ResultResponse>;
+    changeTvShow: (tvShowId: number, tmdbId: number) => Promise<ResultResponse>;
+    changeTvShowImage: (tvShowId: number, imagePath: string, type: string) => Promise<ResultResponse>;
+    selectLocalTvShowImage: (tvShowId: number, image: File, type: string) => Promise<ResultResponse>;
+    removeTvShowEntry: (tvShowId: number) => Promise<ResultResponse>;
+    resetTvShowProgress: (tvShowId: number, season: number, episode: number) => Promise<ResultResponse>;
     saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => Promise<ResultResponse>;
     selectLocalThumbnail: (mediaId: number, type: string, image: File, episodeId?: number) => Promise<ResultResponse>;
     changeEpisodeFile: (episodeId: number, file: File) => Promise<ResultResponse>;
@@ -378,6 +426,9 @@ declare global {
 
     // Anime events
     animeEpisodeClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
+
+    // TV Shows events
+    tvEpisodeClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
   }
 
   interface Window {

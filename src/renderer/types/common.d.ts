@@ -1,11 +1,13 @@
 import { AnimeEpisode } from "./anime";
 import { Movie, MovieExtra } from "./movies";
+import { TvShow } from "./tv";
 
 export type AppConfig = {
     tmdbApiKey: string;
     openSubtitlesApiKey: string;
     anilistKey: string;
     moviesFolder: string;
+    tvShowsFolder: string;
     animeFolder: string;
     VLCPath: string;
     moviePreferences: {
@@ -19,7 +21,13 @@ export type AppConfig = {
         ratingSystem: string;
         audioLanguage: string[];
         subtitleLanguage: string[];
-    }
+    };
+    tvPreferences: {
+        reviewWith: string;
+        ratingSystem: string;
+        audioLanguage: string[];
+        subtitleLanguage: string[];
+    };
 };
 
 export type MediaCounts = {
@@ -51,10 +59,12 @@ export type Media =
     | MovieUnlisted
     | Anime
     | AnimeUnlisted
+    | TvShow
 
 export type MediaListed =
     | Movie
     | Anime
+    | TvShow
 
 export type Episode = {
     id: number;

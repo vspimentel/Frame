@@ -1,8 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/**
- * Provides a mutation hook to change the TMDB ID of a movie and invalidate the movies query upon success.
- */
 export function useChangeMovie() {
   const client = useQueryClient();
 

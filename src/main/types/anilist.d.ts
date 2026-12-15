@@ -39,6 +39,7 @@ export type AnilistMedia = {
     description?: string;
     genres?: string[];
     episodes?: number;
+    countryOfOrigin?: string;
     coverImage?: {
         extraLarge?: string;
     };

@@ -28,11 +28,13 @@ export default function LocalReviewModal({ open, onOpenChange, media, type, revi
     const ratingSystems = {
         movie: config.moviePreferences.ratingSystem,
         anime: config.animePreferences.ratingSystem,
+        series: config.tvPreferences?.ratingSystem,
     }
 
     const mediaApiIds = {
         movie: media.tmbdId,
         anime: media.anilistId,
+        series: media.tmdbId,
     }
 
     const [reviewForm, setReviewForm] = useState({

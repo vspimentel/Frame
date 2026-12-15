@@ -5,7 +5,7 @@ import {
     ContextMenuSeparator,
     ContextMenuTrigger,
 } from "#components/ui/context-menu"
-import { AudioLines, CalendarDays, Clock3, Languages, Monitor, Play, Star, Subtitles } from "lucide-react";
+import { AudioLines, CalendarDays, Clapperboard, Clock3, FolderInput, FolderOpen, Image, Languages, Monitor, Play, Star, Subtitles, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
@@ -124,7 +124,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     }
                                     <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
-                                    {movie.rating && (
+                                    {movie.rating !== null && movie.rating !== 0 && (
                                         <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
                                             <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
@@ -168,7 +168,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 <div className="min-w-0 flex-1">
                                     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                                         <div className="min-w-0 max-w-full truncate text-base font-medium tracking-tight text-white/90 transition hover:text-cyan-100 sm:text-lg">{movie.title}</div>
-                                        {movie.rating && (
+                                        {movie.rating !== null && movie.rating !== 0 && (
                                             <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
                                                 <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                             </span>
@@ -214,7 +214,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                     <div className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
                                                         {movie.title}
                                                     </div>
-                                                    {movie.rating && (
+                                                    {movie.rating !== null && movie.rating !== 0 && (
                                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
                                                             <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                                         </span>
@@ -290,34 +290,34 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                             className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                             onClick={handleOpenMovieFolder}
                         >
-                            Open folder
+                            <FolderOpen size={14} /> Open folder
                         </ContextMenuItem>
                     )}
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={handleAddMovieFolder}
                     >
-                        {movie.folder ? "Change folder" : "Select folder"}
+                        <FolderInput size={14} /> {movie.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={() => { onChangeMovie(movie); }}
                     >
-                        Change movie
+                        <Clapperboard size={14} /> Change movie
                     </ContextMenuItem>
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={() => { onChangePoster(movie); }}
                     >
-                        Change movie poster
+                        <Image size={14} /> Change movie poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                         onClick={handleRemoveMovieEntry}
                     >
-                        Remove entry
+                        <Trash2 size={14} /> Remove entry
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>

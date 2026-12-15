@@ -1,6 +1,6 @@
 import { Episode, Media, MediaMetadata } from "#types/common";
 import { formatDateShort, formatMinutes, formatSeconds, showToast } from "#utils/common";
-import { Clock3, FilePlus2, Play } from "lucide-react";
+import { Clock3, FilePlus2, Image, Play, Trash2, Video } from "lucide-react";
 import EpisodeStreamMetadata from "./episode-metadata";
 import { Button } from "#components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -158,7 +158,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={() => onThumbnailSelect()}
                     >
-                        Change thumbnail image
+                        <Image size={14} /> Change thumbnail image
                     </ContextMenuItem>
                     {media.folder && (
                         <>
@@ -167,13 +167,13 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                                 onClick={() => fileInputRef.current?.click()}
                                 className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                             >
-                                Change video file
+                                <Video size={14} /> Change video file
                             </ContextMenuItem>
                             <ContextMenuItem
                                 onClick={handleDeleteEpisodeFile}
                                 className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                             >
-                                Remove video file
+                                <Trash2 size={14} /> Remove video file
                             </ContextMenuItem>
                         </>
                     )}
@@ -184,7 +184,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                                 onClick={handleDeleteEpisode}
                                 className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                             >
-                                Remove episode
+                                <Trash2 size={14} /> Remove episode
                             </ContextMenuItem>
                         </>
                     )}

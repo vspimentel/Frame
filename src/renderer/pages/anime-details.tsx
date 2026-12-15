@@ -1,5 +1,5 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, FileText, Sparkles, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, RefreshCcw, Mic2, Pencil, Trash2, Plus, Film } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Clapperboard, Image, Play, Star, Users, ListVideo, FolderOpen, FilePlus2, FileText, Sparkles, BriefcaseBusiness, HardDrive, MonitorPlay, Languages, Video, Link2, LoaderCircle, ExternalLink, ArrowUp, Headphones, RefreshCcw, Mic2, Pencil, Trash2, Plus, Film } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -549,7 +549,7 @@ const AnimeDetailsPage = () => {
                                         onClick={() => setOpenPosterSelection(true)}
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                     >
-                                        Change anime poster
+                                        <Image size={14} /> Change anime poster
                                     </ContextMenuItem>
                                 </ContextMenuContent>
                             </ContextMenu>
@@ -672,7 +672,7 @@ const AnimeDetailsPage = () => {
                         onClick={() => setOpenBackgroundSelection(true)}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        Change background image
+                        <Image size={14} /> Change background image
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
@@ -797,7 +797,7 @@ const AnimeDetailsPage = () => {
                                         onClick={() => setEpisodeForThumbnailSelection(movieEpisode)}
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                     >
-                                        Change thumbnail image
+                                        <Image size={14} /> Change thumbnail image
                                     </ContextMenuItem>
                                 </ContextMenuContent>
                             </ContextMenu>

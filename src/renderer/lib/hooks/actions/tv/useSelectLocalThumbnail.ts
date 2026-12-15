@@ -12,6 +12,7 @@ export function useSelectLocalThumbnail() {
         onSuccess: async (_result, { mediaId, type }) => {
             if (type === "movie") await queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] });
             else if (type === "anime") await queryClient.invalidateQueries({ queryKey: ["animeEpisodes", mediaId] });
+            else if (type === "tv") await queryClient.invalidateQueries({ queryKey: ["tvShowSeasonEpisodes", mediaId] });
         },
     });
 }

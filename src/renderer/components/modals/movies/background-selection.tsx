@@ -3,11 +3,11 @@ import { Button } from "#components/ui/button";
 import { Check, Image, PanelsTopLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useGetMovieImages } from "#hooks/services/movies/useGetMovieImages";
-import { useChangeImage } from "#hooks/actions/movies/useChangeImage";
 import { showToast } from "#utils/common";
 import { Movie } from "#types/movies";
 import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMovieImage";
 import { FormattedTMDBImage } from "../../../../main/types/tmdb";
+import { useChangeMovieImage } from "#hooks/actions/movies/useChangeMovieImage";
 
 
 const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
@@ -26,7 +26,7 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
         }
     }, [backgrounds, movie.backdropFilename]);
 
-    const changeBackground = useChangeImage();
+    const changeBackground = useChangeMovieImage();
 
     const handleBackgroundPoster = async () => {
         if (!selectedBackground) return

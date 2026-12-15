@@ -5,7 +5,7 @@ import {
     ContextMenuSeparator,
     ContextMenuTrigger,
 } from "#components/ui/context-menu";
-import { CalendarDays, Clapperboard, Clock3, MonitorPlay, Play, Star } from "lucide-react";
+import { CalendarDays, Clapperboard, Clock3, FolderInput, FolderOpen, Image, MonitorPlay, Play, RotateCcw, Sparkles, Star, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import DOMPurify from "dompurify";
 import PosterFallback from "#components/fallbacks/poster-fallback";
@@ -24,7 +24,7 @@ import { useResetAnimeProgress } from "#hooks/actions/anime/useResetAnimeProgres
 import { useDropAnime } from "#hooks/actions/anime/useDropAnime";
 import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
 
-const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: Anime; onChangeMovie: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
+const AnimeCard = ({ anime, onChangeAnime, onChangePoster, layout }: { anime: Anime; onChangeAnime: (anime: Anime) => void; onChangePoster: (anime: Anime) => void; layout: string }) => {
     const { config } = useAppContext();
 
     const [openMenu, setOpenMenu] = useState(false);
@@ -189,12 +189,12 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                 }
                                 <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
                                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
-                                {anime.rating && (
+                                {anime.rating !== null && anime.rating !== 0 && (
                                     <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
                                         <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                     </span>
                                 )}
-                                {anime.title && !isMovie && (
+                                {!isMovie && (
                                     <span className="absolute bottom-2 right-2 z-10 rounded-md border border-white/15 bg-black/65 px-1.5 py-1 text-[10px] font-medium tabular-nums text-white/80 shadow-sm backdrop-blur-md">
                                         {anime.episodesWatched}/{anime.episodes ?? "—"}
                                     </span>
@@ -240,7 +240,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                     <span className="min-w-0 truncate text-base font-medium tracking-tight text-white/90 transition group-hover:text-cyan-100 sm:text-lg">
                                         {anime.title || anime.folder || "Untitled anime"}
                                     </span>
-                                    {anime.rating && (
+                                    {anime.rating !== null && anime.rating !== 0 && (
                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
                                             <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
@@ -272,8 +272,12 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                             </div>
                             {anime.folder &&
                                 <Button
-                                    type="button" variant="ghost" size="icon"
-                                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
+                                    variant="ghost" size="icon"
+                                    onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        handlePlayAnime();
+                                    }}
                                     className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
                                 >
                                     <Play size={16} fill="currentColor" />
@@ -297,7 +301,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                                 <span className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
                                                     {anime.title || anime.folder || "Untitled anime"}
                                                 </span>
-                                                {anime.rating && (
+                                                {anime.rating !== null && anime.rating !== 0 && (
                                                     <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
                                                         <Star size={11} fill="currentColor" />{calculateRating(anime.rating, config?.animePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                                     </span>
@@ -306,7 +310,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                         </div>
                                         {anime.folder &&
                                             <Button
-                                                type="button" variant="ghost" size="icon"
+                                                variant="ghost" size="icon"
                                                 onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayAnime(); }}
                                                 className="size-10 shrink-0 rounded-full border border-white/10 bg-white/5 text-white/65 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
                                             >
@@ -324,7 +328,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                                             ["Format", anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"],
                                             ["Season", `${anime.season ? ANIME_SEASONS_LABELS[anime.season] : "Unknown"} ${anime.seasonYear ?? ""}`],
                                             [`${isMovie ? "Duration" : "Episodes"}`, episodes !== "—" ? episodes : "Unknown"],
-                                            ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
+                                            ["Genre", genres.length > 0 ? genres.slice(0, 2).join(", ") : "Unknown"],
                                         ].map(([label, value]) => (
                                             <div key={label} className="rounded-xl border border-white/6 bg-black/15 px-3 py-2.5">
                                                 <div className="text-[10px] uppercase tracking-[0.12em] text-white/30">{label}</div>
@@ -351,41 +355,41 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                             onClick={handleOpenAnimeFolder}
                             className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         >
-                            Open folder
+                            <FolderOpen size={14} /> Open folder
                         </ContextMenuItem>
                     }
                     <ContextMenuItem
                         onClick={handleAddAnimeFolder}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        {anime.folder ? "Change folder" : "Select folder"}
+                        <FolderInput size={14} /> {anime.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
-                        onClick={() => { onChangeMovie(anime); }}
+                        onClick={() => { onChangeAnime(anime); }}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        Change anime
+                        <Sparkles size={14} /> Change anime
                     </ContextMenuItem>
                     <ContextMenuItem
                         onClick={() => { onChangePoster(anime); }}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        Change anime poster
+                        <Image size={14} /> Change anime poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         onClick={handleResetProgress}
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                     >
-                        Reset progress
+                        <RotateCcw size={14} /> Reset progress
                     </ContextMenuItem>
                     {username && anime.status === "watching" &&
                         <ContextMenuItem
                             onClick={handleDropAnime}
                             className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                         >
-                            Drop anime
+                            <Trash2 size={14} /> Drop anime
                         </ContextMenuItem>
                     }
                     <ContextMenuSeparator className="bg-white/10" />
@@ -393,7 +397,7 @@ const AnimeCard = ({ anime, onChangeMovie, onChangePoster, layout }: { anime: An
                         onClick={handleRemoveAnimeEntry}
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
                     >
-                        Remove entry
+                        <Trash2 size={14} /> Remove entry
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>

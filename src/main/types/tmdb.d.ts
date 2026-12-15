@@ -18,6 +18,19 @@ export type TMDBMovieDetails = {
 export type TMDBTvShowDetails = {
     id: number;
     name: string;
+    original_name?: string;
+    original_language?: string;
+    overview?: string;
+    tagline?: string;
+    first_air_date?: string;
+    episode_run_time?: number[];
+    poster_path?: string | null;
+    backdrop_path?: string | null;
+    vote_average?: number;
+    origin_country?: string[];
+    number_of_episodes?: number;
+    number_of_seasons?: number;
+    genres?: TMDBGenre[];
     seasons: TMDBSeason[];
 }
 
@@ -63,6 +76,7 @@ export type TMDBTvShowResult = {
     overview: string;
     original_language: string;
     in_library?: boolean;
+    library_id?: number;
 }
 
 export type TMDBMultiSearch = {

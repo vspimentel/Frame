@@ -16,7 +16,7 @@ const MovieSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boo
 
     const debouncedQuery = useDebounce(query, 500);
 
-    const { data: movies, isLoading, error } = useSearchMovies(debouncedQuery);
+    const { data: movies, isLoading } = useSearchMovies(debouncedQuery);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         setQuery(e.target.value);

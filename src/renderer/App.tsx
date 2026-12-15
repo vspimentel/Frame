@@ -11,6 +11,8 @@ import MovieListPage from "#pages/movie-list";
 import MovieDetailsPage from "#pages/movie-details";
 import AnimeListPage from "#pages/anime-list";
 import AnimeDetailsPage from "#pages/anime-details";
+import TvListPage from "#pages/tv-list";
+import TvDetailsPage from "#pages/tv-details";
 
 
 const App = () => {
@@ -38,6 +40,8 @@ const App = () => {
                                 <Route path="/" element={<Navigate to="/movies" replace />} />
                                 <Route path="/movies" element={<MovieListPage />} />
                                 <Route path="/movies/:movieId" element={<MovieDetailsPage />} />
+                                <Route path="/tv" element={<TvListPage />} />
+                                <Route path="/tv/:tvShowId" element={<TvDetailsPage />} />
                                 <Route path="/anime" element={<AnimeListPage />} />
                                 <Route path="/anime/:animeId" element={<AnimeDetailsPage />} />
                             </Routes>
@@ -54,7 +58,7 @@ const App = () => {
                 )}
                 {showSettingsModal && (
                     <SettingsModal
-                        tab={route === "anime" ? "anime" : "movies"}
+                        tab={route === "anime" || route === "tv" ? route : "movies"}
                         open={showSettingsModal}
                         onOpenChange={setShowSettingsModal}
                         onClose={() => setShowSettingsModal(false)}

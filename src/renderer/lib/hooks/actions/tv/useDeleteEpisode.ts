@@ -12,10 +12,14 @@ export function useDeleteEpisode() {
             return result;
         },
         onSuccess: async (_result, { mediaId, type }) => {
-            if (type === "movie") await queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] });
-            else if (type === "anime") {
+            if (type === "movie") {
+                await queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] });
+            } else if (type === "anime") {
                 await queryClient.invalidateQueries({ queryKey: ["animeEpisodes", mediaId] });
                 await queryClient.invalidateQueries({ queryKey: ["animeDetails", mediaId] });
+            } else if (type === "tv") {
+                await queryClient.invalidateQueries({ queryKey: ["tvShowDetails", mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["tvShowSeasonEpisodes", mediaId] });
             }
         }
     });

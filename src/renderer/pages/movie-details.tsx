@@ -1,7 +1,7 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, FileText, Film, FolderOpen, Globe2, HardDrive, Headphones, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, Plus, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, FileText, Film, FolderOpen, Globe2, HardDrive, Headphones, Image, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, Plus, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -498,7 +498,7 @@ const MovieDetailsPage = () => {
                                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                         onClick={() => setOpenPosterSelection(true)}
                                     >
-                                        Change movie poster
+                                        <Image size={14} /> Change movie poster
                                     </ContextMenuItem>
                                 </ContextMenuContent>
                             </ContextMenu>
@@ -612,7 +612,7 @@ const MovieDetailsPage = () => {
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={() => setOpenBackgroundSelection(true)}
                     >
-                        Change background image
+                        <Image size={14} /> Change background image
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
@@ -674,7 +674,7 @@ const MovieDetailsPage = () => {
                                     onClick={() => setOpenThumbnailSelection(true)}
                                     className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                                 >
-                                    Change thumbnail image
+                                    <Image size={14} /> Change thumbnail image
                                 </ContextMenuItem>
                                 {movie.folder && (
                                     <>
@@ -693,7 +693,7 @@ const MovieDetailsPage = () => {
                                                     if (file) await handleChangeMovieFile(file);
                                                 }}
                                             />
-                                            Change video file
+                                            <Video size={14} /> Change video file
                                         </ContextMenuItem>
                                     </>
                                 )}

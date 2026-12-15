@@ -37,3 +37,7 @@ export function deleteEpisodeGroup(id: number): void {
         .run();
     if (result.changes === 0) throw new Error(`No episode group found with ID ${id} to delete.`);
 }
+
+export function deleteEpisodeGroups(where?: SQL): number {
+    return db().delete(EpisodeGroup).where(where).run().changes;
+}

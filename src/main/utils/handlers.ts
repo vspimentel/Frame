@@ -8,6 +8,8 @@ import { Anime } from "../database/schema/anime";
 import { getAnime, updateAnime as updateAnimeDB } from "../database/services/anime-db-service";
 import { deleteAnimeUnlisted, getAnimeUnlisted, saveAnimeUnlisted } from "../database/services/anime-unlisted-db-service";
 import { AnimeUnlisted } from "../database/schema/anime-unlisted";
+import { TvShow } from "../database/schema/tv-show";
+import { getTvShow, updateTvShow as updateTvShowDB } from "../database/services/tv-show-db-service";
 
 type ResolvedMovie =
     | { source: "listed"; media: Movie }
@@ -171,6 +173,27 @@ function onActivityDeletedAnime(mediaId: number, mediaApiId: number | null) {
         deleteAnimeUnlisted(r.media.id);
     }
 }
+
+function findTvShow(where: (table: typeof TvShow) => SQL | undefined) {
+    return getTvShow(where(TvShow));
+}
+
+function updateTvShow(mediaId: number, data: Partial<TvShow>) {
+    updateTvShowDB(mediaId, data);
+}
+
+function onReviewSavedTvShow(mediaId: number, _mediaApiId: number | null, rating: number | null) {
+    updateTvShowDB(mediaId, { rating });
+}
+
+function onReviewDeletedTvShow(mediaId: number, mediaApiId: number | null) {
+    const reviews = getReviewsForMedia(mediaId, mediaApiId);
+    updateTvShowDB(mediaId, { rating: reviews.length > 0 ? reviews[0].rating || null : null });
+}
+
+function onActivityDeletedTvShow(mediaId: number, mediaApiId: number | null) {
+    onReviewDeletedTvShow(mediaId, mediaApiId);
+}
 export const mediaHandlers = {
     movie: {
         find: findMovie,
@@ -189,5 +212,19 @@ export const mediaHandlers = {
         onReviewSaved: onReviewSavedAnime,
         onReviewDeleted: onReviewDeletedAnime,
         onActivityDeleted: onActivityDeletedAnime,
-    }
+    },
+    tv: {
+        find: findTvShow,
+        update: updateTvShow,
+        onReviewSaved: onReviewSavedTvShow,
+        onReviewDeleted: onReviewDeletedTvShow,
+        onActivityDeleted: onActivityDeletedTvShow,
+    },
+    series: {
+        find: findTvShow,
+        update: updateTvShow,
+        onReviewSaved: onReviewSavedTvShow,
+        onReviewDeleted: onReviewDeletedTvShow,
+        onActivityDeleted: onActivityDeletedTvShow,
+    },
 } as const;

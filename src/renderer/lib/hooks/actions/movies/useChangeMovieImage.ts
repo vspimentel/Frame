@@ -1,15 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/**
- * Changes a movie image through Electron.
- *
- * @param variables - The movie image data.
- * @param variables.movieId - The identifier of the movie.
- * @param variables.imagePath - The path of the new image.
- * @param variables.type - The type of image being changed, such as `poster`.
- * @throws Rejects with an error when the image cannot be changed.
- */
-export function useChangeImage() {
+export function useChangeMovieImage() {
     const client = useQueryClient();
 
     return useMutation({

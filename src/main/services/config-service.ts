@@ -9,6 +9,7 @@ const defaultConfig: AppConfig = {
   openSubtitlesApiKey: "",
   anilistKey: "",
   moviesFolder: "",
+  tvShowsFolder: "",
   animeFolder: "",
   VLCPath: "",
   moviePreferences: {
@@ -22,7 +23,13 @@ const defaultConfig: AppConfig = {
     ratingSystem: "over5",
     audioLanguage: [],
     subtitleLanguage: [],
-  }
+  },
+  tvPreferences: {
+    reviewWith: "local",
+    ratingSystem: "over5",
+    audioLanguage: [],
+    subtitleLanguage: [],
+  },
 }
 
 export function getConfig(): AppConfig {
@@ -44,6 +51,7 @@ export function getConfig(): AppConfig {
     openSubtitlesApiKey: config.openSubtitlesApiKey ? config.openSubtitlesApiKey : "",
     anilistKey: config.anilistKey ? config.anilistKey : "",
     moviesFolder: config.moviesFolder ? config.moviesFolder : "",
+    tvShowsFolder: config.tvShowsFolder ? config.tvShowsFolder : "",
     animeFolder: config.animeFolder ? config.animeFolder : "",
     VLCPath: config.VLCPath ? config.VLCPath : "",
     moviePreferences: {
@@ -57,6 +65,12 @@ export function getConfig(): AppConfig {
       ratingSystem: config.animePreferences?.ratingSystem ? config.animePreferences.ratingSystem : "over5",
       audioLanguage: config.animePreferences?.audioLanguage ? config.animePreferences.audioLanguage : [],
       subtitleLanguage: config.animePreferences?.subtitleLanguage ? config.animePreferences.subtitleLanguage : [],
+    },
+    tvPreferences: {
+      reviewWith: config.tvPreferences?.reviewWith ?? "local",
+      ratingSystem: config.tvPreferences?.ratingSystem ?? "over5",
+      audioLanguage: config.tvPreferences?.audioLanguage ?? [],
+      subtitleLanguage: config.tvPreferences?.subtitleLanguage ?? [],
     }
   };
 }
@@ -82,6 +96,7 @@ export function setConfig(newConfig: string): ResultResponse {
     tmdbApiKey: parsedConfig.tmdbApiKey ?? config.tmdbApiKey,
     openSubtitlesApiKey: parsedConfig.openSubtitlesApiKey ?? config.openSubtitlesApiKey,
     moviesFolder: parsedConfig.moviesFolder ?? config.moviesFolder,
+    tvShowsFolder: parsedConfig.tvShowsFolder ?? config.tvShowsFolder ?? "",
     anilistKey: parsedConfig.anilistKey ?? config.anilistKey,
     animeFolder: parsedConfig.animeFolder ?? config.animeFolder,
     VLCPath: parsedConfig.VLCPath ?? config.VLCPath,
@@ -96,7 +111,13 @@ export function setConfig(newConfig: string): ResultResponse {
       ratingSystem: parsedConfig.animePreferences?.ratingSystem ?? config.animePreferences.ratingSystem,
       audioLanguage: parsedConfig.animePreferences?.audioLanguage ?? config.animePreferences.audioLanguage,
       subtitleLanguage: parsedConfig.animePreferences?.subtitleLanguage ?? config.animePreferences.subtitleLanguage,
-    }
+    },
+    tvPreferences: {
+      reviewWith: parsedConfig.tvPreferences?.reviewWith ?? config.tvPreferences?.reviewWith ?? "local",
+      ratingSystem: parsedConfig.tvPreferences?.ratingSystem ?? config.tvPreferences?.ratingSystem ?? "over5",
+      audioLanguage: parsedConfig.tvPreferences?.audioLanguage ?? config.tvPreferences?.audioLanguage ?? [],
+      subtitleLanguage: parsedConfig.tvPreferences?.subtitleLanguage ?? config.tvPreferences?.subtitleLanguage ?? [],
+    },
   };
 
   try {

@@ -25,6 +25,11 @@ export async function getActivities(page: number, pageSize: number, filters: str
                 eq(m.id, row.mediaId),
                 row.mediaApiId !== row.mediaId ? eq(m.anilistId, row.mediaApiId!) : undefined
             ));
+        } else if (row.category === "series") {
+            media = mediaHandlers.tv.find((m) => and(
+                eq(m.id, row.mediaId),
+                row.mediaApiId !== row.mediaId ? eq(m.tmdbId, row.mediaApiId!) : undefined
+            ));
         } else {
             console.error(`Unsupported activity category: ${row.category}`);
             return undefined;

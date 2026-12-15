@@ -21,6 +21,8 @@ export function useAddSubtitleFile() {
                     queryClient.invalidateQueries({ queryKey: [`animeDetails`, mediaId] }),
                     queryClient.invalidateQueries({ queryKey: [`animeEpisodes`, mediaId] }),
                 ]);
+            } else if (type === "tv") {
+                await queryClient.invalidateQueries({ queryKey: ["tvShowDetails", mediaId] });
             }
         }
     });

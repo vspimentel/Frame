@@ -13,7 +13,7 @@ export function useAddTorrentFile() {
         },
         onSuccess: async (_result, { mediaId, type }) => {
             await Promise.all([
-                queryClient.invalidateQueries({ queryKey: [`${type}Details`, mediaId] }),
+                queryClient.invalidateQueries({ queryKey: [type === "tv" ? "tvShowDetails" : `${type}Details`, mediaId] }),
             ]);
         }
     });

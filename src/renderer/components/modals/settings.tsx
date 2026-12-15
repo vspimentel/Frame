@@ -129,6 +129,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
         openSubtitlesApiKey: currentConfig?.openSubtitlesApiKey ?? "",
         anilistKey: currentConfig?.anilistKey ?? "",
         moviesFolder: currentConfig?.moviesFolder ?? "",
+        tvShowsFolder: currentConfig?.tvShowsFolder ?? "",
         animeFolder: currentConfig?.animeFolder ?? "",
         VLCPath: currentConfig?.VLCPath ?? "",
         moviePreferences: {
@@ -142,6 +143,12 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
             ratingSystem: currentConfig?.animePreferences.ratingSystem ?? "over5",
             audioLanguage: currentConfig?.animePreferences.audioLanguage ?? [],
             subtitleLanguage: currentConfig?.animePreferences.subtitleLanguage ?? [],
+        },
+        tvPreferences: {
+            reviewWith: "local",
+            ratingSystem: currentConfig?.tvPreferences?.ratingSystem ?? "over5",
+            audioLanguage: currentConfig?.tvPreferences?.audioLanguage ?? [],
+            subtitleLanguage: currentConfig?.tvPreferences?.subtitleLanguage ?? [],
         }
     });
 
@@ -155,6 +162,10 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
     const reviewAnimeWithItems: SelectItem[] = [
         { value: "anilist", label: "Anilist" },
         { value: "local", label: "Local" }
+    ];
+
+    const reviewTvWithItems: SelectItem[] = [
+        { value: "local", label: "Local" },
     ];
 
     const ratingSystemItems: SelectItem[] = [
@@ -215,7 +226,8 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
 
     const handleSaveConfig = async () => {
         try {
-            const result = await saveConfig.mutateAsync({ config });
+            const savedConfig = { ...config, tvPreferences: { ...config.tvPreferences, reviewWith: "local" } };
+            const result = await saveConfig.mutateAsync({ config: savedConfig });
             if (result.success) {
                 showToast({
                     title: "Settings saved",
@@ -539,6 +551,82 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
 
                                                 </Button>
                                             </div>
+                                        </div>
+                                    </section>
+                                </div>
+                            }
+                            {tab.id === "tv" &&
+                                <div className="space-y-6">
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">TV library</h3>
+                                            <p className="mt-1 text-[11px] text-white/40">Choose the folder that contains your TV show folders.</p>
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <Field>
+                                                <FieldLabel>TV shows folder</FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><Folder size={14} /></InputGroupAddon>
+                                                    <InputGroupInput placeholder="TV shows folder" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.tvShowsFolder} onChange={(event) => setConfig({ ...config, tvShowsFolder: event.target.value })} />
+                                                    <InputGroupAddon align="inline-end"><InputGroupButton variant="ghost" size="xs" onClick={async () => { const folder = await window.electron.selectDirectory(); if (folder) setConfig({ ...config, tvShowsFolder: folder }); }} className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white">Browse</InputGroupButton></InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>VLC executable path</FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><Video size={14} /></InputGroupAddon>
+                                                    <InputGroupInput placeholder="VLC executable path" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.VLCPath} onChange={(event) => setConfig({ ...config, VLCPath: event.target.value })} />
+                                                    <InputGroupAddon align="inline-end"><input type="file" accept=".exe,.app,.sh,.bin" ref={browseVLCPathRef} className="hidden" onChange={async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (file) setConfig({ ...config, VLCPath: await window.electron.getFilePath(file) }); }} /><InputGroupButton variant="ghost" size="xs" onClick={() => browseVLCPathRef.current?.click()} className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white">Browse</InputGroupButton></InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>TMDB API key</FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0"><InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><KeyRound size={14} /></InputGroupAddon><InputGroupInput type="password" placeholder="TMDB API key" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.tmdbApiKey} onChange={(event) => setConfig({ ...config, tmdbApiKey: event.target.value })} /></InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>OpenSubtitles API key</FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0"><InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><KeyRound size={14} /></InputGroupAddon><InputGroupInput type="password" placeholder="OpenSubtitles API key" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.openSubtitlesApiKey} onChange={(event) => setConfig({ ...config, openSubtitlesApiKey: event.target.value })} /></InputGroup>
+                                            </Field>
+                                        </div>
+                                    </section>
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">Preferences</h3>
+                                            <p className="mt-1 text-[11px] text-white/40">Set the rating scale and preferred episode languages.</p>
+                                        </div>
+                                        <div className="grid grid-cols-2 items-end gap-3">
+                                            <Field>
+                                                <FieldLabel>Review with</FieldLabel>
+                                                <Select
+                                                    value="local"
+                                                    onValueChange={() => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, reviewWith: "local" } })}
+                                                    items={reviewTvWithItems}
+                                                >
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75"><SelectValue /></SelectTrigger>
+                                                    <SelectContent>{reviewTvWithItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>Rating system</FieldLabel>
+                                                <Select
+                                                    value={config.tvPreferences.ratingSystem}
+                                                    onValueChange={(value) => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, ratingSystem: value! } })}
+                                                    items={ratingSystemItems}
+                                                >
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75"><SelectValue /></SelectTrigger>
+                                                    <SelectContent>{ratingSystemItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            </Field>
+                                            <LanguagePreference
+                                                title="Preferred audio"
+                                                languages={config.tvPreferences.audioLanguage}
+                                                onChange={(audioLanguage) => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, audioLanguage } })}
+                                            />
+                                            <LanguagePreference
+                                                title="Preferred subtitles"
+                                                languages={config.tvPreferences.subtitleLanguage}
+                                                onChange={(subtitleLanguage) => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, subtitleLanguage } })}
+                                            />
                                         </div>
                                     </section>
                                 </div>

@@ -192,6 +192,7 @@ export function makeDetailsQuery(ids: number[]): string {
                     seasonYear
                     episodes
                     genres
+                    countryOfOrigin
                     description(asHtml: false)
                     coverImage {
                         extraLarge
