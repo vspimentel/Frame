@@ -1,7 +1,8 @@
 import { Review } from "#types/history";
 import { Movie } from "#types/movies";
+import { EpisodeGroup } from "../database/schema";
 import { Episode } from "../database/schema/episodes";
-import { TMDBCastMember, TMDBCredits, TMDBImage, TMDBMovieResult, TMDBReviews } from "./tmdb";
+import { FormattedTMDBImage, TMDBImage, TMDBMovieCastMember, TMDBMovieCrewMember, TMDBMovieResult, TMDBReview, TMDBReviews } from "./tmdb";
 
 export type MovieFolder = {
   path: string;
@@ -25,8 +26,8 @@ export type MovieDetails = {
   extras: Episode[];
   episodeGroups: EpisodeGroup[];
   reviews?: TMDBReview[];
-  gallery?: MovieImage[];
-  cast?: TMDBCastMember[];
-  crew?: TMDBCrewMember[];
+  gallery?: FormattedTMDBImage[];
+  cast?: TMDBMovieCastMember[];
+  crew?: TMDBMovieCrewMember[];
   similar?: TMDBMovieResult[];
 }

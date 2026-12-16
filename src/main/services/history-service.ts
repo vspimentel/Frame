@@ -6,8 +6,6 @@ import { getReview } from "../database/services/review-db-service";
 import { and, eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";
 import { Media } from "#types/common";
-import { getEpisodeGroup } from "../database/services/episode-group-db-service";
-import { EpisodeGroup } from "../database/schema/episode-groups";
 
 export async function getActivities(page: number, pageSize: number, filters: string): Promise<Activity[]> {
     const parsedFilters = JSON.parse(filters) as ActivityFilters;
@@ -25,11 +23,8 @@ export async function getActivities(page: number, pageSize: number, filters: str
                 eq(m.id, row.mediaId),
                 row.mediaApiId !== row.mediaId ? eq(m.anilistId, row.mediaApiId!) : undefined
             ));
-        } else if (row.category === "series") {
-            media = mediaHandlers.tv.find((m) => and(
-                eq(m.id, row.mediaId),
-                row.mediaApiId !== row.mediaId ? eq(m.tmdbId, row.mediaApiId!) : undefined
-            ));
+        } else if (row.category === "tv") {
+            media = mediaHandlers.tv.find((m) => eq(m.id, row.mediaId));
         } else {
             console.error(`Unsupported activity category: ${row.category}`);
             return undefined;

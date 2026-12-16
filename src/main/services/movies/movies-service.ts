@@ -10,7 +10,6 @@ import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as 
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
 import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
-import { FormattedTMDBImage, TMDBCredits, TMDBImages, TMDBMovieDetails, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 import { eq } from "drizzle-orm";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage } from "../../utils/common";
@@ -24,6 +23,7 @@ import { EpisodeGroup } from "../../database/schema/episode-groups";
 import { getEpisodeGroups } from "../../database/services/episode-group-db-service";
 import { getEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
+import { FormattedTMDBImage, TMDBImages, TMDBMovieCredits, TMDBMovieDetails, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 
 export async function getMovies(update: boolean): Promise<Movie[]> {
   const TMDB_KEY = getConfig().tmdbApiKey;
@@ -56,7 +56,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   const [reviews, galleryImages, credits, similarResults] = await Promise.all([
     (await readSafeCache<TMDBReviews>("movie-reviews", String(tmdbId))) ?? await getMovieReviews(tmdbId),
     (await readSafeCache<TMDBImages>("movie-images", String(tmdbId))) ?? await getMovieTMDBImages(tmdbId),
-    (await readSafeCache<TMDBCredits>("movie-credits", String(tmdbId))) ?? await getMovieCredits(tmdbId),
+    (await readSafeCache<TMDBMovieCredits>("movie-credits", String(tmdbId))) ?? await getMovieCredits(tmdbId),
     (await readSafeCache<TMDBSimilarMovies>("movie-similar", String(tmdbId))) ?? await getSimilarMovies(tmdbId),
   ]);
 
@@ -98,7 +98,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
     myReviews: myReviews,
     extras: extras,
     episodeGroups: episodeGroups,
-    reviews: reviews.results ?? [],
+    reviews: reviews.results,
     gallery: gallery,
     cast: cast,
     crew: crew,

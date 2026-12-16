@@ -11,6 +11,7 @@ import fs from "node:fs";
 import { SUBTITLE_EXTENSIONS } from "../utils/constants";
 import { mediaHandlers } from "../utils/handlers";
 import { updateAnimeFiles } from "./anime";
+import { updateTvShowFiles } from "./tv";
 
 const config = getConfig();
 
@@ -44,9 +45,8 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
             destinationPath = path.resolve(mediaFolderPath, subtitleFolder, path.basename(sourceFilePath));
         }
     } else if (type === "tv") {
-        const subtitleFolder = (media as import("../database/schema/tv-show").TvShow).subtitleFolder || "Subs";
+        const subtitleFolder = media.subtitleFolder || "Subs";
         destinationPath = path.resolve(mediaFolderPath, subtitleFolder, path.basename(sourceFilePath));
-        handler.update(mediaId, { subtitleFolder } as never);
     }
 
     if (!destinationPath) return { success: false, message: "Failed to determine destination path for subtitle file" };
@@ -61,7 +61,7 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
 
     if (type === "movie") return updateMovieFiles(mediaId);
     else if (type === "anime") return updateAnimeFiles(mediaId);
-    else if (type === "tv") return { success: true, message: "Subtitle file added successfully." };
+    else if (type === "tv") return updateTvShowFiles(mediaId);
     else return { success: false, message: "Unsupported media type" };
 }
 
@@ -132,5 +132,6 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
 
     if (type === "movie") return updateMovieFiles(mediaId);
     else if (type === "anime") return updateAnimeFiles(mediaId);
+    else if (type === "tv") return updateTvShowFiles(mediaId);
     else return { success: false, message: "Unsupported media type" };
 }

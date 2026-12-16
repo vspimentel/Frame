@@ -23,10 +23,10 @@ import { getTrendingTvShows, searchTvShows } from './services/tv/tmdb-tv-service
 import { getTrendingAnime, searchAnime } from './services/anime/anilist-service';
 import { loadMapping } from './services/anime/mapping-service';
 import { importDataFromAnilist, isLoggedInToAnilist, loginToAnilist, logoutFromAnilist } from './services/anime/anilist-auth-service';
-import { getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowImages, getTvShows, getTvShowSeasons } from './services/tv/tv-service';
+import { getTvShowDetails, getTvShowEpisodeGroup, getTvShowEpisodeGroups, getTvShowEpisodes, getTvShowImages, getTvShowLEpisodes, getTvShows, getTvShowSeasons } from './services/tv/tv-service';
 import { searchMedia } from './services/anime/tmdb-multi-service';
 import { getFramePreview } from './services/metadata-service';
-import { addTvShowManually, changeEpisodeFile, changeTvShowImage, deleteEpisode, deleteEpisodeFile, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage } from './actions/tv';
+import { addTvShowFolder, addTvShowManually, changeEpisodeFile, changeTvShow, changeTvShowImage, deleteEpisode, deleteEpisodeFile, markTvShowEpisodeWatched, playTvShowEpisode, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage, updateTvShowFiles } from './actions/tv';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -102,7 +102,8 @@ async function createWindow() {
 
   // TV Shows services
   ipcMainHandle("getTvShows", async (args) => await getTvShows(args.update));
-  //ipcMainHandle("getTvShowDetails", async (args) => await getTvShowDetails(args.tvShowId));
+  ipcMainHandle("getTvShowDetails", async (args) => await getTvShowDetails(args.tvShowId));
+  ipcMainHandle("getTvShowLEpisodes", async (args) => await getTvShowLEpisodes(args.tvShowId));
   ipcMainHandle("searchTvShows", async (args) => await searchTvShows(args.query));
   ipcMainHandle("getTvShowImages", async (args) => await getTvShowImages(args.tmdbId, args.type));
   ipcMainHandle("getTvShowSeasons", async (args) => await getTvShowSeasons(args.tmdbId));
@@ -163,15 +164,15 @@ async function createWindow() {
 
   // TV Shows actions
   ipcMainHandle("addTvShowManually", async (args) => await addTvShowManually(args.tmdbId, args.folderPath));
-  //ipcMainHandle("addTvShowFolder", async (args) => await addTvShowFolder(args.tvShowId, args.folderPath));
-  //ipcMainHandle("updateTvShowFiles", async (args) => await updateTvShowFiles(args.tvShowId));
-  //ipcMainHandle("changeTvShow", async (args) => await changeTvShowMatch(args.tvShowId, args.tmdbId));
+  ipcMainHandle("addTvShowFolder", async (args) => await addTvShowFolder(args.tvShowId, args.folderPath));
+  ipcMainHandle("updateTvShowFiles", async (args) => await updateTvShowFiles(args.tvShowId));
+  ipcMainHandle("changeTvShow", async (args) => await changeTvShow(args.tvShowId, args.tmdbId));
   ipcMainHandle("changeTvShowImage", async (args) => await changeTvShowImage(args.tvShowId, args.imagePath, args.type));
   ipcMainHandle("selectLocalTvShowImage", async (args) => await selectLocalTvShowImage(args.tvShowId, args.sourcePath, args.type));
   ipcMainHandle("removeTvShowEntry", async (args) => await removeTvShowEntry(args.tvShowId));
+  ipcMainHandle("markTvShowEpisodeAsWatched", async (args) => await markTvShowEpisodeWatched(args.episodeId, args.tracking));
   ipcMainHandle("resetTvShowProgress", async (args) => await resetTvShowProgress(args.tvShowId, args.season, args.episode));
-  //ipcMainHandle("playTvShowEpisode", async (args) => await playTvShowEpisode(win, args.episodeId, args.subtitle, args.audio, args.continuePlaying));
-  //ipcMainHandle("markTvEpisodeWatched", async (args) => await markTvEpisodeWatched(args.episodeId));
+  ipcMainHandle("playTvShowEpisode", async (args) => await playTvShowEpisode(win, args.episodeId, args.subtitle, args.audio, args.continuePlaying));
   ipcMainHandle("saveThumbnail", async (args) => await saveThumbnail(args.mediaId, args.type, args.seconds, args.episodeId));
   ipcMainHandle("selectLocalThumbnail", async (args) => await selectLocalThumbnail(args.mediaId, args.type, args.sourcePath, args.episodeId));
   ipcMainHandle("changeEpisodeFile", async (args) => await changeEpisodeFile(args.episodeId, args.sourcePath));

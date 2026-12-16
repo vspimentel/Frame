@@ -17,17 +17,12 @@ export function getReviewsForMedia(mediaId: number, mediaApiId: number | null): 
         .from(Review)
         .where(and(
             eq(Review.mediaId, mediaId),
-            mediaApiId ? eq(Review.mediaApiId, mediaApiId) : undefined
+            mediaApiId && mediaApiId !== mediaId ? eq(Review.mediaApiId, mediaApiId) : undefined
         ))
         .orderBy(desc(Review.date))
         .all();
 }
 
-/**
- * Saves a new review to the database.
- * @param {NewReview} input - The data for the new review.
- * @returns {Review} The saved review.
- */
 export function saveReview(input: NewReview): Review {
     const result = db()
         .insert(Review)

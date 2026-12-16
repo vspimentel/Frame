@@ -1,7 +1,7 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
 import DOMPurify from "dompurify";
-import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, FileText, Film, FolderOpen, Globe2, HardDrive, Headphones, Image, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, Plus, RefreshCcw, Search, Star, Subtitles, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUp, CalendarDays, Clapperboard, Clock3, ExternalLink, FilePlus2, FileText, Film, FolderOpen, Globe2, HardDrive, Headphones, Image, Images, Languages, Link2, LoaderCircle, MonitorPlay, Pencil, Play, Plus, RefreshCcw, Search, Star, Trash2, User, Users, Video, type LucideIcon } from "lucide-react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -29,13 +29,13 @@ import { useAddMovieFolder } from "#hooks/actions/movies/useAddMovieFolder";
 import { Review } from "#types/history";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useQueryClient } from "@tanstack/react-query";
-import { TMDBCrewMember } from "../../main/types/tmdb";
 import { Episode, Resolution } from "#types/common";
 import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, formatDuration, getExtension, toLanguageItem } from "#utils/details";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
 import MovieExtraSelectionModal from "#components/modals/movies/movie-extra-selection";
 import EpisodeCard from "#components/tv/episode-card";
 import { useChangeMovieFile } from "#hooks/actions/movies/useChangeMovieFile";
+import { TMDBMovieCrewMember } from "../../main/types/tmdb";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -56,7 +56,7 @@ const MovieDetailsPage = () => {
 
             const sources = safeParse<DownloadSource[]>(movie?.sources, []);
             const subtitleFiles = safeParse<SubtitleFile[]>(movie?.subtitleFiles, []);
-            const crew: TMDBCrewMember[] = movieDetails?.crew ?? [];
+            const crew: TMDBMovieCrewMember[] = movieDetails?.crew ?? [];
             const playbackProgress = movie?.duration && movie?.lastPlaytime
                 ? Math.min(100, Math.round(((movie.lastPlaytime / 60) / movie.duration) * 100))
                 : 0;
@@ -79,36 +79,60 @@ const MovieDetailsPage = () => {
                 directors: crew.filter(member => member.job === "Director").map(member => member.name),
                 playbackProgress,
             };
-        }, [movie, movieDetails?.crew]);
+        }, [movie, movieDetails?.crew, movieDetails?.episodeGroups, movieDetails?.extras]);
+
+    const [audioLanguage, setAudioLanguage] = useState<string>("");
+    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+    const [languagesAreSet, setLanguagesAreSet] = useState<boolean>(false);
+
+    const subtitleFile = useMemo(
+        () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
+        [subtitleFiles, subtitleLanguage]
+    );
+
+    useEffect(() => {
+        if (!movie) return;
+        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
+        setAudioLanguage(movie.selectedAudioLanguage || "");
+        setLanguagesAreSet(true);
+    }, [movie?.id, movie?.selectedAudioLanguage, movie?.selectedSubtitleLanguage]);
 
     const [playingMovie, setPlayingMovie] = useState<boolean>(false);
     const [movieFinished, setMovieFinished] = useState<boolean>(false);
+    const [playingExtra, setPlayingExtra] = useState<MovieExtra | null>(null);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
+
     const { ask: continuePlayingAsk, alertProps: continuePlayingAlertProps } = useAskAlert("continue", "restart");
+    const { ask: confirmMarkMovieAsk, alertProps: markMovieAlertProps } = useAskAlert("mark-finished");
+    const queryClient = useQueryClient();
+
+    const reviewButtonRef = useRef<HTMLButtonElement>(null);
 
     const handlePlayMovie = async () => {
-        if (!movie || playingMovie) return;
-
-        const audioLanguage = movie.selectedAudioLanguage || "";
-        const subtitleLanguage = movie.selectedSubtitleLanguage || "none";
-
-        const continuePlayingAnswer = movie.lastPlaytime && movie.lastPlaytime > 0
-            ? await continuePlayingAsk()
-            : false
-
+        if (!movie || !movie.videoFile || playingMovie || playingExtra) return;
 
         setPlayingMovie(true);
+        setMovieFinished(false);
+
         try {
-            const result = await window.electron.playMovie(movie.id, subtitleFile ?? subtitleLanguage, audioLanguage, continuePlayingAnswer === "continue");
-            if (!result.success) {
+            const answer = movie.lastPlaytime && movie.lastPlaytime > 0
+                ? await continuePlayingAsk()
+                : "restart";
+
+            if (answer === "cancel") {
                 setPlayingMovie(false);
-                showToast({
-                    title: "Error playing movie",
-                    message: result.message,
-                    type: "error",
-                });
+                return;
             }
+
+            const result = await window.electron.playMovie(
+                movie.id,
+                subtitleFile ?? subtitleLanguage,
+                audioLanguage,
+                answer === "continue"
+            );
+
+            if (!result.success) throw new Error(result.message || "Could not start playback.");
         } catch (error) {
             setPlayingMovie(false);
             showToast({
@@ -117,28 +141,55 @@ const MovieDetailsPage = () => {
                 type: "error",
             });
         }
-    }
-
-    const { ask: confirmMarkMovieAsk, alertProps: markMovieAlertProps } = useAskAlert("mark-finished");
-    const queryClient = useQueryClient();
+    };
 
     useEffect(() => {
         return window.electron.movieClosed(async (payload: PlaybackResult) => {
+            if (!playingMovie) return;
+
             if (payload.finished) {
-                setMovieFinished(true);
-                const markAnswer = await confirmMarkMovieAsk();
-                if (markAnswer === "mark-finished") reviewButtonRef.current?.click();
+                const answer = await confirmMarkMovieAsk();
+                if (answer === "mark-finished") {
+                    setMovieFinished(true);
+                    reviewButtonRef.current?.click();
+                }
             }
+
             setPlayingMovie(false);
             queryClient.invalidateQueries({ queryKey: ["movieDetails", movie?.id] });
         });
-    }, [movie]);
+    }, [movie?.id, playingMovie]);
 
     useEffect(() => {
-        if (!shouldPlay || !movie) return;
+        if (!shouldPlay || !movie || !languagesAreSet) return;
         setShouldPlay(false);
         if (movie.folder) handlePlayMovie();
-    }, [shouldPlay, movie]);
+    }, [shouldPlay, movie, languagesAreSet]);
+
+    const handlePlayExtra = async (extra: MovieExtra) => {
+        if (!movie || playingExtra || playingMovie) return;
+
+        setPlayingExtra(extra);
+
+        try {
+            const result = await window.electron.playMovieExtra(extra.id);
+            if (!result.success) throw new Error(result.message || "Could not start playback.");
+        } catch (error) {
+            setPlayingExtra(null);
+            showToast({
+                title: "Error playing extra",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
+    useEffect(() => {
+        return window.electron.movieExtraClosed(async (_payload: PlaybackResult) => {
+            setPlayingExtra(null);
+            queryClient.invalidateQueries({ queryKey: ["movieDetails", movie?.id] });
+        });
+    }, [movie?.id]);
 
     const handleOpenFolder = async () => {
         if (!movie || !movie.folder) return;
@@ -148,7 +199,7 @@ const MovieDetailsPage = () => {
             message: result.message,
             type: "error",
         });
-    }
+    };
 
     const addMovieFolder = useAddMovieFolder();
 
@@ -177,9 +228,7 @@ const MovieDetailsPage = () => {
                 type: "error",
             });
         }
-    }
-
-    const reviewButtonRef = useRef<HTMLButtonElement>(null);
+    };
 
     const { mutateAsync: makeReviewOnLetterboxd, isPending: isMakingReviewOnLetterboxd } = useLetterboxdReview();
     const { username } = useLetterboxdSession();
@@ -207,6 +256,37 @@ const MovieDetailsPage = () => {
     const handleOpenLocalReview = () => {
         if (!movie) return;
         setOpenLocalReview(true);
+    };
+
+    const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
+
+    const handleEditReview = (review: Review) => {
+        setSelectedReview(review);
+        setOpenLocalReview(true);
+    };
+
+    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
+
+    const deleteReview = useDeleteLocalReview();
+
+    const handleDeleteReview = async (review: Review) => {
+        if (!review) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer !== "confirm") return;
+        try {
+            const result = await deleteReview.mutateAsync({ type: "movie", review });
+            showToast({
+                title: "Review deleted",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Could not delete review",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
     };
 
     const [openPosterMenu, setOpenPosterMenu] = useState(false);
@@ -249,44 +329,10 @@ const MovieDetailsPage = () => {
         }
     };
 
-    const [playingExtra, setPlayingExtra] = useState<MovieExtra | null>(null);
-
-    const handlePlayExtra = async (extra: MovieExtra) => {
-        if (!movie || !episodeGroups) return;
-
-        setPlayingExtra(extra);
-
-        try {
-            const result = await window.electron.playMovieExtra(extra.id);
-            if (!result.success) {
-                setPlayingExtra(null);
-                showToast({
-                    title: "Error playing extra",
-                    message: result.message,
-                    type: "error",
-                });
-            }
-        } catch (error) {
-            setPlayingExtra(null);
-            showToast({
-                title: "Error playing extra",
-                message: error instanceof Error ? error.message : "An unexpected error occurred",
-                type: "error",
-            });
-        }
-    };
-
-    useEffect(() => {
-        return window.electron.movieExtraClosed(async (payload: PlaybackResult) => {
-            setPlayingExtra(null);
-            queryClient.invalidateQueries({ queryKey: ["movieDetails", movie?.id] });
-        });
-    }, [movie, playingExtra]);
-
     const updateFiles = useUpdateMovieFiles();
 
     const handleUpdateFiles = async () => {
-        if (!movie) return;
+        if (!movie || !movie.folder) return;
         try {
             const result = await updateFiles.mutateAsync({ movieId: movie.id });
             showToast({
@@ -301,21 +347,7 @@ const MovieDetailsPage = () => {
                 type: "error",
             });
         }
-    }
-
-    const [audioLanguage, setAudioLanguage] = useState<string>("");
-    const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
-
-    const subtitleFile = useMemo(
-        () => subtitleFiles.find((subtitle) => subtitle.language === subtitleLanguage)?.file ?? null,
-        [subtitleFiles, subtitleLanguage]
-    );
-
-    useEffect(() => {
-        if (!movie) return;
-        setSubtitleLanguage(movie.selectedSubtitleLanguage || "none");
-        setAudioLanguage(movie.selectedAudioLanguage || "");
-    }, [movie]);
+    };
 
     const subtitleInputRef = useRef<HTMLInputElement>(null);
 
@@ -330,7 +362,6 @@ const MovieDetailsPage = () => {
                 message: result.message,
                 type: result.success ? "success" : "error",
             });
-
         } catch (error) {
             showToast({
                 title: "Subtitle file not added",
@@ -370,38 +401,6 @@ const MovieDetailsPage = () => {
 
     const [openSourcesList, setOpenSourcesList] = useState(false);
 
-    const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
-
-    const handleEditReview = (review: Review) => {
-        setSelectedReview(review);
-        setOpenLocalReview(true);
-    };
-
-    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
-
-    const deleteReview = useDeleteLocalReview();
-
-    const handleDeleteReview = async (review: Review) => {
-        if (!review) return;
-        const confirmAnswer = await confirmAsk();
-        if (confirmAnswer !== 'confirm') return;
-        try {
-            const result = await deleteReview.mutateAsync({ type: "movie", review });
-            showToast({
-                title: "Review deleted",
-                message: result.message,
-                type: result.success ? "success" : "error",
-            });
-
-        } catch (error) {
-            showToast({
-                title: "Could not delete review",
-                message: error instanceof Error ? error.message : "An unexpected error occurred",
-                type: "error",
-            });
-        }
-    };
-
     const navigate = useNavigate();
 
     const handleOpenSimilarMovie = async (tmdbId: number, libraryId: number | null) => {
@@ -435,7 +434,7 @@ const MovieDetailsPage = () => {
         return (
             <div className="mx-auto flex h-full w-full max-w-375 flex-col items-center justify-center gap-4 p-6 text-center">
                 <div className="flex size-14 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-white/45">
-                    <Film size={24} />
+                    <Clapperboard size={24} />
                 </div>
                 <div>
                     <h1 className="text-lg font-medium text-white/85">
@@ -726,28 +725,30 @@ const MovieDetailsPage = () => {
                                             </span>
                                             <div className="h-px flex-1 bg-violet-200/15" />
                                         </div>
-                                        {group.episodes.map((extra: Episode) => (
-                                            <EpisodeCard
-                                                key={extra.id}
-                                                episode={extra}
-                                                type="movie"
-                                                media={movie}
-                                                onThumbnailSelect={() => { }}
-                                            >
-                                                <Button
-                                                    variant="ghost" size="icon"
-                                                    title="Play episode"
-                                                    onClick={() => handlePlayExtra(extra)}
-                                                    disabled={!!playingExtra}
-                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                        <div className="space-y-2">
+                                            {group.episodes.map((extra: Episode) => (
+                                                <EpisodeCard
+                                                    key={extra.id}
+                                                    episode={extra}
+                                                    type="movie"
+                                                    media={movie}
+                                                    onThumbnailSelect={() => { }}
                                                 >
-                                                    {playingExtra?.id === extra.id
-                                                        ? <LoaderCircle size={13} className="animate-spin" />
-                                                        : <Play size={13} />
-                                                    }
-                                                </Button>
-                                            </EpisodeCard>
-                                        ))}
+                                                    <Button
+                                                        variant="ghost" size="icon"
+                                                        title="Play episode"
+                                                        onClick={() => handlePlayExtra(extra)}
+                                                        disabled={!!playingExtra}
+                                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                    >
+                                                        {playingExtra?.id === extra.id
+                                                            ? <LoaderCircle size={13} className="animate-spin" />
+                                                            : <Play size={13} />
+                                                        }
+                                                    </Button>
+                                                </EpisodeCard>
+                                            ))}
+                                        </div>
                                     </div>
                                 ))
                             ) : (
@@ -917,7 +918,6 @@ const MovieDetailsPage = () => {
                     </div>
                 </aside>
             </div>
-
             <section className="mb-8 rounded-2xl border border-white/8 bg-black/20 p-5 md:p-7">
                 <div className="mb-5 flex items-center justify-between gap-3">
                     <div>

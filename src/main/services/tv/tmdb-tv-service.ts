@@ -1,4 +1,4 @@
-import { FormattedTMDBImage, TMDBCredits, TMDBEpisodeGroupDetails, TMDBEpisodeGroups, TMDBImage, TMDBImages, TMDBReviews, TMDBSeasonDetails, TMDBTrendingMovies, TMDBTvShowDetails, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBEpisodeGroupDetails, TMDBEpisodeGroups, TMDBImage, TMDBImages, TMDBReviews, TMDBSeasonDetails, TMDBTrendingTvShows, TMDBTvShowCredits, TMDBTvShowDetails, TMDBTvShowResult, TMDBTvShowSearch } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -107,20 +107,32 @@ export async function getTVShowInfo(tmdbId: number): Promise<TMDBTvShowDetails> 
 }
 
 export async function getTvShowReviews(tmdbId: number): Promise<TMDBReviews> {
-    const result = await TMDBRequest<TMDBReviews>(`https://api.themoviedb.org/3/tv/${tmdbId}/reviews`);
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}/reviews`;
+
+    const result = await TMDBRequest<TMDBReviews>(url);
+
     await writeSafeCache<TMDBReviews>("tv-show-reviews", String(tmdbId), result);
+
     return result;
 }
 
-export async function getTvShowCredits(tmdbId: number): Promise<TMDBCredits> {
-    const result = await TMDBRequest<TMDBCredits>(`https://api.themoviedb.org/3/tv/${tmdbId}/credits`);
-    await writeSafeCache<TMDBCredits>("tv-show-credits", String(tmdbId), result);
+export async function getTvShowCredits(tmdbId: number): Promise<TMDBTvShowCredits> {
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}/aggregate_credits`;
+
+    const result = await TMDBRequest<TMDBTvShowCredits>(url);
+
+    await writeSafeCache<TMDBTvShowCredits>("tv-show-credits", String(tmdbId), result);
+
     return result;
 }
 
 export async function getSimilarTvShows(tmdbId: number): Promise<TMDBTvShowSearch> {
-    const result = await TMDBRequest<TMDBTvShowSearch>(`https://api.themoviedb.org/3/tv/${tmdbId}/recommendations`);
+    const url = `https://api.themoviedb.org/3/tv/${tmdbId}/recommendations`;
+
+    const result = await TMDBRequest<TMDBTvShowSearch>(url);
+
     await writeSafeCache<TMDBTvShowSearch>("tv-show-recommendations", String(tmdbId), result);
+
     return result;
 }
 
@@ -158,7 +170,7 @@ export async function getTvShowEpisodeGroup(groupId: number): Promise<TMDBEpisod
 export async function getTrendingTvShows(): Promise<TMDBTvShowResult[]> {
     const url = `https://api.themoviedb.org/3/trending/tv/week`;
 
-    const trending = await TMDBRequest<TMDBTrendingMovies>(url);
+    const trending = await TMDBRequest<TMDBTrendingTvShows>(url);
 
     return trending.results;
 }

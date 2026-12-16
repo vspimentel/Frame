@@ -36,7 +36,6 @@ import { getEpisodeGroup, saveEpisodeGroup, updateEpisodeGroup } from "../databa
 import { EpisodeGroup } from "../database/schema/episode-groups";
 
 const MERGE_TIME = 3600 * 12;
-
 export async function playAnimeEpisode(parent: BrowserWindow, episodeId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
     const VLC_PATH = getConfig().VLCPath;
 
@@ -160,7 +159,7 @@ export async function updateAnimeFiles(animeId: number): Promise<ResultResponse>
     if (anime.format === "MOVIE") await addAnimeMovie(anime);
     else await addAnimeEpisodes(anime);
 
-    return { success: true, message: "Movie data updated successfully" };
+    return { success: true, message: "Anime data updated successfully" };
 }
 
 function computeProgress(source: AnilistProgressSource, episodeNumber: number) {
@@ -268,9 +267,7 @@ export async function markAnimeEpisodeWatched(episodeId: number, tracking: boole
 
     return { success: true, message: "Episode progress saved." };
 }
-type AnimeImageType = "poster" | "backdrop";
-
-export async function changeAnimeImage(animeId: number, imagePath: string, type: AnimeImageType): Promise<ResultResponse> {
+export async function changeAnimeImage(animeId: number, imagePath: string, type: string): Promise<ResultResponse> {
     if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid anime image type" };
 
     if (!getAnime(eq(Anime.id, animeId))) return { success: false, message: "Anime not found" };
@@ -332,7 +329,7 @@ export async function changeAnimeTMDBId(animeId: number, tmdbId: number, title: 
     return { success: true, message: "Anime updated successfully" };
 }
 
-export async function selectLocalAnimeImage(animeId: number, sourcePath: string, type: AnimeImageType): Promise<ResultResponse> {
+export async function selectLocalAnimeImage(animeId: number, sourcePath: string, type: string): Promise<ResultResponse> {
     if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid anime image type" };
 
     if (!getAnime(eq(Anime.id, animeId))) return { success: false, message: "Anime not found" };

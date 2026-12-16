@@ -2,12 +2,12 @@ export type TMDBMovieDetails = {
     id: number;
     title: string;
     runtime: number;
-    poster_path: string | null;
-    backdrop_path: string | null;
+    poster_path?: string;
+    backdrop_path?: string;
     overview: string;
     release_date: string;
     original_title: string;
-    tagline: string | null;
+    tagline?: string;
     vote_average: number;
     vote_count: number;
     origin_country: string[];
@@ -24,8 +24,8 @@ export type TMDBTvShowDetails = {
     tagline?: string;
     first_air_date?: string;
     episode_run_time?: number[];
-    poster_path?: string | null;
-    backdrop_path?: string | null;
+    poster_path?: string;
+    backdrop_path?: string;
     vote_average?: number;
     origin_country?: string[];
     number_of_episodes?: number;
@@ -56,8 +56,8 @@ export type TMDBMovieResult = {
     id: number;
     title: string;
     release_date: string;
-    poster_path: string | null;
-    backdrop_path: string | null;
+    poster_path?: string;
+    backdrop_path?: string;
     overview: string;
     original_language: string;
     library_id: number;
@@ -71,12 +71,11 @@ export type TMDBTvShowResult = {
     id: number;
     name: string;
     first_air_date: string;
-    poster_path: string | null;
-    backdrop_path: string | null;
+    poster_path?: string;
+    backdrop_path?: string;
     overview: string;
     original_language: string;
-    in_library?: boolean;
-    library_id?: number;
+    library_id: number;
 }
 
 export type TMDBMultiSearch = {
@@ -90,7 +89,7 @@ export type TMDBMultiResult = {
     media_type: string;
     original_title: string;
     release_date: string;
-    poster_path: string | null;
+    poster_path?: string;
     overview: string;
 }
 
@@ -102,14 +101,14 @@ export type TMDBImages = {
 
 export type TMDBImage = {
     file_path: string;
-    iso_639_1: string | null;
+    iso_639_1?: string;
     width: number;
     height: number;
 }
 
 export type FormattedTMDBImage = {
     file: string;
-    language: string | null;
+    language?: string;
     width: number;
     height: number;
     type: "poster" | "backdrop" | "logo";
@@ -124,8 +123,8 @@ export type TMDBReviews = {
 export type TMDBAuthorDetails = {
     name: string;
     username: string;
-    avatar_path: string | null;
-    rating: number | null;
+    avatar_path?: string;
+    rating?: number;
 }
 export type TMDBReview = {
     id: string;
@@ -133,36 +132,76 @@ export type TMDBReview = {
     content: string;
 }
 
-export type TMDBCastMember = {
+export type TMDBMovieCastMember = {
     id: number;
     name: string;
     character: string;
-    profile_path: string | null;
+    profile_path?: string;
     order: number;
 }
 
-export type TMDBCrewMember = {
+export type TMDBMovieCrewMember = {
     id: number;
     name: string;
     popularity: number;
-    profile_path: string | null;
+    profile_path?: string;
     job: string;
 }
 
-export type TMDBCredits = {
+export type TMDBMovieCredits = {
     id: number;
-    cast: TMDBCastMember[];
-    crew: TMDBCrewMember[];
+    cast: TMDBMovieCastMember[];
+    crew: TMDBMovieCrewMember[];
+}
+
+export type TMDBTvShowCastMember = {
+    id: number;
+    name: string;
+    roles: {
+        character: string;
+        episode_count: number;
+    }[]
+    profile_path?: string;
+    order: number;
+    total_episode_count: number;
+}
+
+export type TMDBTvShowCrewMember = {
+    id: number;
+    name: string;
+    popularity: number;
+    profile_path?: string;
+    jobs: {
+        job: string;
+        episode_count: number;
+    }[];
+    total_episode_count: number;
+}
+
+export type TMDBTvShowCredits = {
+    id: number;
+    cast: TMDBTvShowCastMember[];
+    crew: TMDBTvShowCrewMember[];
 }
 
 export type TMDBSimilarMovies = {
     page: number;
-    results: TMDBResult[];
+    results: TMDBMovieResult[];
+}
+
+export type TMDBSimilarTvShows = {
+    page: number;
+    results: TMDBTvShowResult[];
 }
 
 export type TMDBTrendingMovies = {
     page: number;
-    results: TMDBResult[];
+    results: TMDBMovieResult[];
+}
+
+export type TMDBTrendingTvShows = {
+    page: number;
+    results: TMDBTvShowResult[];
 }
 
 export type TMDBExternalSearch = Record<string, (TMDBMovieResult | TMDBTvShowResult)[]>;
@@ -175,7 +214,7 @@ export type TMDBEpisode = {
     episode_number: number;
     season_number: number;
     runtime: number;
-    still_path: string | null;
+    still_path?: string;
 }
 export type TMDBSeasonDetails = {
     _id: string;

@@ -14,6 +14,7 @@ export type ActivityEpisode = {
     id?: string;
     number: string;
     title?: string;
+    season?: string;
 }
 
 export type Activity = {
@@ -21,7 +22,7 @@ export type Activity = {
     media: Media;
     mediaApiId: number | null;
     kind: ActivityKind;
-    category: "movie" | "series" | "anime" | "game";
+    category: "movie" | "tv" | "anime" | "game";
     title: string;
     timestamp: string;
     letterboxdId: string | null;

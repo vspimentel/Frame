@@ -36,7 +36,7 @@ export async function makeLocalReview(reviewInput: string, activityId?: number, 
     const kinds: Record<string, string> = {
         movie: "movie-watched",
         anime: "series-completed",
-        series: "series-completed",
+        tv: "series-completed",
     }
 
     let activity: Activity | undefined;

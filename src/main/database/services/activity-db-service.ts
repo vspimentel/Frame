@@ -8,13 +8,6 @@ function db() {
     return getDatabase();
 }
 
-/**
- * Retrieves all activities from the database, ordered by their timestamps.
- * @param {number} page - The page number for pagination.
- * @param {number} pageSize - The number of activities to retrieve per page.
- * @param {ActivityFilters} filters - The filters to apply to the query.
- * @returns {{activities: Activity[], totalCount: number}} An object containing the list of activities and the total count.
- */
 export function getPagedActivities(page: number, pageSize: number, filters: ActivityFilters): Activity[] {
     const offset = (page - 1) * pageSize;
 

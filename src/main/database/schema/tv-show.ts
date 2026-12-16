@@ -13,6 +13,7 @@ export const TvShow = sqliteTable("tv-show", {
     selectedSubtitleLanguage: text("selected_subtitle_language"),
     episodesWatched: integer("episodes_watched").notNull().default(0),
     lastWatched: text("last_watched"),
+    repeated: integer("repeated").notNull().default(0),
     status: text("status"),
 
     title: text("title"),

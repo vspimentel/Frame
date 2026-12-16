@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld("electron", {
   // TV Shows services
   getTvShows: (update = false) => ipcInvoke("getTvShows", { update }),
   getTvShowDetails: (tvShowId: number) => ipcInvoke("getTvShowDetails", { tvShowId }),
+  getTvShowLEpisodes: (tvShowId: number) => ipcInvoke("getTvShowLEpisodes", { tvShowId }),
   searchTvShows: (query: string) => ipcInvoke("searchTvShows", { query }),
   getTvShowImages: (tmdbId: number, type: string) => ipcInvoke("getTvShowImages", { tmdbId, type }),
   getTvShowSeasons: (tmdbId: number) => ipcInvoke("getTvShowSeasons", { tmdbId }),
@@ -102,6 +103,7 @@ contextBridge.exposeInMainWorld("electron", {
   changeTvShowImage: (tvShowId: number, imagePath: string, type: string) => ipcInvoke("changeTvShowImage", { tvShowId, imagePath, type }),
   selectLocalTvShowImage: (tvShowId: number, image: File, type: string) => ipcInvoke("selectLocalTvShowImage", { tvShowId, sourcePath: webUtils.getPathForFile(image), type }),
   removeTvShowEntry: (tvShowId: number) => ipcInvoke("removeTvShowEntry", { tvShowId }),
+  markTvShowEpisodeAsWatched: (episodeId: number, tracking: boolean) => ipcInvoke("markTvShowEpisodeAsWatched", { episodeId, tracking }),
   resetTvShowProgress: (tvShowId: number, season: number, episode: number) => ipcInvoke("resetTvShowProgress", { tvShowId, season, episode }),
   playTvShowEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playTvShowEpisode", { episodeId, audio, subtitle, continuePlaying }),
   markTvEpisodeWatched: (episodeId: number) => ipcInvoke("markTvEpisodeWatched", { episodeId }),
@@ -135,7 +137,9 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Anime events
   animeEpisodeClosed: (callback: (payload: PlaybackResult & { animeId: number; episodeId: number }) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult & { animeId: number; episodeId: number }) => callback(payload)),
-  tvEpisodeClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("tvEpisodeClosed", (payload: PlaybackResult) => callback(payload)),
+
+  // TV Shows events
+  tvShowEpisodeClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("tvShowEpisodeClosed", (payload: PlaybackResult) => callback(payload)),
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

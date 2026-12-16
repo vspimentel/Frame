@@ -1,4 +1,4 @@
-import { FormattedTMDBImage, TMDBCredits, TMDBExternalSearch, TMDBImage, TMDBImages, TMDBMovieDetails, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies, TMDBTvShowResult } from "../../types/tmdb";
+import { FormattedTMDBImage, TMDBExternalSearch, TMDBImage, TMDBImages, TMDBMovieCredits, TMDBMovieDetails, TMDBMovieResult, TMDBMovieSearch, TMDBReview, TMDBReviews, TMDBSimilarMovies, TMDBTrendingMovies, TMDBTvShowResult } from "../../types/tmdb";
 import { createRequestQueue, normalizeTitle, } from "../../utils/common";
 import { writeSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
@@ -116,12 +116,12 @@ export async function getMovieReviews(tmdbId: number): Promise<TMDBReviews> {
     return results;
 }
 
-export async function getMovieCredits(tmdbId: number): Promise<TMDBCredits> {
+export async function getMovieCredits(tmdbId: number): Promise<TMDBMovieCredits> {
     const url = `https://api.themoviedb.org/3/movie/${tmdbId}/credits`;
 
-    const credits = await TMDBRequest<TMDBCredits>(url);
+    const credits = await TMDBRequest<TMDBMovieCredits>(url);
 
-    await writeSafeCache<TMDBCredits>("movie-credits", String(tmdbId), credits);
+    await writeSafeCache<TMDBMovieCredits>("movie-credits", String(tmdbId), credits);
 
     return credits
 }

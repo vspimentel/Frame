@@ -25,8 +25,7 @@ export function useSetConfig() {
                 void queryClient.invalidateQueries({ queryKey: ["animeList"] });
             }
             if (previous?.tvShowsFolder !== config.tvShowsFolder) {
-                queryClient.setQueryData(["tvShowListForceUpdate"], true);
-                void queryClient.invalidateQueries({ queryKey: ["tvShowList"] });
+                void queryClient.invalidateQueries({ queryKey: ["tvShows"] });
             }
         },
     });

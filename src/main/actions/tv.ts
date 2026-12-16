@@ -5,16 +5,15 @@ import { mediaHandlers } from "../utils/handlers";
 import { deleteEpisode as deleteEpisodeDB, deleteEpisodes, getEpisode, getEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { Episode } from "../database/schema/episodes";
 import path from "node:path";
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, stat } from "node:fs/promises";
 import { cacheRoot } from "../services/cache-service";
 import { getImage, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../utils/constants";
-import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, saveEpisodeGroup, updateEpisodeGroup } from "../database/services/episode-group-db-service";
+import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, updateEpisodeGroup } from "../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../database/schema/episode-groups";
 import { TvShow } from "../database/schema/tv-show";
 import { deleteTvShow, getTvShow, updateTvShow } from "../database/services/tv-show-db-service";
-import { addTvShow, formatTvShowFolder } from "../services/tv/tv-service";
-import { updateEpisodeGroup as updateEpisodeGroupDB } from "../database/services/episode-group-db-service";
+import { addTvShow, addTvShowEpisodes, formatTvShowFolder, formatTvShowInfo, getTvShowInfo } from "../services/tv/tv-service";
 import { BrowserWindow } from "electron";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -23,14 +22,12 @@ import { getConfig } from "../services/config-service";
 import { getFreePort } from "../utils/common";
 import { trackVLC } from "../services/metadata-service";
 import { ipcWebContentsSend } from "../utils/electron";
-import { getTvShowEpisodeGroup } from "../services/tv/tv-service";
-import { buildEpisodeFileIndex, findEpisodeFile } from "../services/tv/episode-service";
-import { TMDBEpisode } from "../types/tmdb";
-import { saveEpisodes } from "../database/services/episode-db-service";
 import { Activity } from "../database/schema/activity";
 import { getActivities, getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-service";
 import { updateReview } from "../database/services/review-db-service";
+
+const MERGE_TIME = 3600 * 12;
 
 export async function selectLocalThumbnail(mediaId: number, type: string, sourcePath: string, episodeId?: number): Promise<ResultResponse> {
     const handler = mediaHandlers[type as keyof typeof mediaHandlers];
@@ -226,6 +223,55 @@ export async function removeTvShowEntry(tvShowId: number): Promise<ResultRespons
     return { success: true, message: "TV show entry removed successfully" };
 }
 
+export async function changeTvShow(tvShowId: number, tmdbId: number): Promise<ResultResponse> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    const tvShowInfo = await getTvShowInfo(undefined, tmdbId);
+
+    if (!tvShowInfo) return { success: false, message: `Failed to retrieve TV show info for ID ${tmdbId}` };
+
+    const tvShowData = await formatTvShowInfo(tvShowInfo);
+
+    const updatedTvShow = updateTvShow(tvShowId, { ...tvShowData, metadataRead: 0 });
+
+    if (!updatedTvShow) return { success: false, message: "Failed to update TV show" };
+
+    deleteEpisodes(eq(Episode.mediaId, tvShowId));
+
+    await addTvShowEpisodes(updatedTvShow);
+
+    return { success: true, message: "TV show updated successfully" };
+}
+
+export async function addTvShowFolder(tvShowId: number, folderPath: string): Promise<ResultResponse> {
+    const folder = path.basename(folderPath);
+    const root = path.dirname(folderPath);
+
+    const existingTvShow = getTvShow(and(
+        eq(TvShow.folder, folder),
+        eq(TvShow.root, root)
+    ))
+    if (existingTvShow) return { success: false, message: "This folder is already associated with another TV show." };
+
+    const formattedFolder = formatTvShowFolder(folder, root);
+
+    if (!formattedFolder) return { success: false, message: "Invalid TV show folder" };
+
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    updateTvShow(tvShowId, {
+        folder: formattedFolder.name,
+        root: formattedFolder.root,
+    })
+
+    return updateTvShowFiles(tvShowId);
+}
+
+
 export async function changeTvShowImage(tvShowId: number, imagePath: string, type: string): Promise<ResultResponse> {
     if (type !== "poster" && type !== "backdrop") return { success: false, message: "Invalid movie image type" };
 
@@ -278,18 +324,43 @@ export async function resetTvShowProgress(tvShowId: number, season: number, epis
     const group = getEpisodeGroup(eq(EpisodeGroup.number, season));
     if (!group) return { success: false, message: "Season not found" };
 
-    updateEpisodeGroup(group.id, {
-        status: 'watching',
-        episodesWatched: episode - 1
-    });
-
     const seasons = getEpisodeGroups(and(
         eq(EpisodeGroup.mediaId, tvShow.id),
-        eq(EpisodeGroup.type, "tv"),
-        lte(EpisodeGroup.number, group.number!)
+        eq(EpisodeGroup.type, "tv")
     ));
 
-    const totalWatched = seasons.reduce((sum, group) => sum + group.episodesWatched, 0);
+    seasons.forEach(s => {
+        if (s.number === group.number) {
+            console.log(`Resetting season ${s.number} progress to episode ${episode - 1}`);
+            updateEpisodeGroup(s.id, {
+                status: 'watching',
+                episodesWatched: episode - 1
+            });
+        } else if ((s.number ?? 0) < (group.number ?? 0)) {
+            console.log(`Resetting season ${s.number} progress to completed`);
+            updateEpisodeGroup(s.id, {
+                status: 'completed',
+                episodesWatched: s.episodes ?? 0
+            });
+        } else {
+            console.log(`Resetting season ${s.number} progress to 0`);
+            updateEpisodeGroup(s.id, {
+                status: 'watching',
+                episodesWatched: 0
+            });
+        }
+    });
+
+    const updatedSeasons = getEpisodeGroups(and(
+        eq(EpisodeGroup.mediaId, tvShow.id),
+        eq(EpisodeGroup.type, "tv")
+    ));
+
+    const totalWatched = updatedSeasons
+        .filter(s => (s.number ?? 0) <= (group.number ?? 0))
+        .reduce((sum, group) => sum + group.episodesWatched, 0);
+
+    console.log(`Total episodes watched after reset: ${totalWatched}`);
 
     updateTvShow(tvShow.id, {
         status: "watching",
@@ -298,7 +369,6 @@ export async function resetTvShowProgress(tvShowId: number, season: number, epis
 
     return { success: true, message: "Progress reset successfully" };
 }
-
 
 export async function addTvShowManually(tmdbId: number, folderPath?: string): Promise<ResultResponse> {
     if (folderPath) {
@@ -316,4 +386,229 @@ export async function addTvShowManually(tmdbId: number, folderPath?: string): Pr
     catch (error) { return { success: false, message: `Failed to add TV show: ${(error as Error).message}` }; }
 
     return { success: true, message: "TV show added successfully" };
+}
+
+function computeProgress(season: EpisodeGroup, episodeNumber: number) {
+    const total = season.episodes ?? Infinity;
+    const finished = episodeNumber >= total;
+    const repeated = season.repeated ?? 0;
+
+    return {
+        status: finished ? "completed" : (season.status || "watching"),
+        progress: episodeNumber,
+        repeat: finished && season.status === "rewatching" ? repeated + 1 : repeated,
+    };
+}
+
+export async function markTvShowEpisodeWatched(episodeId: number, tracking: boolean): Promise<ResultResponse> {
+    const episode = getEpisode(eq(Episode.id, episodeId));
+
+    if (!episode || !episode.number) return { success: false, message: "Episode not found." };
+
+    const tvShow = getTvShow(eq(TvShow.id, episode.mediaId));
+
+    if (!tvShow || !tvShow.seasons) return { success: false, message: "TV show not found." };
+
+    const season = getEpisodeGroup(eq(EpisodeGroup.id, episode.groupId!));
+
+    if (!season || !season.number) return { success: false, message: "Season not found." };
+
+    const base = tracking && season.status === "completed"
+        ? { ...season, status: "rewatching", episodesWatched: 0 }
+        : season;
+
+    const now = new Date().toISOString();
+    updateEpisode(episode.id, { lastPlaytime: 0, lastWatched: now });
+
+    const next = tracking ? computeProgress(base, episode.number) : null;
+
+    if (next) {
+        updateEpisodeGroup(season.id, {
+            status: next.status,
+            episodesWatched: next.progress,
+            repeated: next.repeat,
+        });
+
+        updateTvShow(tvShow.id, { lastWatched: now });
+
+        if (season.number <= tvShow.seasons) {
+            const seasons = getEpisodeGroups(and(
+                eq(EpisodeGroup.mediaId, tvShow.id),
+                eq(EpisodeGroup.type, "tv"),
+                lte(EpisodeGroup.number, season.number!)
+            ));
+
+            const totalWatched = seasons.reduce((sum, group) => sum + group.episodesWatched, 0);
+
+            updateTvShow(tvShow.id, {
+                status: next.status,
+                episodesWatched: totalWatched,
+                repeated: next.repeat
+            });
+        }
+    } else {
+        updateTvShow(tvShow.id, { lastWatched: now });
+    }
+
+    const episodeWatched = {
+        id: episode.id,
+        title: episode.title,
+        number: episode.number,
+        season: season.number,
+    }
+
+    const activityTitle = (tvShow.title || tvShow.folder) as string;
+
+    const lastActivity = next ? getLastActivity(and(
+        eq(Activity.kind, "episodes-watched"),
+        eq(Activity.category, "tv")
+    )) : null;
+
+    if (lastActivity && lastActivity.mediaId === tvShow.id && lastActivity.title === activityTitle) {
+        const lastTimestamp = new Date(lastActivity.timestamp).getTime();
+        const nowTimestamp = new Date(now).getTime();
+
+        if (nowTimestamp - lastTimestamp < MERGE_TIME * 1000) {
+            const existingEpisodes = lastActivity.episodes ? JSON.parse(lastActivity.episodes) : [];
+            existingEpisodes.push(episodeWatched);
+            updateActivity(lastActivity.id, { episodes: JSON.stringify(existingEpisodes), timestamp: now });
+            return { success: true, message: "Episode progress saved." };
+        }
+    }
+
+    saveActivity({
+        mediaId: tvShow.id,
+        kind: "episodes-watched",
+        category: "tv",
+        title: activityTitle,
+        timestamp: now,
+        episodes: JSON.stringify([episodeWatched]),
+    });
+
+    return { success: true, message: "Episode progress saved." };
+}
+
+export async function playTvShowEpisode(parent: BrowserWindow, episodeId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
+    const VLC_PATH = getConfig().VLCPath;
+
+    if (!VLC_PATH) return { success: false, message: "VLC path is not set in the configuration." };
+
+    const episode = getEpisode(eq(Episode.id, episodeId));
+
+    if (!episode) return { success: false, message: "Episode not found." };
+
+    const tvShow = getTvShow(eq(TvShow.id, episode.mediaId));
+
+    if (!tvShow) return { success: false, message: "TV show not found." };
+
+    if (!tvShow.root || !tvShow.folder || !episode.filename) return { success: false, message: "Episode video file or TV show folder is not set." };
+
+    const root = path.resolve(tvShow.root);
+    const filePath = path.resolve(root, tvShow.folder, episode.filename);
+
+    if (!filePath.startsWith(root + path.sep)) return { success: false, message: "Invalid episode file path." };
+
+    const startTime = continuePlaying ? episode.lastPlaytime || 0 : 0;
+    const port = await getFreePort();
+    const password = crypto.randomUUID();
+
+    const args = [
+        filePath,
+        "--no-one-instance",
+        "--play-and-exit",
+        "--extraintf=http",
+        "--http-host=localhost",
+        `--http-port=${port}`,
+        `--http-password=${password}`,
+        `--start-time=${startTime}`,
+    ];
+
+    if (audio !== "und" && audio !== "") {
+        const audioCode = langs.where("1", audio)?.["2B"] || audio;
+        args.push(`--audio-language=${audioCode}`);
+    }
+
+    args.push("--no-sub-autodetect-file");
+
+    if (subtitle.includes('.')) {
+        const subtitleFilePath = tvShow.subtitleFolder
+            ? path.resolve(tvShow.root, tvShow.folder, tvShow.subtitleFolder, subtitle)
+            : path.resolve(tvShow.root, tvShow.folder, subtitle);
+
+        if (!subtitleFilePath.startsWith(root + path.sep)) return { success: false, message: "Invalid subtitle file path" };
+
+        args.push(`--sub-file=${subtitleFilePath}`);
+    } else if (subtitle !== "und" && subtitle !== "none") {
+        const subtitlesCode = langs.where("1", subtitle)?.["2B"] || subtitle;
+        args.push(`--sub-language=${subtitlesCode}`);
+    }
+
+    try {
+        const vlc = spawn(VLC_PATH, args, { stdio: "ignore" });
+
+        vlc.once("error", (error) => console.error("Failed to start VLC:", error));
+
+        let lastSave = 0;
+        trackVLC(vlc, port, password, startTime, (time, length) => {
+            if (Date.now() - lastSave > 1000 && length > 0) {
+                lastSave = Date.now();
+                updateEpisode(episode.id, { lastPlaytime: time });
+            }
+        }).then((result) => {
+            updateEpisode(episode.id, { lastPlaytime: result.finished ? 0 : result.lastTime });
+            ipcWebContentsSend("tvShowEpisodeClosed", parent.webContents, result);
+        });
+        return { success: true };
+    } catch (error) {
+        return { success: false, message: `Failed to play TV show episode: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+}
+
+export async function updateTvShowFiles(tvShowId: number): Promise<ResultResponse> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+    const episodes = getEpisodes(and(
+        eq(Episode.type, "tv"),
+        eq(Episode.mediaId, tvShowId)
+    ));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    try {
+        if (!tvShow.folder || !tvShow.root) return { success: false, message: "TV show folder or root is not set" };
+        await stat(path.join(tvShow.root, tvShow.folder));
+    } catch (error) {
+        const sources = JSON.parse(tvShow.sources || "[]");
+        sources.filter((source: any) => source.type !== "torrent")
+        updateTvShow(tvShowId, {
+            folder: null,
+            root: null,
+            sources: JSON.stringify(sources),
+            metadataRead: 0,
+        });
+        episodes.forEach((episode) => {
+            updateEpisode(episode.id, {
+                filename: null,
+                filesize: null,
+                resolution: "{}",
+                videoCodec: null,
+                audioCodecs: "[]",
+                audioLanguages: "[]",
+                subtitleLanguages: "[]",
+                subtitleFiles: "[]",
+                ohash: null,
+                lastPlaytime: null,
+            });
+        })
+        return { success: false, message: error instanceof Error ? error.message : "TV show folder not found" };
+    }
+
+    deleteEpisodes(and(
+        eq(Episode.type, "tv"),
+        eq(Episode.mediaId, tvShowId)
+    ));
+    updateTvShow(tvShowId, { metadataRead: 0 });
+
+    await addTvShowEpisodes(tvShow);
+
+    return { success: true, message: "TV show data updated successfully" };
 }

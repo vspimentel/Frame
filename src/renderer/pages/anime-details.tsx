@@ -64,11 +64,13 @@ const AnimeDetailsPage = () => {
 
     const [audioLanguage, setAudioLanguage] = useState<string>("");
     const [subtitleLanguage, setSubtitleLanguage] = useState<string>("none");
+    const [languagesAreSet, setLanguagesAreSet] = useState<boolean>(false);
 
     useEffect(() => {
         if (!anime) return;
         setSubtitleLanguage(anime.selectedSubtitleLanguage || "none");
         setAudioLanguage(anime.selectedAudioLanguage || "");
+        setLanguagesAreSet(true);
     }, [anime?.id, anime?.selectedAudioLanguage, anime?.selectedSubtitleLanguage]);
 
     const mediaInfo = useMemo(() => {
@@ -314,10 +316,10 @@ const AnimeDetailsPage = () => {
     }, [anime, playingEpisode, episodeGroups, mainEpisodes]);
 
     useEffect(() => {
-        if (!shouldPlay || !anime || isLoadingEpisodes || !episodes) return;
+        if (!shouldPlay || !anime || isLoadingEpisodes || !episodes || !languagesAreSet) return;
         setShouldPlay(false);
         if (anime.folder) handleWatchAnime();
-    }, [shouldPlay, anime, episodes, isLoadingEpisodes]);
+    }, [shouldPlay, anime, episodes, isLoadingEpisodes, languagesAreSet]);
 
     const handleOpenFolder = async () => {
         if (!anime || !anime.folder) return;
@@ -363,6 +365,52 @@ const AnimeDetailsPage = () => {
     const [openLocalReview, setOpenLocalReview] = useState(false);
     const [reviewAnilistId, setReviewAnilistId] = useState<number | null>(null);
 
+    const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
+
+    const handleEditReview = (review: Review) => {
+        setSelectedReview(review);
+        setOpenLocalReview(true);
+    };
+
+    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
+
+    const deleteReview = useDeleteLocalReview();
+
+    const handleDeleteReview = async (review: Review) => {
+        if (!review) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer !== "confirm") return;
+        try {
+            const result = await deleteReview.mutateAsync({ type: "anime", review });
+            showToast({
+                title: "Review deleted",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Could not delete review",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
+    const [openBackdropMenu, setOpenBackdropMenu] = useState(false);
+    const [openPosterMenu, setOpenPosterMenu] = useState(false);
+
+    useEffect(() => {
+        const handleScroll = () => {
+            setOpenBackdropMenu(false);
+            setOpenPosterMenu(false);
+        };
+        window.addEventListener("scroll", handleScroll, true);
+        return () => window.removeEventListener("scroll", handleScroll, true);
+    }, []);
+
+    const [openPosterSelection, setOpenPosterSelection] = useState(false);
+    const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
+
     const [openEpisodeSourceSelection, setOpenEpisodeSourceSelection] = useState(false);
     const [openExtraSelection, setOpenExtraSelection] = useState(false);
 
@@ -371,7 +419,7 @@ const AnimeDetailsPage = () => {
     const updateFiles = useUpdateAnimeFiles();
 
     const handleUpdateFiles = async () => {
-        if (!anime) return;
+        if (!anime || !anime.folder) return;
         try {
             const result = await updateFiles.mutateAsync({ animeId: anime.id });
             showToast({
@@ -413,52 +461,6 @@ const AnimeDetailsPage = () => {
     };
 
     const [openSourcesList, setOpenSourcesList] = useState(false);
-
-    const [openBackdropMenu, setOpenBackdropMenu] = useState(false);
-    const [openPosterMenu, setOpenPosterMenu] = useState(false);
-
-    useEffect(() => {
-        const handleScroll = () => {
-            setOpenBackdropMenu(false);
-            setOpenPosterMenu(false);
-        };
-        window.addEventListener("scroll", handleScroll, true);
-        return () => window.removeEventListener("scroll", handleScroll, true);
-    }, []);
-
-    const [openPosterSelection, setOpenPosterSelection] = useState(false);
-    const [openBackgroundSelection, setOpenBackgroundSelection] = useState(false);
-
-    const [selectedReview, setSelectedReview] = useState<Review | undefined>(undefined);
-
-    const handleEditReview = (review: Review) => {
-        setSelectedReview(review);
-        setOpenLocalReview(true);
-    };
-
-    const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
-
-    const deleteReview = useDeleteLocalReview();
-
-    const handleDeleteReview = async (review: Review) => {
-        if (!review) return;
-        const confirmAnswer = await confirmAsk();
-        if (confirmAnswer !== "confirm") return;
-        try {
-            const result = await deleteReview.mutateAsync({ type: "anime", review });
-            showToast({
-                title: "Review deleted",
-                message: result.message,
-                type: result.success ? "success" : "error",
-            });
-        } catch (error) {
-            showToast({
-                title: "Could not delete review",
-                message: error instanceof Error ? error.message : "An unexpected error occurred",
-                type: "error",
-            });
-        }
-    };
 
     const navigate = useNavigate();
 
@@ -576,7 +578,7 @@ const AnimeDetailsPage = () => {
                                         <CalendarDays className="mr-1.5 inline" size={14} /> {season}
                                     </span>
                                     <span className="flex items-center gap-1.5">
-                                        <MonitorPlay className="mr-1.5 inline" size={14} /> {isMovie ? "Movie" : (anime.episodes ? `${anime.episodes} episodes` : "Unknown")}
+                                        <MonitorPlay className="mr-1.5 inline" size={14} /> {isMovie ? "Movie" : (anime.episodes ? `${anime.episodes} ${anime.episodes > 1 ? "episodes" : "episode"}` : "Unknown")}
                                     </span>
                                     <span className="flex items-center gap-1.5">
                                         <Clock3 className="mr-1.5 inline" size={14} /> {isMovie ? `${anime.duration ?? 0} min` : `${anime.duration ?? 0} min / episode`}
@@ -721,12 +723,12 @@ const AnimeDetailsPage = () => {
                         )}
                     </div>
                     {isLoadingEpisodes ? (
-                        <div className="flex h-155 max-h-155 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/2.5 text-center">
+                        <div className="flex h-170 flex-col items-center justify-center gap-3 rounded-2xl border border-white/8 bg-white/2.5 text-center">
                             <LoaderCircle size={20} className="animate-spin text-cyan-100/65" />
                             <p className="text-xs text-white/45">Loading episodes...</p>
                         </div>
                     ) : hasEpisodeListMismatch ? (
-                        <div className="flex h-155 max-h-155 flex-col items-center justify-center rounded-2xl border border-white/8 bg-white/2.5 px-6 text-center">
+                        <div className="flex h-170 flex-col items-center justify-center rounded-2xl border border-white/8 bg-white/2.5 px-6 text-center">
                             <div className="mb-4 flex size-12 items-center justify-center rounded-xl border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/60">
                                 <ListVideo size={20} />
                             </div>
@@ -826,29 +828,31 @@ const AnimeDetailsPage = () => {
                                                 </span>
                                                 <div className="h-px flex-1 bg-violet-200/15" />
                                             </div>
-                                            {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                                <EpisodeCard
-                                                    key={episode.id}
-                                                    episode={episode}
-                                                    type="anime"
-                                                    media={anime}
-                                                    metadata={animeMetadata}
-                                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                                >
-                                                    <Button
-                                                        variant="ghost" size="icon"
-                                                        title="Play episode"
-                                                        onClick={() => handlePlayEpisode(episode, false)}
-                                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
-                                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                            <div className="space-y-2">
+                                                {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
+                                                    <EpisodeCard
+                                                        key={episode.id}
+                                                        episode={episode}
+                                                        type="anime"
+                                                        media={anime}
+                                                        metadata={animeMetadata}
+                                                        onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
                                                     >
-                                                        {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                                            ? <LoaderCircle size={13} className="animate-spin" />
-                                                            : <Play size={13} />
-                                                        }
-                                                    </Button>
-                                                </EpisodeCard>
-                                            ))}
+                                                        <Button
+                                                            variant="ghost" size="icon"
+                                                            title="Play episode"
+                                                            onClick={() => handlePlayEpisode(episode, false)}
+                                                            disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
+                                                            className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                                ? <LoaderCircle size={13} className="animate-spin" />
+                                                                : <Play size={13} />
+                                                            }
+                                                        </Button>
+                                                    </EpisodeCard>
+                                                ))}
+                                            </div>
                                         </div>
                                     ))
                                 ) : (
@@ -895,29 +899,31 @@ const AnimeDetailsPage = () => {
                                         </span>
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                     </div>
-                                    {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                        <EpisodeCard
-                                            key={episode.id}
-                                            episode={episode}
-                                            type="anime"
-                                            media={anime}
-                                            metadata={animeMetadata}
-                                            onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                        >
-                                            <Button
-                                                variant="ghost" size="icon"
-                                                title="Play episode"
-                                                onClick={() => handlePlayEpisode(episode, false)}
-                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
-                                                className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                    <div className="space-y-2">
+                                        {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
+                                            <EpisodeCard
+                                                key={episode.id}
+                                                episode={episode}
+                                                type="anime"
+                                                media={anime}
+                                                metadata={animeMetadata}
+                                                onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
                                             >
-                                                {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                                    ? <LoaderCircle size={13} className="animate-spin" />
-                                                    : <Play size={13} />
-                                                }
-                                            </Button>
-                                        </EpisodeCard>
-                                    ))}
+                                                <Button
+                                                    variant="ghost" size="icon"
+                                                    title="Play episode"
+                                                    onClick={() => handlePlayEpisode(episode, false)}
+                                                    disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
+                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                >
+                                                    {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                        ? <LoaderCircle size={13} className="animate-spin" />
+                                                        : <Play size={13} />
+                                                    }
+                                                </Button>
+                                            </EpisodeCard>
+                                        ))}
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -1348,7 +1354,7 @@ const AnimeDetailsPage = () => {
                     open={deleteAlertProps.open}
                     onOpenChange={deleteAlertProps.onOpenChange}
                     title="Delete review"
-                    description="This review will be permanently removed from this movie."
+                    description="This review will be permanently removed from this anime."
                     actionLabel="Delete"
                     destructive
                     onAction={deleteAlertProps.onAction}
@@ -1435,7 +1441,7 @@ const AnimeDetailsPage = () => {
                     anime={anime}
                 />
             )}
-            {openExtraSelection && anime && (
+            {openExtraSelection && (
                 <AnimeExtraSelectionModal
                     open={openExtraSelection}
                     onOpenChange={setOpenExtraSelection}

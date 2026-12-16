@@ -1,8 +1,8 @@
 import { Anime } from "../../database/schema/anime";
 import { getConfig } from "../config-service";
 import fs from "fs";
-import { getAnime as getAnimeDB, getAnimeList as getAnimeListDB, saveAnime, updateAnime, updateAnime as updateAnimeDB } from "../../database/services/anime-db-service";
-import { getEpisode, getEpisodes as getEpisodesDB, updateEpisodes } from "../../database/services/episode-db-service";
+import { getAnime, getAnimeList as getAnimeListDB, saveAnime, updateAnime } from "../../database/services/anime-db-service";
+import { getEpisode, getEpisodes, updateEpisodes } from "../../database/services/episode-db-service";
 import { and, eq } from "drizzle-orm";
 import path from "node:path";
 import { AnimeDetails, AnimeFolder } from "../../types/anime";
@@ -43,7 +43,7 @@ export async function getAnimeList(update: boolean): Promise<Anime[]> {
 }
 
 export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefined> {
-    const anime = getAnimeDB(eq(Anime.id, id));
+    const anime = getAnime(eq(Anime.id, id));
 
     if (!anime) return undefined;
 
@@ -60,7 +60,7 @@ export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefi
     const anilistExtras = anilistId ? (await readSafeCache<AnimeExtras>("anime-extras", String(anilistId))) ?? await getAnimeExtras(anilistId) : null;
 
     const recommendations: AnilistRecommendation[] = (anilistExtras?.recommendations?.slice(0, 10) ?? []).map((recommendation) => {
-        const existingAnime = getAnimeDB(eq(Anime.anilistId, recommendation.mediaRecommendation.id));
+        const existingAnime = getAnime(eq(Anime.anilistId, recommendation.mediaRecommendation.id));
         if (existingAnime) recommendation.mediaRecommendation.library_id = existingAnime.id;
         return recommendation;
     });
@@ -69,9 +69,9 @@ export async function getAnimeDetails(id: number): Promise<AnimeDetails | undefi
         anime: anime,
         myReviews: myReviews,
         episodeGroups: episodeGroups,
-        characters: anilistExtras?.characters ?? [],
-        crew: anilistExtras?.staff ?? [],
-        reviews: anilistExtras?.reviews ?? [],
+        characters: anilistExtras?.characters,
+        crew: anilistExtras?.staff,
+        reviews: anilistExtras?.reviews,
         recommendations: recommendations,
     };
 }
@@ -82,7 +82,7 @@ async function getAnimeFromFolder(): Promise<Anime[]> {
     const notFound: string[] = [];
 
     for (const folder of folders) {
-        const anime = getAnimeDB(eq(Anime.folder, folder));
+        const anime = getAnime(eq(Anime.folder, folder));
         if (anime) animeList.push(anime);
         else notFound.push(folder);
     }
@@ -357,7 +357,7 @@ export async function addAnimeEpisodes(anime: Anime): Promise<void> {
 
     try {
         saveEpisodes(episodes);
-        if (folder?.subtitleFolder) updateAnimeDB(anime.id, { subtitleFolder: folder.subtitleFolder });
+        if (folder?.subtitleFolder) updateAnime(anime.id, { subtitleFolder: folder.subtitleFolder });
     } catch (error) {
         console.error("Error saving episodes:", error);
     }
@@ -408,7 +408,7 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
         ohash: metadata?.ohash,
     });
 
-    updateAnimeDB(anime.id, {
+    updateAnime(anime.id, {
         selectedAudioLanguage: chooseLanguage(audioLanguages, preferredAudioLanguages),
         selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, preferredSubtitleLanguages),
     });
@@ -480,9 +480,9 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
 
     const animeData = anilistData ? await formatAnimeInfo(anilistData, folder?.name) : {};
 
-    if (anilistData?.countryOfOrigin && anilistData?.countryOfOrigin !== "JP") throw new Error(`Korean and Chinese cartoons are not anime. This entry will not be added to the anime library. Add it as a TV show entry instead`);
+    if (anilistData?.countryOfOrigin && anilistData?.countryOfOrigin !== "JP") throw new Error(`Korean and Chinese cartoons are not anime.`);
 
-    const sameAnime = animeData.id ? getAnimeDB(eq(Anime.anilistId, animeData.id)) : undefined;
+    const sameAnime = animeData.id ? getAnime(eq(Anime.anilistId, animeData.id)) : undefined;
 
     let newAnime: Anime | undefined;
 
@@ -492,7 +492,7 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
     } else {
         const animeDataWithPath = { ...animeData, folder: folder.name, root: folder.root };
         if (sameAnime && !sameAnime.folder) {
-            const updated = updateAnimeDB(sameAnime.id, animeDataWithPath);
+            const updated = updateAnime(sameAnime.id, animeDataWithPath);
             if (updated) return updated;
         }
 
@@ -521,20 +521,20 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
 }
 
 export async function getAnimeEpisodes(animeId: number): Promise<Episode[]> {
-    const anime = getAnimeDB(eq(Anime.id, animeId));
+    const anime = getAnime(eq(Anime.id, animeId));
 
     if (!anime) throw new Error(`Anime with ID ${animeId} not found.`);
 
-    let episodes = getEpisodesDB(eq(Episode.mediaId, anime.id));
+    let episodes = getEpisodes(eq(Episode.mediaId, anime.id));
 
     if (anime.folder && anime.format !== "MOVIE" && !anime.metadataRead && (!anime.anilistId || episodes.length === anime.episodes)) {
-        episodes = await readEpisodesMetadata(anime, episodes);
+        episodes = await readAnimeEpisodesMetadata(anime, episodes);
     }
 
     return episodes;
 }
 
-async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<Episode[]> {
+async function readAnimeEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<Episode[]> {
     const preferredAudioLanguages = getConfig().animePreferences.audioLanguage || ["eng"];
     const preferredSubtitleLanguages = getConfig().animePreferences.subtitleLanguage || ["eng"];
 
@@ -567,7 +567,7 @@ async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<
 
     updateEpisodes(updatedEpisodes);
 
-    const episodesWithMetadata = getEpisodesDB(eq(Episode.mediaId, anime.id));
+    const episodesWithMetadata = getEpisodes(eq(Episode.mediaId, anime.id));
 
     const audioLanguages = mostFrequent(episodesWithMetadata.map(ep => ep.audioLanguages || "[]"));
     const subtitleVideoLanguages = mostFrequent(episodesWithMetadata.map(ep => ep.subtitleLanguages || "[]"));
@@ -579,7 +579,7 @@ async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<
 
     const subtitleLanguages = [...new Set([...parsedSubtitleVideo, ...parsedSubtitleFile.map(file => file.language)])];
 
-    updateAnimeDB(anime.id, {
+    updateAnime(anime.id, {
         selectedAudioLanguage: chooseLanguage(parsedAudio, preferredAudioLanguages),
         selectedSubtitleLanguage: chooseLanguage(subtitleLanguages, preferredSubtitleLanguages),
         metadataRead: 1,
@@ -590,7 +590,7 @@ async function readEpisodesMetadata(anime: Anime, episodes: Episode[]): Promise<
 }
 
 export async function getLocalEpisodeFiles(animeId: number, excludeAssignedEpisodes = false): Promise<string[]> {
-    const anime = getAnimeDB(eq(Anime.id, animeId));
+    const anime = getAnime(eq(Anime.id, animeId));
 
     if (!anime) throw new Error(`Anime with ID ${animeId} not found.`);
 
@@ -603,7 +603,7 @@ export async function getLocalEpisodeFiles(animeId: number, excludeAssignedEpiso
     if (!excludeAssignedEpisodes) return folder.videoFiles;
 
     const assignedFiles = new Set(
-        getEpisodesDB(eq(Episode.mediaId, anime.id))
+        getEpisodes(eq(Episode.mediaId, anime.id))
             .map((episode) => episode.filename)
             .filter((filename): filename is string => !!filename),
     );

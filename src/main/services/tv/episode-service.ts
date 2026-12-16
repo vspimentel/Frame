@@ -3,6 +3,7 @@ import { AnimeFolder } from "../../types/anime";
 import { EpisodeFileIndex, ParsedEpisode } from "../../types/episodes";
 import { getSubtitleLanguage } from "../metadata-service";
 import { SubtitleFile } from "../../types/common";
+import { TvShowFolder } from "../../types/tv";
 
 const NOISE: RegExp[] = [
     /\[[0-9a-f]{8}\]/gi,
@@ -112,7 +113,7 @@ export function findEpisodeFile(index: EpisodeFileIndex, episodeNumber: number, 
     return index.byNumber.get(episodeNumber) ?? [];
 }
 
-export function findSubtitleFiles(index: EpisodeFileIndex, episodeNumber: number, folder: AnimeFolder, season?: number): SubtitleFile[] {
+export function findSubtitleFiles(index: EpisodeFileIndex, episodeNumber: number, folder: AnimeFolder | TvShowFolder, season?: number): SubtitleFile[] {
     if (!folder.subtitleFolder) return [];
     const results = new Set(findEpisodeFile(index, episodeNumber, season));
     const subtitleFolderPath = path.join(folder.path, folder.subtitleFolder);

@@ -7,6 +7,8 @@ import { eq } from "drizzle-orm";
 import { mediaHandlers } from "../utils/handlers";
 import { updateAnimeFiles } from "./anime";
 import { updateAnime } from "../database/services/anime-db-service";
+import { updateTvShowFiles } from "./tv";
+import { updateTvShow } from "../database/services/tv-show-db-service";
 export async function addTorrentFile(mediaId: number, type: string, sourcePath: string): Promise<ResultResponse> {
     const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
@@ -30,6 +32,7 @@ export async function addTorrentFile(mediaId: number, type: string, sourcePath: 
 
     if (type === "movie") return await updateMovieFiles(mediaId);
     else if (type === "anime") return await updateAnimeFiles(mediaId);
+    else if (type === "tv") return await updateTvShowFiles(mediaId);
     else return { success: false, message: "Invalid media type" };
 }
 
@@ -49,6 +52,7 @@ export async function addDownloadLink(mediaId: number, type: string, link: strin
 
     if (type === "movie") updateMovie(mediaId, { sources: JSON.stringify(sources) });
     else if (type === "anime") updateAnime(mediaId, { sources: JSON.stringify(sources) });
+    else if (type === "tv") updateTvShow(mediaId, { sources: JSON.stringify(sources) });
     else return { success: false, message: "Invalid media type" };
 
     return { success: true, message: "Link added successfully" };
@@ -69,6 +73,7 @@ export async function deleteSource(mediaId: number, type: string, sourceType: st
 
     if (type === "movie") updateMovie(mediaId, { sources: JSON.stringify(updatedSources) });
     else if (type === "anime") updateAnime(mediaId, { sources: JSON.stringify(updatedSources) });
+    else if (type === "tv") updateTvShow(mediaId, { sources: JSON.stringify(updatedSources) });
     else return { success: false, message: "Invalid media type" };
 
     return { success: true, message: "Source deleted successfully" };

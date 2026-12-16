@@ -10,6 +10,8 @@ import { deleteAnimeUnlisted, getAnimeUnlisted, saveAnimeUnlisted } from "../dat
 import { AnimeUnlisted } from "../database/schema/anime-unlisted";
 import { TvShow } from "../database/schema/tv-show";
 import { getTvShow, updateTvShow as updateTvShowDB } from "../database/services/tv-show-db-service";
+import { TvShowUnlisted } from "../database/schema/tv-show-unlisted";
+import { deleteTvShowUnlisted, getTvShowUnlisted, saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-service";
 
 type ResolvedMovie =
     | { source: "listed"; media: Movie }
@@ -18,6 +20,10 @@ type ResolvedMovie =
 type ResolvedAnime =
     | { source: "listed"; media: Anime }
     | { source: "unlisted"; media: AnimeUnlisted };
+
+type ResolvedTvShow =
+    | { source: "listed"; media: TvShow }
+    | { source: "unlisted"; media: TvShowUnlisted };
 
 function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
@@ -174,26 +180,84 @@ function onActivityDeletedAnime(mediaId: number, mediaApiId: number | null) {
     }
 }
 
-function findTvShow(where: (table: typeof TvShow) => SQL | undefined) {
-    return getTvShow(where(TvShow));
+function resolveTvShow(mediaId: number, mediaApiId: number | null): ResolvedTvShow | undefined {
+    const listed = getTvShow(and(
+        eq(TvShow.id, mediaId),
+        mediaApiId !== mediaId ? eq(TvShow.tmdbId, mediaApiId!) : undefined
+    ));
+
+    if (listed) return { source: "listed", media: listed };
+
+    const unlisted = getTvShowUnlisted(and(
+        eq(TvShowUnlisted.id, mediaId),
+        mediaApiId ? eq(TvShowUnlisted.tmdbId, mediaApiId) : undefined
+    ));
+
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return undefined;
+}
+
+function findOrCreateTvShow(tmdbId: number, title: string, poster_path?: string | null): ResolvedTvShow {
+    const listed = getTvShow(eq(TvShow.tmdbId, tmdbId));
+    if (listed) return { source: "listed", media: listed };
+
+
+    const unlisted = getTvShowUnlisted(eq(TvShowUnlisted.tmdbId, tmdbId));
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return {
+        source: "unlisted",
+        media: saveTvShowUnlisted({
+            tmdbId: tmdbId,
+            title: title,
+            poster: poster_path,
+        }),
+    };
+}
+
+function findTvShow(where: (table: typeof TvShow | typeof TvShowUnlisted) => SQL | undefined) {
+    const tvShow = getTvShow(where(TvShow));
+    if (!tvShow) return getTvShowUnlisted(where(TvShowUnlisted));
+    return tvShow;
 }
 
 function updateTvShow(mediaId: number, data: Partial<TvShow>) {
     updateTvShowDB(mediaId, data);
 }
 
-function onReviewSavedTvShow(mediaId: number, _mediaApiId: number | null, rating: number | null) {
-    updateTvShowDB(mediaId, { rating });
+function onReviewSavedTvShow(mediaId: number, mediaApiId: number | null, rating: number | null) {
+    const r = resolveTvShow(mediaId, mediaApiId);
+    if (r?.source === "listed") updateTvShowDB(r.media.id, { rating });
 }
 
 function onReviewDeletedTvShow(mediaId: number, mediaApiId: number | null) {
-    const reviews = getReviewsForMedia(mediaId, mediaApiId);
-    updateTvShowDB(mediaId, { rating: reviews.length > 0 ? reviews[0].rating || null : null });
+    const r = resolveTvShow(mediaId, mediaApiId);
+    if (r?.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateTvShowDB(r.media.id, { rating: null })
+        } else {
+            updateTvShowDB(r.media.id, { rating: reviews[0].rating || null })
+        }
+    };
 }
 
 function onActivityDeletedTvShow(mediaId: number, mediaApiId: number | null) {
-    onReviewDeletedTvShow(mediaId, mediaApiId);
+    const r = resolveTvShow(mediaId, mediaApiId);
+    if (!r) return;
+    if (r.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateTvShowDB(r.media.id, { rating: null })
+        } else {
+            updateTvShowDB(r.media.id, { rating: reviews[0].rating || null })
+        }
+    } else {
+        deleteTvShowUnlisted(r.media.id);
+    }
 }
+
 export const mediaHandlers = {
     movie: {
         find: findMovie,
@@ -215,14 +279,9 @@ export const mediaHandlers = {
     },
     tv: {
         find: findTvShow,
+        resolve: resolveTvShow,
         update: updateTvShow,
-        onReviewSaved: onReviewSavedTvShow,
-        onReviewDeleted: onReviewDeletedTvShow,
-        onActivityDeleted: onActivityDeletedTvShow,
-    },
-    series: {
-        find: findTvShow,
-        update: updateTvShow,
+        findOrCreate: findOrCreateTvShow,
         onReviewSaved: onReviewSavedTvShow,
         onReviewDeleted: onReviewDeletedTvShow,
         onActivityDeleted: onActivityDeletedTvShow,

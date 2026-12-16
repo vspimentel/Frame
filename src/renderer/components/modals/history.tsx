@@ -9,7 +9,7 @@ import { Calendar } from "#components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
-import { Activity, ActivityFilters, Review } from "#types/history";
+import { Activity, ActivityEpisode, ActivityFilters, Review } from "#types/history";
 import { activityIcon, activityLabel, activityTone, categoryLabel, createDescription, dateHeading } from "#utils/history";
 import { formatTime, showToast } from "#utils/common";
 import { useGetActivities } from "#hooks/services/activity/useGetActivities";
@@ -17,7 +17,6 @@ import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
 import LocalReviewModal from "./movies/local-review";
-import { Movie } from "#types/movies";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 import { calculateRating } from "#utils/details";
 import { useAskAlert } from "#hooks/common/useAskAlert";
@@ -25,6 +24,7 @@ import { Media } from "#types/common";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();
+    const [showAllEpisodes, setShowAllEpisodes] = useState(false);
 
     const ratingSystems = {
         movie: config.moviePreferences.ratingSystem,
@@ -44,6 +44,20 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
         activity.category === "anime" ? activity.anilistId : undefined;
 
     const episodeList = activity.episodes?.filter((episode) => !!episode.id);
+    const hasCollapsedEpisodes = (episodeList?.length ?? 0) > 5 && !showAllEpisodes;
+
+    const renderEpisode = (episode: ActivityEpisode, index: number, total: number) => (
+        <li key={episode.id} className="relative min-h-6 pb-1 pl-4 last:pb-0">
+            {index < total - 1 && (
+                <span className="absolute -bottom-2 left-[2.5px] top-2.75 w-px bg-cyan-100/20" />
+            )}
+            <span className="absolute left-0 top-1.25 size-1.5 rounded-full bg-cyan-100/70 ring-2 ring-zinc-900" />
+            <p className="flex min-w-0 items-baseline gap-1.5 truncate text-[11px] leading-4">
+                <span className="shrink-0 font-medium tabular-nums text-white/65">{activity.category === 'tv' && `S${episode.season}-`}{episode.number}</span>
+                <span className="truncate text-white/50" title={episode.title}>{episode.title}</span>
+            </p>
+        </li>
+    );
 
     const addEpisodeList = activity.kind === "episodes-watched" && episodeList
 
@@ -103,18 +117,23 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                 <p className="mt-1 text-[11px] text-white/45">{createDescription(activity)}</p>
                 {addEpisodeList && (
                     <ol className="mt-2 ml-0.5">
-                        {episodeList.map((episode, index) => (
-                            <li key={episode.id} className="relative min-h-6 pb-1 pl-4 last:pb-0">
-                                {index < activity.episodes!.length - 1 && (
+                        {hasCollapsedEpisodes ? (
+                            <>
+                                {episodeList!.slice(0, 2).map((episode, index) => renderEpisode(episode, index, 5))}
+                                <li className="relative min-h-6 pb-1 pl-4 flex">
                                     <span className="absolute -bottom-2 left-[2.5px] top-2.75 w-px bg-cyan-100/20" />
-                                )}
-                                <span className="absolute left-0 top-1.25 size-1.5 rounded-full bg-cyan-100/70 ring-2 ring-zinc-900" />
-                                <p className="flex min-w-0 items-baseline gap-1.5 truncate text-[11px] leading-4">
-                                    <span className="shrink-0 font-medium tabular-nums text-white/65">{episode.number}</span>
-                                    <span className="truncate text-white/50" title={episode.title}>{episode.title}</span>
-                                </p>
-                            </li>
-                        ))}
+                                    <span className="absolute left-0 top-1.25 size-1.5 rounded-full border border-cyan-100/45 bg-zinc-900 ring-2 ring-zinc-900" />
+                                    <p
+                                        onClick={() => setShowAllEpisodes(true)}
+                                        className="cursor-pointer flex min-w-0 items-baseline gap-1.5 text-cyan-100/65 truncate text-[11px] leading-4 transition-colors hover:text-cyan-50 hover:underline">
+                                        <span className="shrink-0 font-medium">{episodeList!.length - 4} episodes more</span>
+                                    </p>
+                                </li>
+                                {episodeList!.slice(-2).map((episode, index) => renderEpisode(episode, index + 3, 5))}
+                            </>
+                        ) : (
+                            episodeList?.map((episode, index) => renderEpisode(episode, index, episodeList.length))
+                        )}
                     </ol>
                 )}
                 {activity.duration &&
