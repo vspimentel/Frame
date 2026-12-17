@@ -16,7 +16,7 @@ export async function getActivities(page: number, pageSize: number, filters: str
         if (row.category === "movie") {
             media = mediaHandlers.movie.find((m) => and(
                 eq(m.id, row.mediaId),
-                row.mediaApiId !== row.mediaId ? eq(m.tmbdId, row.mediaApiId!) : undefined
+                row.mediaApiId !== row.mediaId ? eq(m.tmdbId, row.mediaApiId!) : undefined
             ));
         } else if (row.category === "anime") {
             media = mediaHandlers.anime.find((m) => and(

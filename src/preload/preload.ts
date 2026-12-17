@@ -19,28 +19,29 @@ contextBridge.exposeInMainWorld("electron", {
   getMediaCounts: () => ipcInvoke("getMediaCounts"),
 
   // Movie services
-  getMovies: (update: boolean) => ipcInvoke("getMovies", { update }),
+  getMovies: (update?: boolean) => ipcInvoke("getMovies", { update }),
   getMovieDetails: (movieId: number) => ipcInvoke("getMovieDetails", { movieId }),
-  getMovieExtraFiles: (movieId: number) => ipcInvoke("getMovieExtraFiles", { movieId }),
+  getMovieLocalFiles: (movieId: number) => ipcInvoke("getMovieLocalFiles", { movieId }),
   searchMovies: (query: string) => ipcInvoke("searchMovies", { query }),
-  getMovieImages: (tmbdId: number, type: string) => ipcInvoke("getMovieImages", { tmbdId, type }),
+  getMovieImages: (tmdbId: number, type: string) => ipcInvoke("getMovieImages", { tmdbId, type }),
   getTrendingMovies: () => ipcInvoke("getTrendingMovies"),
 
   // Anime services
-  getAnimeList: (update = false) => ipcInvoke("getAnimeList", { update }),
+  getAnimeList: (update?: boolean) => ipcInvoke("getAnimeList", { update }),
   getAnimeDetails: (animeId: number) => ipcInvoke("getAnimeDetails", { animeId }),
   getAnimeEpisodes: (animeId: number) => ipcInvoke("getAnimeEpisodes", { animeId }),
-  getAnimeImages: (tmbdId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmbdId, format, type }),
+  getAnimeImages: (tmdbId: number, format: string, type: string) => ipcInvoke("getAnimeImages", { tmdbId, format, type }),
   searchAnime: (query: string) => ipcInvoke("searchAnime", { query }),
   searchMedia: (query: string) => ipcInvoke("searchMedia", { query }),
-  getLocalEpisodeFiles: (animeId: number, excludeAssignedEpisodes = false) => ipcInvoke("getLocalEpisodeFiles", { animeId, excludeAssignedEpisodes }),
+  getLocalEpisodeFiles: (animeId: number, excludeAssigned?: boolean) => ipcInvoke("getLocalEpisodeFiles", { animeId, excludeAssigned }),
   getTrendingAnime: () => ipcInvoke("getTrendingAnime"),
 
   // TV Shows services
-  getTvShows: (update = false) => ipcInvoke("getTvShows", { update }),
+  getTvShows: (update?: boolean) => ipcInvoke("getTvShows", { update }),
   getTvShowDetails: (tvShowId: number) => ipcInvoke("getTvShowDetails", { tvShowId }),
   getTvShowLEpisodes: (tvShowId: number) => ipcInvoke("getTvShowLEpisodes", { tvShowId }),
   searchTvShows: (query: string) => ipcInvoke("searchTvShows", { query }),
+  getTvShowLocalFiles: (tvShowId: number) => ipcInvoke("getTvShowLocalFiles", { tvShowId }),
   getTvShowImages: (tmdbId: number, type: string) => ipcInvoke("getTvShowImages", { tmdbId, type }),
   getTvShowSeasons: (tmdbId: number) => ipcInvoke("getTvShowSeasons", { tmdbId }),
   getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => ipcInvoke("getTvShowEpisodes", { tmdbId, seasonNumber }),
@@ -60,18 +61,17 @@ contextBridge.exposeInMainWorld("electron", {
   importDataFromAnilist: () => ipcInvoke("importDataFromAnilist"),
 
   // Subtitles services
-  searchSubtitles: (mediaId: number, language: string) => ipcInvoke("searchSubtitles", { mediaId, language }),
+  searchSubtitles: (mediaId: number, type: string, language: string) => ipcInvoke("searchSubtitles", { mediaId, type, language }),
 
   // Activity services
   getActivities: (page: number, pageSize: number, filters: string) => ipcInvoke("getActivities", { page, pageSize, filters }),
 
   // Movie actions
   playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => ipcInvoke("playMovie", { movieId, subtitleLanguage, audioLanguage, continuePlaying }),
-  changeMovie: (movieId: number, tmbdId: number) => ipcInvoke("changeMovie", { movieId, tmbdId }),
+  changeMovie: (movieId: number, tmdbId: number) => ipcInvoke("changeMovie", { movieId, tmdbId }),
   changeMovieImage: (movieId: number, imagePath: string, type: string) => ipcInvoke("changeMovieImage", { movieId, imagePath, type }),
   selectLocalMovieImage: (movieId: number, image: File, type: string) => ipcInvoke("selectLocalMovieImage", { movieId, sourcePath: webUtils.getPathForFile(image), type }),
   updateMovieFiles: (movieId: number) => ipcInvoke("updateMovieFiles", { movieId }),
-  calculateMovieHash: (movieId: number) => ipcInvoke("calculateMovieHash", { movieId: movieId }),
   addMovieManually: (tmdbId: number, folderPath?: string) => ipcInvoke("addMovieManually", { tmdbId, folderPath }),
   addMovieFolder: (movieId: number, folderPath: string) => ipcInvoke("addMovieFolder", { movieId, folderPath }),
   removeMovieEntry: (movieId: number) => ipcInvoke("removeMovieEntry", { movieId }),
@@ -105,6 +105,7 @@ contextBridge.exposeInMainWorld("electron", {
   removeTvShowEntry: (tvShowId: number) => ipcInvoke("removeTvShowEntry", { tvShowId }),
   markTvShowEpisodeAsWatched: (episodeId: number, tracking: boolean) => ipcInvoke("markTvShowEpisodeAsWatched", { episodeId, tracking }),
   resetTvShowProgress: (tvShowId: number, season: number, episode: number) => ipcInvoke("resetTvShowProgress", { tvShowId, season, episode }),
+  createTvShowEpisodeGroup: (tvShowId: number, data: string) => ipcInvoke("createTvShowEpisodeGroup", { tvShowId, data }),
   playTvShowEpisode: (episodeId: number, audio: string, subtitle: string, continuePlaying: boolean) => ipcInvoke("playTvShowEpisode", { episodeId, audio, subtitle, continuePlaying }),
   markTvEpisodeWatched: (episodeId: number) => ipcInvoke("markTvEpisodeWatched", { episodeId }),
   updateTvShowFiles: (tvShowId: number) => ipcInvoke("updateTvShowFiles", { tvShowId }),
@@ -116,6 +117,7 @@ contextBridge.exposeInMainWorld("electron", {
   deleteEpisode: (episodeId: number) => ipcInvoke("deleteEpisode", { episodeId }),
 
   // Subtitles actions
+  calculateHash: (mediaId: number, type: string) => ipcInvoke("calculateHash", { mediaId, type }),
   addSubtitleFile: (mediaId: number, type: string, file: File) => ipcInvoke("addSubtitleFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
   testSubtitle: (mediaId: number, type: string, subtitleFileId: number) => ipcInvoke("testSubtitle", { mediaId, type, subtitleFileId }),
   saveSubtitleFile: (mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string) => ipcInvoke("saveSubtitleFile", { mediaId, type, subtitleFileId, subtitleFileName }),

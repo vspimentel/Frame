@@ -6,7 +6,7 @@ import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { useGetAnimeDetails } from "#hooks/services/anime/useGetAnimeDetails";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { formatDate, formatDateShort, formatMinutes, formatSeconds, safeParse, showToast } from "#utils/common";
 import DOMPurify from "dompurify";
@@ -29,13 +29,13 @@ import { Episode, Resolution } from "#types/common";
 import SourcesListModal from "#components/modals/movies/sources-list";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
-import AnimeExtraSelectionModal from "#components/modals/anime/anime-extra-selection";
 import EpisodeCard from "#components/tv/episode-card";
 import { useAddAnimeFolder } from "#hooks/actions/anime/useAddAnimeFolder";
-import LocalReviewModal from "#components/modals/movies/local-review";
+import LocalReviewModal from "#components/modals/local-review";
 import { Review } from "#types/history";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 import { useResetAnimeProgress } from "#hooks/actions/anime/useResetAnimeProgress";
+import AnimeExtrasSelectionModal from "#components/modals/anime/extras-selection";
 
 const AnimeDetailsPage = () => {
     const { config } = useAppContext();
@@ -185,14 +185,17 @@ const AnimeDetailsPage = () => {
 
             if (answer === "mark-watched") {
                 const scope = group ? group.episodes : mainEpisodes;
-                const ids = scope
-                    .filter(ep => (ep.number ?? 0) > watched && (ep.number ?? 0) < number)
+                const ids = [...scope]
+                    .filter(ep => ep.number != null && ep.number > watched && ep.number < number)
+                    .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
                     .map(ep => ep.id);
 
-                const ok = await handleMarkEpisodesAsWatched(ids, true);
-                if (!ok) {
-                    setPlayingEpisode(null);
-                    return;
+                if (ids.length > 0) {
+                    const ok = await handleMarkEpisodesAsWatched(ids, true);
+                    if (!ok) {
+                        setPlayingEpisode(null);
+                        return;
+                    }
                 }
             } else if (answer === "reset-progress") {
                 await resetAnimeProgress({ animeId: anime.id, episode: number, groupId: episode.groupId || 0 });
@@ -219,13 +222,64 @@ const AnimeDetailsPage = () => {
         }
     };
 
+    const { ask: markWatchedAsk, alertProps: markWatchedAlertProps } = useAskAlert("mark-watched");
+    const { ask: resetProgressAsk, alertProps: resetProgressAlertProps } = useAskAlert("reset-progress");
+
+    const handleChangeProgress = async (episode: Episode) => {
+        if (!anime || !episodes) return;
+
+        try {
+            if (isMovie) return;
+
+            if (episode.number == null) {
+                showToast({
+                    title: "Episode has no number",
+                    message: "Set an episode number before changing your progress.",
+                    type: "error",
+                });
+                return;
+            }
+
+            const number = episode.number;
+            const group = episode.groupId ? episodeGroups.find(g => g.id === episode.groupId) : null;
+            const watched = group ? group.episodesWatched : anime.episodesWatched;
+
+            if (number === watched) return;
+
+            if (number > watched) {
+                const answer = await markWatchedAsk();
+                if (answer !== "mark-watched") return;
+
+                const scope = group ? group.episodes : mainEpisodes;
+                const ids = [...scope]
+                    .filter(ep => ep.number != null && ep.number > watched && ep.number <= number)
+                    .sort((a, b) => (a.number ?? 0) - (b.number ?? 0))
+                    .map(ep => ep.id);
+
+                if (ids.length === 0) return;
+
+                await handleMarkEpisodesAsWatched(ids, true);
+            } else {
+                const answer = await resetProgressAsk();
+                if (answer !== "reset-progress") return;
+
+                await resetAnimeProgress({ animeId: anime.id, episode: number, groupId: episode.groupId || 0 });
+            }
+        } catch (error) {
+            showToast({
+                title: "Error changing progress",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
     const handleWatchAnime = async () => {
         if (!anime || !episodes || !episodes.length || playingEpisode) return;
 
         const episodeToPlay = isMovie
             ? movieEpisode
-            : mainEpisodes.find(ep => ep.number === anime.episodesWatched + 1 && !!ep.filename)
-            ?? mainEpisodes.find(ep => !!ep.filename);
+            : mainEpisodes.find(ep => ep.number === anime.episodesWatched + 1 && !!ep.filename) ?? mainEpisodes.find(ep => !!ep.filename);
 
         if (!episodeToPlay) {
             showToast({
@@ -829,29 +883,49 @@ const AnimeDetailsPage = () => {
                                                 <div className="h-px flex-1 bg-violet-200/15" />
                                             </div>
                                             <div className="space-y-2">
-                                                {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                                    <EpisodeCard
-                                                        key={episode.id}
-                                                        episode={episode}
-                                                        type="anime"
-                                                        media={anime}
-                                                        metadata={animeMetadata}
-                                                        onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                                    >
-                                                        <Button
-                                                            variant="ghost" size="icon"
-                                                            title="Play episode"
-                                                            onClick={() => handlePlayEpisode(episode, false)}
-                                                            disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
-                                                            className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                        >
-                                                            {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                                                ? <LoaderCircle size={13} className="animate-spin" />
-                                                                : <Play size={13} />
+                                                {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => {
+                                                    const number = episode.number ?? 0;
+                                                    const watched = group.episodesWatched;
+                                                    return (
+                                                        <EpisodeCard
+                                                            key={episode.id}
+                                                            episode={episode}
+                                                            type="anime"
+                                                            media={anime}
+                                                            metadata={animeMetadata}
+                                                            onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                                            playButton={
+                                                                <Button
+                                                                    variant="ghost" size="icon"
+                                                                    title="Play episode"
+                                                                    onClick={() => handlePlayEpisode(episode, false)}
+                                                                    disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
+                                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                                >
+                                                                    {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                                        ? <LoaderCircle size={13} className="animate-spin" />
+                                                                        : <Play size={13} />
+                                                                    }
+                                                                </Button>
                                                             }
-                                                        </Button>
-                                                    </EpisodeCard>
-                                                ))}
+                                                            progressOption={
+                                                                <>
+                                                                    {number !== watched && (
+                                                                        <>
+                                                                            <ContextMenuSeparator className="bg-white/10" />
+                                                                            <ContextMenuItem
+                                                                                className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                                                                onClick={() => handleChangeProgress(episode)}
+                                                                            >
+                                                                                {number < watched ? "Reset progress" : "Mark as watched"}
+                                                                            </ContextMenuItem>
+                                                                        </>
+                                                                    )}
+                                                                </>
+                                                            }
+                                                        />
+                                                    )
+                                                })}
                                             </div>
                                         </div>
                                     ))
@@ -866,30 +940,49 @@ const AnimeDetailsPage = () => {
                         </div>
                     ) : (
                         <div className="soft-scrollbar max-h-170 space-y-2 overflow-y-auto pr-1">
-                            {episodes && mainEpisodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                <EpisodeCard
-                                    key={episode.id}
-                                    episode={episode}
-                                    type="anime"
-                                    media={anime}
-                                    metadata={animeMetadata}
-                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                >
-                                    <Button
-                                        variant="ghost" size="icon"
-                                        title="Play episode"
-                                        onClick={() => handlePlayEpisode(episode, false)}
-                                        disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
-                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                    >
-                                        {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                            ? <LoaderCircle size={13} className="animate-spin" />
-                                            : <Play size={13} />
+                            {episodes && mainEpisodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => {
+                                const number = episode.number ?? 0;
+                                const watched = anime.episodesWatched;
+                                return (
+                                    <EpisodeCard
+                                        key={episode.id}
+                                        episode={episode}
+                                        type="anime"
+                                        media={anime}
+                                        metadata={animeMetadata}
+                                        onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                        playButton={
+                                            <Button
+                                                variant="ghost" size="icon"
+                                                title="Play episode"
+                                                onClick={() => handlePlayEpisode(episode, false)}
+                                                disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
+                                                className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                            >
+                                                {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                    ? <LoaderCircle size={13} className="animate-spin" />
+                                                    : <Play size={13} />
+                                                }
+                                            </Button>
                                         }
-                                    </Button>
-                                </EpisodeCard>
-                            ))}
-
+                                        progressOption={
+                                            <>
+                                                {number !== watched && (
+                                                    <>
+                                                        <ContextMenuSeparator className="bg-white/10" />
+                                                        <ContextMenuItem
+                                                            className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                                            onClick={() => handleChangeProgress(episode)}
+                                                        >
+                                                            {number < watched ? "Reset progress" : "Mark as watched"}
+                                                        </ContextMenuItem>
+                                                    </>
+                                                )}
+                                            </>
+                                        }
+                                    />
+                                )
+                            })}
                             {episodeGroups.map((group) => (
                                 <div key={group.id}>
                                     <div className="flex items-center gap-3 py-2">
@@ -900,29 +993,49 @@ const AnimeDetailsPage = () => {
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                     </div>
                                     <div className="space-y-2">
-                                        {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                            <EpisodeCard
-                                                key={episode.id}
-                                                episode={episode}
-                                                type="anime"
-                                                media={anime}
-                                                metadata={animeMetadata}
-                                                onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                            >
-                                                <Button
-                                                    variant="ghost" size="icon"
-                                                    title="Play episode"
-                                                    onClick={() => handlePlayEpisode(episode, false)}
-                                                    disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
-                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                >
-                                                    {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                                        ? <LoaderCircle size={13} className="animate-spin" />
-                                                        : <Play size={13} />
+                                        {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => {
+                                            const number = episode.number ?? 0;
+                                            const watched = group.episodesWatched;
+                                            return (
+                                                <EpisodeCard
+                                                    key={episode.id}
+                                                    episode={episode}
+                                                    type="anime"
+                                                    media={anime}
+                                                    metadata={animeMetadata}
+                                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                                    playButton={
+                                                        <Button
+                                                            variant="ghost" size="icon"
+                                                            title="Play episode"
+                                                            onClick={() => handlePlayEpisode(episode, false)}
+                                                            disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingAnimeProgress}
+                                                            className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                                ? <LoaderCircle size={13} className="animate-spin" />
+                                                                : <Play size={13} />
+                                                            }
+                                                        </Button>
                                                     }
-                                                </Button>
-                                            </EpisodeCard>
-                                        ))}
+                                                    progressOption={
+                                                        <>
+                                                            {number !== watched && (
+                                                                <>
+                                                                    <ContextMenuSeparator className="bg-white/10" />
+                                                                    <ContextMenuItem
+                                                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                                                        onClick={() => handleChangeProgress(episode)}
+                                                                    >
+                                                                        {number < watched ? "Reset progress" : "Mark as watched"}
+                                                                    </ContextMenuItem>
+                                                                </>
+                                                            )}
+                                                        </>
+                                                    }
+                                                />
+                                            )
+                                        })}
                                     </div>
                                 </div>
                             ))}
@@ -1392,7 +1505,6 @@ const AnimeDetailsPage = () => {
                     }}
                 />
             )}
-
             {resetAlertProps.open && (
                 <ConfirmationAlert
                     open={resetAlertProps.open}
@@ -1408,6 +1520,30 @@ const AnimeDetailsPage = () => {
                         onSelect: () => {
                             resetAlertProps.onSecondaryAction();
                         }
+                    }}
+                />
+            )}
+            {markWatchedAlertProps.open && (
+                <ConfirmationAlert
+                    open={markWatchedAlertProps.open}
+                    onOpenChange={(open) => { if (!open) markWatchedAlertProps.onOpenChange(false); }}
+                    title="Marking episode as watched"
+                    description="You didn't finish the previous episodes. This will mark all previous episodes as watched."
+                    actionLabel="Mark as watched"
+                    onAction={() => {
+                        trackingAlertProps.onAction()
+                    }}
+                />
+            )}
+            {resetProgressAlertProps.open && (
+                <ConfirmationAlert
+                    open={resetProgressAlertProps.open}
+                    onOpenChange={(open) => { if (!open) resetProgressAlertProps.onOpenChange(false); }}
+                    title="Resetting episode progress"
+                    description="Do you want to reset the series progress to this episode?"
+                    actionLabel="Reset progress"
+                    onAction={() => {
+                        resetProgressAlertProps.onAction()
                     }}
                 />
             )}
@@ -1442,7 +1578,7 @@ const AnimeDetailsPage = () => {
                 />
             )}
             {openExtraSelection && (
-                <AnimeExtraSelectionModal
+                <AnimeExtrasSelectionModal
                     open={openExtraSelection}
                     onOpenChange={setOpenExtraSelection}
                     anime={anime}

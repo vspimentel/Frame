@@ -1,12 +1,11 @@
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
-import { group } from "node:console";
-import { EpisodeGroup } from "./episode-groups";
 
 export const Episode = sqliteTable("episodes", {
     id: integer("id").primaryKey({ autoIncrement: true }),
     mediaId: integer("media_id").notNull(),
     type: text("type").notNull(),
     filename: text("filename"),
+    tmdbId: integer("tmdb_id"),
     filesize: integer("filesize"),
     resolution: text("resolution").default("{}"),
     videoCodec: text("video_codec"),

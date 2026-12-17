@@ -232,7 +232,9 @@ export async function getFramePreview(mediaId: number, type: string, seconds: nu
 
     const media: MediaListed | null = handler.find((m) => eq(m.id, mediaId));
 
-    if (!media || !media.folder) throw new Error(`Media with ID ${mediaId} not found or has no folder`);
+    if (!media) throw new Error(`Media with ID ${mediaId} not found`);
+
+    if (!media.folder) return null;
 
     const filename = episodeId
         ? getEpisode(and(

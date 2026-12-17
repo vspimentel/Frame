@@ -62,7 +62,7 @@ const sourceTabs: { id: string; label: string; icon: LucideIcon }[] = [
     { id: "files", label: "Local files", icon: FolderOpen },
 ];
 
-const AnimeExtraSelectionModal = ({ open, onOpenChange, anime }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime }) => {
+const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolean; onOpenChange: (open: boolean) => void; anime: Anime }) => {
     const [anilistId, setAnilistId] = useState<number | null>(null);
     const [anilistEpisodes, setAnilistEpisodes] = useState<number | null>(null);
     const [sectionTitle, setSectionTitle] = useState<string>("");
@@ -413,4 +413,4 @@ const AnimeExtraSelectionModal = ({ open, onOpenChange, anime }: { open: boolean
     );
 };
 
-export default AnimeExtraSelectionModal;
+export default AnimeExtrasSelectionModal;

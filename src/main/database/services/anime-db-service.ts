@@ -28,7 +28,7 @@ export function saveAnime(input: NewAnime): Anime {
     return result;
 }
 
-export function updateAnime(id: number, input: Partial<NewAnime>): Anime | undefined {
+export function updateAnime(id: number, input: Partial<NewAnime>): Anime {
     const result = db()
         .update(Anime)
         .set(input)

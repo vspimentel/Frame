@@ -16,7 +16,7 @@ import { useGetActivities } from "#hooks/services/activity/useGetActivities";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
-import LocalReviewModal from "./movies/local-review";
+import LocalReviewModal from "./local-review";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 import { calculateRating } from "#utils/details";
 import { useAskAlert } from "#hooks/common/useAskAlert";

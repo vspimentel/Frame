@@ -382,6 +382,7 @@ async function formatTMDBEpisodes(anime: Anime, episodes: TMDBEpisode[], addFile
 
         return {
             mediaId: anime.id,
+            tmdbId: episode.id,
             type: "anime",
             filename: episodeFile,
             subtitleFiles: JSON.stringify(subtitleFiles),

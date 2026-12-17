@@ -8,9 +8,10 @@ import { getLanguageName, showToast, } from "#utils/common";
 import { LANGUAGE_OS_CODES, OS_CODES_NAMES } from "#utils/constants";
 import { usSaveSubtitleFile } from "#hooks/actions/subtitles/useSaveSubtitleFile";
 import { useAppContext } from "#hooks/common/usePageContext";
-import { Media } from "#types/common";
+import { Episode } from "#types/common";
+import { Movie } from "#types/movies";
 
-const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Media; type: string; onClose: () => void }) => {
+const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Movie | Episode; type: string; onClose: () => void }) => {
     const { config } = useAppContext();
 
     const preferences = config?.moviePreferences.subtitleLanguage || ["en"];
@@ -28,7 +29,7 @@ const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { op
 
     const [selectedLanguage, setSelectedLanguage] = useState<string>(languageItems[0]?.value ?? "en");
 
-    const { data: subtitlesResult, isLoading, error } = useSearchSubtitles(media.id, selectedLanguage);
+    const { data: subtitlesResult, isLoading, error } = useSearchSubtitles(media.id, type, selectedLanguage);
 
     const subtitles = useMemo(() => {
         return subtitlesResult?.data

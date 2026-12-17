@@ -1,17 +1,19 @@
 import { Episode, Media, MediaMetadata } from "#types/common";
 import { formatDateShort, formatMinutes, formatSeconds, showToast } from "#utils/common";
-import { Clock3, FilePlus2, Image, Play, Trash2, Video } from "lucide-react";
+import { Clock3, FilePlus2, Image, LoaderCircle, Play, Subtitles, Trash2, Video } from "lucide-react";
 import EpisodeStreamMetadata from "./episode-metadata";
 import { Button } from "#components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useDeleteEpisodeFile } from "#hooks/actions/tv/useDeleteEpisodeFile";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useChangeEpisodeFile } from "#hooks/actions/tv/useChangeEpisodeFile";
 import { useDeleteEpisode } from "#hooks/actions/tv/useDeleteEpisode";
+import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
+import { useCalculateHash } from "#hooks/actions/subtitles/useCalculateHash";
 
-const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metadata }: { episode: Episode; media: Media, type: string, children: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, }) => {
+const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumbnailSelect, metadata }: { episode: Episode; media: Media, type: string, playButton: React.ReactNode, progressOption?: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, }) => {
     const thumbnail = episode.thumbnail || media.backdrop;
     const duration = formatMinutes(episode.duration ?? 0);
     const episodeNumber = episode.number ?? 0;
@@ -86,9 +88,53 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
         }
     }
 
+    const [openSubtitleSearch, setOpenSubtitleSearch] = useState(false);
+    const [openContextMenu, setOpenContextMenu] = useState(false);
+    const subtitleSearchRequested = useRef(false);
+    const { mutateAsync: calculateHash, isPending: isCalculatingHash } = useCalculateHash();
+
+    const handleSearchSubtitles = async () => {
+        if (!episode) return;
+        if (!episode.ohash) {
+            try {
+                const result = await calculateHash({ mediaId: episode.id, type: "episode" });
+                if (!result.success) {
+                    showToast({
+                        title: "Error calculating hash",
+                        message: result.message,
+                        type: "error",
+                    });
+                    return;
+                }
+            } catch (error) {
+                showToast({
+                    title: "Could not calculate hash",
+                    message: error instanceof Error ? error.message : "An unexpected error occurred",
+                    type: "error",
+                });
+                return;
+            }
+        }
+        setOpenSubtitleSearch(true);
+    };
+
+    const handleSubtitleSearchClick = async (event: React.MouseEvent) => {
+        event.preventDefault();
+        subtitleSearchRequested.current = true;
+        try {
+            await handleSearchSubtitles();
+        } finally {
+            subtitleSearchRequested.current = false;
+            setOpenContextMenu(false);
+        }
+    };
+
     return (
         <>
-            <ContextMenu>
+            <ContextMenu
+                open={openContextMenu}
+                onOpenChange={(open) => { if (open || !subtitleSearchRequested.current) setOpenContextMenu(open) }}
+            >
                 <ContextMenuTrigger className="block w-full rounded-xl text-left">
                     <article className="flex items-center gap-3 rounded-xl border border-white/8 bg-black/15 p-3 transition hover:border-white/15 hover:bg-white/4">
                         <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg">
@@ -125,7 +171,7 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                             </div>
                         </div>
                         {episode.filename ? (
-                            <>{children}</>
+                            <>{playButton}</>
                         ) : (
                             <>
                                 <input
@@ -160,8 +206,29 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                     >
                         <Image size={14} /> Change thumbnail image
                     </ContextMenuItem>
+                    {progressOption && (
+                        <>
+                            {progressOption}
+                        </>
+                    )}
                     {media.folder && (
                         <>
+                            {episode.tmdbId && (
+                                <>
+                                    <ContextMenuSeparator className="bg-white/10" />
+                                    <ContextMenuItem
+                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                        disabled={isCalculatingHash}
+                                        onClick={handleSubtitleSearchClick}
+                                    >
+                                        {isCalculatingHash
+                                            ? <LoaderCircle size={14} className="animate-spin" />
+                                            : <Subtitles size={14} />
+                                        }
+                                        {isCalculatingHash ? "Calculating hash..." : "Search subtitles"}
+                                    </ContextMenuItem>
+                                </>
+                            )}
                             <ContextMenuSeparator className="bg-white/10" />
                             <ContextMenuItem
                                 onClick={() => fileInputRef.current?.click()}
@@ -210,6 +277,15 @@ const EpisodeCard = ({ episode, media, type, children, onThumbnailSelect, metada
                     actionLabel="Remove"
                     destructive
                     onAction={deleteEpisodeAlertProps.onAction}
+                />
+            )}
+            {openSubtitleSearch && (
+                <SubtitlesSearchModal
+                    open={openSubtitleSearch}
+                    onOpenChange={setOpenSubtitleSearch}
+                    media={episode}
+                    type="episode"
+                    onClose={() => setOpenSubtitleSearch(false)}
                 />
             )}
         </>

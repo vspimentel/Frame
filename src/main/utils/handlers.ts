@@ -28,14 +28,14 @@ type ResolvedTvShow =
 function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
         eq(Movie.id, mediaId),
-        mediaApiId !== mediaId ? eq(Movie.tmbdId, mediaApiId!) : undefined
+        mediaApiId !== mediaId ? eq(Movie.tmdbId, mediaApiId!) : undefined
     ));
 
     if (listed) return { source: "listed", media: listed };
 
     const unlisted = getMovieUnlisted(and(
         eq(MovieUnlisted.id, mediaId),
-        mediaApiId ? eq(MovieUnlisted.tmbdId, mediaApiId) : undefined
+        mediaApiId ? eq(MovieUnlisted.tmdbId, mediaApiId) : undefined
     ));
 
     if (unlisted) return { source: "unlisted", media: unlisted };
@@ -44,16 +44,16 @@ function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie
 }
 
 function findOrCreateMovie(tmdbId: number, title: string, poster_path?: string | null): ResolvedMovie {
-    const listed = getMovie(eq(Movie.tmbdId, tmdbId));
+    const listed = getMovie(eq(Movie.tmdbId, tmdbId));
     if (listed) return { source: "listed", media: listed };
 
-    const unlisted = getMovieUnlisted(eq(MovieUnlisted.tmbdId, tmdbId));
+    const unlisted = getMovieUnlisted(eq(MovieUnlisted.tmdbId, tmdbId));
     if (unlisted) return { source: "unlisted", media: unlisted };
 
     return {
         source: "unlisted",
         media: saveMovieUnlisted({
-            tmbdId: tmdbId,
+            tmdbId: tmdbId,
             title: title,
             poster: poster_path,
         }),

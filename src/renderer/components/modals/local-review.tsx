@@ -17,24 +17,19 @@ import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalRevie
 import { Activity, Review } from "#types/history";
 import { calculateRating, convertRating } from "#utils/details";
 import { Media } from "#types/common";
-
-
-
-
-
 export default function LocalReviewModal({ open, onOpenChange, media, type, review, activity, reviewForId, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Media; type: string, review?: Review; activity?: Activity; reviewForId?: number; onClose: () => void }) {
     const { config } = useAppContext();
 
     const ratingSystems = {
         movie: config.moviePreferences.ratingSystem,
         anime: config.animePreferences.ratingSystem,
-        series: config.tvPreferences?.ratingSystem,
+        tv: config.tvPreferences?.ratingSystem,
     }
 
     const mediaApiIds = {
-        movie: media.tmbdId,
+        movie: media.tmdbId,
         anime: media.anilistId,
-        series: media.tmdbId,
+        tv: media.tmdbId,
     }
 
     const [reviewForm, setReviewForm] = useState({

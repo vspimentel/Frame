@@ -17,7 +17,7 @@ export type Movie = {
   lastWatched: string | null;
   ohash: string | null;
   rating: number | null;
-  tmbdId: number | null;
+  tmdbId: number | null;
   title: string | null;
   originalTitle: string | null;
   originalLanguage: string | null;
@@ -37,7 +37,7 @@ export type Movie = {
 export type MovieUnlisted = {
   id: number;
   title: string | null;
-  tmbdId: number | null;
+  tmdbId: number | null;
   poster: string | null;
 }
 

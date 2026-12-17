@@ -32,7 +32,7 @@ import { getActivities, updateActivity } from "../../database/services/activity-
 import { getEpisodeGroups } from "../../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../../database/schema/episode-groups";
 import { APP_STATUS, getAnilistEntry } from "./anilist-auth-service";
-export async function getAnimeList(update: boolean): Promise<Anime[]> {
+export async function getAnimeList(update?: boolean): Promise<Anime[]> {
     const TMDB_KEY = getConfig().tmdbApiKey;
 
     if (!TMDB_KEY) return getAnimeListDB();
@@ -344,6 +344,7 @@ export async function addAnimeEpisodes(anime: Anime): Promise<void> {
         return {
             mediaId: anime.id,
             type: "anime",
+            tmdbId: episode.id,
             filename: episodeFile,
             subtitleFiles: JSON.stringify(subtitleFiles),
             title: episode.name,
@@ -398,6 +399,7 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
         filename: folder ? folder.videoFiles[0] : undefined,
         title: anime.title,
         number: 1,
+        tmdbId: anime.tmdbId,
         filesize: metadata?.filesize,
         resolution: JSON.stringify(metadata?.resolution || {}),
         videoCodec: metadata?.videoCodec,
@@ -509,12 +511,14 @@ export async function addAnime(folderPath?: string, anilistData?: AnilistMedia):
     if (newAnime.anilistId) {
         await updateActivities(newAnime);
         const entry = await getAnilistEntry(newAnime.anilistId);
-        if (entry) updateAnime(newAnime.id, {
-            rating: entry?.score,
-            status: entry?.status ? APP_STATUS[entry?.status] : null,
-            episodesWatched: entry?.progress,
-            repeated: entry?.repeat,
-        });
+        if (entry) {
+            newAnime = updateAnime(newAnime.id, {
+                rating: entry?.score,
+                status: entry?.status ? APP_STATUS[entry?.status] : null,
+                episodesWatched: entry?.progress,
+                repeated: entry?.repeat,
+            });
+        }
     }
 
     return newAnime;

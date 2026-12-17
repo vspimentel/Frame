@@ -19,6 +19,9 @@ export function useDeleteActivity() {
             } else if (type === "anime") {
                 await queryClient.invalidateQueries({ queryKey: ["animeDetails", activity.media.id] });
                 await queryClient.invalidateQueries({ queryKey: ["animeList"] });
+            } else if (type === "tv") {
+                await queryClient.invalidateQueries({ queryKey: ["tvShowDetails", activity.media.id] });
+                await queryClient.invalidateQueries({ queryKey: ["tvShows"] });
             }
             await queryClient.invalidateQueries({ queryKey: ["activities"] });
         }

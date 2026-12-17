@@ -17,6 +17,16 @@ export function usSaveSubtitleFile() {
                     queryClient.invalidateQueries({ queryKey: ["movies"] }),
                     queryClient.invalidateQueries({ queryKey: ["movieDetails", mediaId] }),
                 ]);
+            } else if (type === "anime") {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["animeList"] }),
+                    queryClient.invalidateQueries({ queryKey: ["animeDetails", mediaId] }),
+                ]);
+            } else if (type === "tv") {
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["tvShows"] }),
+                    queryClient.invalidateQueries({ queryKey: ["tvShowDetails", mediaId] }),
+                ]);
             }
         }
     });

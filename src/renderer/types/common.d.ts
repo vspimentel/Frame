@@ -70,6 +70,7 @@ export type Episode = {
     id: number;
     mediaId: number;
     type: string,
+    tmdbId: number | null,
     filename: string | null,
     filesize: number | null,
     resolution: string | null,

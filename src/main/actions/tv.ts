@@ -1,15 +1,15 @@
 import { and, eq, lte } from "drizzle-orm";
 import { getVideoMetadata, saveFrame } from "../services/metadata-service";
-import { MediaListed, ResultResponse } from "../types/common";
+import { MediaListed, ResultResponse, VideoMetadata } from "../types/common";
 import { mediaHandlers } from "../utils/handlers";
-import { deleteEpisode as deleteEpisodeDB, deleteEpisodes, getEpisode, getEpisodes, updateEpisode } from "../database/services/episode-db-service";
-import { Episode } from "../database/schema/episodes";
+import { deleteEpisode as deleteEpisodeDB, deleteEpisodes, getEpisode, getEpisodes, saveEpisodes, updateEpisode } from "../database/services/episode-db-service";
+import { Episode, NewEpisode } from "../database/schema/episodes";
 import path from "node:path";
 import { copyFile, stat } from "node:fs/promises";
 import { cacheRoot } from "../services/cache-service";
 import { getImage, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } from "../utils/constants";
-import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, updateEpisodeGroup } from "../database/services/episode-group-db-service";
+import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, saveEpisodeGroup, updateEpisodeGroup } from "../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../database/schema/episode-groups";
 import { TvShow } from "../database/schema/tv-show";
 import { deleteTvShow, getTvShow, updateTvShow } from "../database/services/tv-show-db-service";
@@ -26,6 +26,8 @@ import { Activity } from "../database/schema/activity";
 import { getActivities, getLastActivity, saveActivity, updateActivity } from "../database/services/activity-db-service";
 import { saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-service";
 import { updateReview } from "../database/services/review-db-service";
+import { GroupData, LocalEpisode, SourceLocalData } from "../types/episodes";
+import { TvShowFolder } from "../types/tv";
 
 const MERGE_TIME = 3600 * 12;
 
@@ -611,4 +613,71 @@ export async function updateTvShowFiles(tvShowId: number): Promise<ResultRespons
     await addTvShowEpisodes(tvShow);
 
     return { success: true, message: "TV show data updated successfully" };
+}
+
+async function formatLocalEpisodeFiles(tvShow: TvShow, episodes: LocalEpisode[]): Promise<NewEpisode[]> {
+    let folder: TvShowFolder | undefined;
+
+    if (tvShow.folder && tvShow.root) folder = formatTvShowFolder(tvShow.folder, tvShow.root);
+
+    if (!folder) throw new Error("Invalid TV show folder: it must exist and contain video files.");
+
+    const newEpisodes = await Promise.all(episodes.map(async (episode) => {
+        let metadata: VideoMetadata | undefined;
+
+        try { metadata = await getVideoMetadata(folder.path, episode.file) }
+        catch (error) { console.error(`Failed to read metadata for episode "${episode.file}" of movie "${tvShow.title || tvShow.folder}":`, error); }
+
+        return {
+            mediaId: tvShow.id,
+            type: "tv",
+            filename: episode.file,
+            title: episode.title,
+            number: episode.number,
+            duration: metadata?.duration ? metadata.duration / 60 : undefined,
+            filesize: metadata?.filesize,
+            resolution: JSON.stringify(metadata?.resolution || {}),
+            videoCodec: metadata?.videoCodec,
+            audioCodecs: JSON.stringify(metadata?.audioCodecs || []),
+            audioLanguages: JSON.stringify(metadata?.audioLanguages || []),
+            subtitleLanguages: JSON.stringify(metadata?.subtitleLanguages || []),
+            ohash: metadata?.ohash,
+        }
+    }));
+
+    return newEpisodes;
+}
+
+export async function createTvShowEpisodeGroup(tvShowId: number, data: string): Promise<ResultResponse> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
+
+    if (!tvShow) return { success: false, message: "TV show not found" };
+
+    const source = JSON.parse(data);
+
+    const groupData = source as GroupData;
+    let group: EpisodeGroup | undefined;
+
+    try {
+        group = saveEpisodeGroup({
+            mediaId: tvShow.id,
+            type: "tv",
+            title: groupData.title,
+        });
+    } catch (error) {
+        return { success: false, message: `Failed to create episode section: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+
+    const localData = source as SourceLocalData;
+    const newEpisodes = await formatLocalEpisodeFiles(tvShow, localData.episodes);
+
+    newEpisodes.map((ep) => { ep.groupId = group.id; })
+
+    try {
+        saveEpisodes(newEpisodes);
+    } catch (error) {
+        return { success: false, message: `Failed to save new episodes: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+
+    return { success: true, message: "Movie episode source updated successfully" };
 }

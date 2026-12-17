@@ -1,6 +1,5 @@
 import path from "node:path";
 import { getConfig } from "../services/config-service";
-import { getSubtitleFile } from "../services/movies/open-subtitles-service";
 import { MediaListed, ResultResponse } from "../types/common";
 import { SubtitleDownloadResult } from "../types/open-subtitles";
 import { spawn } from "node:child_process";
@@ -12,6 +11,12 @@ import { SUBTITLE_EXTENSIONS } from "../utils/constants";
 import { mediaHandlers } from "../utils/handlers";
 import { updateAnimeFiles } from "./anime";
 import { updateTvShowFiles } from "./tv";
+import { getSubtitleFile } from "../services/open-subtitles-service";
+import { getEpisode, updateEpisode } from "../database/services/episode-db-service";
+import { Episode, EpisodeGroup, Movie } from "../database/schema";
+import { getMovie, updateMovie } from "../database/services/movie-db-service";
+import { ohash } from "../services/metadata-service";
+import { getEpisodeGroup } from "../database/services/episode-group-db-service";
 
 const config = getConfig();
 
@@ -73,19 +78,41 @@ export async function testSubtitle(mediaId: number, type: string, subtitleFileId
 
     if (!result.filename) return { success: false, message: `Limit will reset in ${result.reset}.` };
 
-    const handlers = mediaHandlers[type as keyof typeof mediaHandlers];
-    const media = handlers.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
+    const media = type === "movie" ? getMovie(eq(Movie.id, mediaId)) : getEpisode(eq(Episode.id, mediaId));
 
-    if (!media) return { success: false, message: "Media not found." }
+    if (!media) return { success: false, message: `Media with ID ${mediaId} not found` };
 
-    if (!media.root || !media.folder || !media.videoFile) return { success: false, message: "Media folder or video file information is missing." };
+    let root: string;
+    let file: string;
 
-    const root = path.resolve(media.root);
-    const videoFilePath = path.resolve(root, media.folder, media.videoFile);
+    if (type === "movie") {
+        const movie = media as Movie;
 
-    if (!videoFilePath.startsWith(root + path.sep)) return { success: false, message: "Invalid file path" };
+        if (!movie.root || !movie.folder || !movie.videoFile) return { success: false, message: "Movie folder or video file information is missing." };
 
-    const args: string[] = [videoFilePath];
+        root = path.resolve(movie.root);
+        file = path.resolve(root, movie.folder, movie.videoFile);
+    } else if (type === "episode") {
+        const episode = media as Episode;
+
+        if (!episode.filename) return { success: false, message: "Episode video file information is missing." };
+
+        const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
+        const parentMedia = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed | undefined;
+
+        if (!parentMedia || !parentMedia.root || !parentMedia.folder) return { success: false, message: "Parent media folder information is missing." };
+
+        root = path.resolve(parentMedia.root);
+        file = path.resolve(root, parentMedia.folder, episode.filename);
+    } else {
+        return { success: false, message: "Unsupported media type" };
+    }
+
+    if (!root || !file) return { success: false, message: "Media root or file path is missing." };
+
+    if (!file.startsWith(root + path.sep)) return { success: false, message: "Invalid file path" };
+
+    const args: string[] = [file];
 
     args.push("--no-sub-autodetect-file");
     args.push(`--sub-file=${result.filename}`);
@@ -115,23 +142,114 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
 
     if (!result.filename) return { success: false, message: `Limit will reset in ${result.reset}.` };
 
-    const handlers = mediaHandlers[type as keyof typeof mediaHandlers];
-    const media = handlers.find((m) => eq(m.id, mediaId)) as MediaListed | undefined;
+    const media = type === "movie" ? getMovie(eq(Movie.id, mediaId)) : getEpisode(eq(Episode.id, mediaId));
 
-    if (!media) return { success: false, message: "Media not found." }
+    if (!media) return { success: false, message: `Media with ID ${mediaId} not found` };
 
-    if (!media.root || !media.folder) return { success: false, message: "Media folder information is missing." };
+    let filePath: string;
 
-    const root = path.resolve(media.root);
-    const subtitleFilePath = path.resolve(root, media.folder, `${subtitleFileName}.srt`);
+    if (type === "movie") {
+        const movie = media as Movie;
 
-    if (!subtitleFilePath.startsWith(root + path.sep)) return { success: false, message: "Invalid subtitle file path" };
+        if (!movie.root || !movie.folder || !movie.videoFile) return { success: false, message: "Movie folder or video file information is missing." };
 
-    try { await copyFile(result.filename, subtitleFilePath); }
-    catch (error) { return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` }; }
+        const folder = movie.folder;
+        const root = path.resolve(movie.root);
+        const filename = `${subtitleFileName}.srt`;
+
+        filePath = path.resolve(root, folder, filename);
+    } else if (type === "episode") {
+        const episode = media as Episode;
+
+        if (!episode.filename) return { success: false, message: "Episode video file information is missing." };
+
+        const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
+        const parentMedia = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed | undefined;
+
+        if (!parentMedia || !parentMedia.root || !parentMedia.folder) return { success: false, message: "Parent media folder information is missing." };
+
+        const root = path.resolve(parentMedia.root);
+        const folder = parentMedia.folder;
+        const subtitleFolder = parentMedia.subtitleFolder || "Subs";
+
+        const season = episode.groupId ? getEpisodeGroup(eq(EpisodeGroup.id, episode.groupId))?.number : 0;
+
+        const filename = episode.type === "anime"
+            ? `${episode.number}.srt`
+            : episode.type === "tv"
+                ? `S${season}${episode.number}.srt`
+                : `${subtitleFileName}.srt`;
+
+        filePath = path.resolve(root, folder, subtitleFolder, filename);
+    } else {
+        return { success: false, message: "Unsupported media type" };
+    }
+
+    if (!filePath) return { success: false, message: "Media root path is missing." };
+
+    try {
+        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        await copyFile(result.filename, filePath);
+    }
+    catch (error) {
+        return { success: false, message: `Failed to add subtitle file: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
 
     if (type === "movie") return updateMovieFiles(mediaId);
-    else if (type === "anime") return updateAnimeFiles(mediaId);
-    else if (type === "tv") return updateTvShowFiles(mediaId);
+    else if (type === "episode") {
+        const episode = media as Episode;
+        if (episode.type === "anime") return updateAnimeFiles(episode.mediaId);
+        else if (episode.type === "tv") return updateTvShowFiles(episode.mediaId);
+        else return { success: false, message: "Unsupported episode type" };
+    }
     else return { success: false, message: "Unsupported media type" };
+}
+
+
+
+export async function calculateHash(mediaId: number, type: string): Promise<ResultResponse> {
+    const media = type === "movie" ? getMovie(eq(Movie.id, mediaId)) : getEpisode(eq(Episode.id, mediaId));
+
+    if (!media) return { success: false, message: `Media with ID ${mediaId} not found` };
+
+    let root: string;
+    let file: string;
+
+    if (type === "movie") {
+        const movie = media as Movie;
+
+        if (!movie.root || !movie.folder || !movie.videoFile) return { success: false, message: "Movie folder or video file information is missing." };
+
+        root = path.resolve(movie.root);
+        file = path.resolve(root, movie.folder, movie.videoFile);
+    } else if (type === "episode") {
+        const episode = media as Episode;
+
+        if (!episode.filename) return { success: false, message: "Episode video file information is missing." };
+
+        const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
+        const parentMedia = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed | undefined;
+
+        if (!parentMedia || !parentMedia.root || !parentMedia.folder) return { success: false, message: "Parent media folder information is missing." };
+
+        root = path.resolve(parentMedia.root);
+        file = path.resolve(root, parentMedia.folder, episode.filename);
+    } else {
+        return { success: false, message: "Unsupported media type" };
+    }
+
+    if (!root || !file) return { success: false, message: "Media root or file path is missing." };
+
+    let ohashValue: string;
+
+    try { ohashValue = ohash(file); }
+    catch (error) { throw new Error(`Failed to compute ohash for file "${file}": ${error}`); }
+
+    if (type === "movie") {
+        updateMovie(mediaId, { ohash: ohashValue });
+    } else if (type === "episode") {
+        updateEpisode(mediaId, { ohash: ohashValue });
+    }
+
+    return { success: true };
 }

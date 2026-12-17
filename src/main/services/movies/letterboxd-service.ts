@@ -132,13 +132,13 @@ async function importAndUpdateRatings(file: string): Promise<number> {
 
         if (Number.isNaN(newRating) || movie.rating === newRating) continue;
 
-        const lastReview = getReviewsForMedia(movie.id, movie.tmbdId || movie.id)
+        const lastReview = getReviewsForMedia(movie.id, movie.tmdbId || movie.id)
             .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
 
         if (!lastReview || lastReview.rating !== newRating) {
             saveReview({
                 mediaId: movie.id,
-                mediaApiId: movie.tmbdId,
+                mediaApiId: movie.tmdbId,
                 type: "movie",
                 letterboxdId: pick["Letterboxd URI"].split("/").filter(Boolean).pop() || null,
                 date: toISO(pick.Date) || new Date().toISOString(),
@@ -278,7 +278,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
                 const newReview = saveReview({
                     mediaId,
                     type: "movie",
-                    mediaApiId: resolved.media.tmbdId,
+                    mediaApiId: resolved.media.tmdbId,
                     letterboxdId,
                     date,
                     rating,
@@ -302,7 +302,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
             ? saveReview({
                 mediaId: movie.id,
                 type: "movie",
-                mediaApiId: movie.tmbdId,
+                mediaApiId: movie.tmdbId,
                 letterboxdId,
                 date,
                 rating,
@@ -313,7 +313,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
         saveActivity({
             kind: "movie-watched",
             mediaId: movie.id,
-            mediaApiId: movie.tmbdId,
+            mediaApiId: movie.tmdbId,
             letterboxdId,
             category: "movie",
             title: movie.title ?? row.Name,
@@ -321,7 +321,7 @@ async function importAndUpdateActivities(file: string): Promise<number> {
             reviewId: newReview?.id ?? null,
         });
 
-        if (newReview) handler.onReviewSaved(movie.id, movie.tmbdId, rating);
+        if (newReview) handler.onReviewSaved(movie.id, movie.tmdbId, rating);
         updated++;
     }
 
@@ -453,10 +453,10 @@ function navigate(win: BrowserWindow, url: string): Promise<void> {
 
 async function openReviewWindow(win: BrowserWindow, movieId: number): Promise<boolean> {
     const movie = getMovie(eq(Movie.id, movieId));
-    if (!movie?.tmbdId) return false;
+    if (!movie?.tmdbId) return false;
 
     try {
-        await navigate(win, `https://letterboxd.com/tmdb/${movie.tmbdId}/`);
+        await navigate(win, `https://letterboxd.com/tmdb/${movie.tmdbId}/`);
     } catch (error) {
         console.error("Error loading Letterboxd TMDB page:", error);
         return false;
@@ -547,7 +547,7 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
                 try {
                     const movie = getMovie(eq(Movie.id, movieId));
 
-                    if (!movie || !movie.tmbdId) {
+                    if (!movie || !movie.tmdbId) {
                         result = { success: false, message: "The review was posted, but the movie was not found in the app." };
                     } else {
                         const rating = data.rating ? data.rating * 2 * 10 : null;
@@ -558,7 +558,7 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
 
                         const review = saveReview({
                             mediaId: movie.id,
-                            mediaApiId: movie.tmbdId,
+                            mediaApiId: movie.tmdbId,
                             letterboxdId,
                             date,
                             type: "movie",
@@ -567,7 +567,7 @@ export async function makeReviewOnLetterboxd(parent: BrowserWindow, movieId: num
                         });
                         saveActivity({
                             mediaId: movie.id,
-                            mediaApiId: movie.tmbdId,
+                            mediaApiId: movie.tmdbId,
                             kind: "movie-watched",
                             letterboxdId,
                             category: "movie",

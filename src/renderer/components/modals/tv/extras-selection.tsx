@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
-import { Film, FolderOpen, LoaderCircle, Plus, SearchX } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Field, FieldLabel } from "#components/ui/field";
 import { Input } from "#components/ui/input";
-import { Movie } from "#types/movies";
-import { useGetMovieExtraFiles } from "#hooks/services/movies/useGetMovieExtraFiles";
-import { useCreateMovieEpisodeGroup } from "#hooks/actions/movies/useCreateMovieEpisodeGroup";
+import { useCreateTvShowEpisodeGroup } from "#hooks/actions/tv/useCreateTvShowEpisodeGroup";
+import { useGetTvShowLocalFiles } from "#hooks/services/tv/useGetTvShowLocalFiles";
+import { TvShow } from "#types/tv";
 import { showToast } from "#utils/common";
+import { Film, LoaderCircle, SearchX } from "lucide-react";
+import { useEffect, useState } from "react";
 
-
-const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie }) => {
+const TvShowExtrasSelectionModal = ({ open, onOpenChange, tvShow }: { open: boolean; onOpenChange: (open: boolean) => void; tvShow: TvShow }) => {
     const [sectionTitle, setSectionTitle] = useState("");
 
-    const { data: localFiles, isLoading } = useGetMovieExtraFiles(movie.id, open && !!movie.folder);
+    const { data: localFiles, isLoading } = useGetTvShowLocalFiles(tvShow.id, open && !!tvShow.folder);
 
     const [selectedLocalFiles, setSelectedLocalFiles] = useState<Record<string, boolean>>({});
     const [localFileTitles, setLocalFileTitles] = useState<Record<string, string>>({});
@@ -32,9 +31,9 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
 
     const selectedEpisodeCount = Object.values(selectedLocalFiles).filter(Boolean).length
 
-    const createMovieEpisodeGroup = useCreateMovieEpisodeGroup();
+    const createTvShowEpisodeGroup = useCreateTvShowEpisodeGroup();
 
-    const handleCreateMovieEpisodeGroup = async () => {
+    const handleCreateTvShowEpisodeGroup = async () => {
         if (selectedEpisodeCount === 0 || !sectionTitle.trim()) return;
 
         const episodes = Object.entries(selectedLocalFiles)
@@ -53,7 +52,7 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
 
         try {
             const jsonData = JSON.stringify(data);
-            const result = await createMovieEpisodeGroup.mutateAsync({ movieId: movie.id, data: jsonData });
+            const result = await createTvShowEpisodeGroup.mutateAsync({ tvShowId: tvShow.id, data: jsonData });
             showToast({
                 title: "Episode section created",
                 message: result.message,
@@ -76,11 +75,11 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
             <DialogContent className="grid h-[min(88vh,760px)] max-h-[88vh] w-[min(94vw,760px)] max-w-none grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
                 <DialogHeader className="border-b border-white/10 px-6 pb-4 pt-5 pr-14">
                     <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-[.18em] text-white/45">
-                        <Film size={15} /> Movie extras
+                        <Film size={15} /> TV show extras
                     </div>
                     <DialogTitle className="text-xl font-light tracking-tight">Add a section</DialogTitle>
                     <DialogDescription className="mt-1 text-sm text-white/45">
-                        Choose local video files to include as bonus features for <span className="text-white/75">{movie.title}</span>.
+                        Choose local video files to include as bonus features for <span className="text-white/75">{tvShow.title}</span>.
                     </DialogDescription>
                 </DialogHeader>
 
@@ -98,7 +97,7 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
 
                 <div className="soft-scrollbar min-h-0 overflow-y-auto p-4 md:p-5">
                     <>
-                        {movie.folder && isLoading ? (
+                        {tvShow.folder && isLoading ? (
                             <div className="flex h-full min-h-56 w-full flex-col items-center justify-center gap-3 rounded-xl border border-white/8 bg-white/2.5 text-center">
                                 <LoaderCircle size={20} className="animate-spin text-cyan-100/65" />
                                 <p className="text-xs text-white/45">Loading local video files...</p>
@@ -107,7 +106,7 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
                             <div>
                                 <div className="mb-4 shrink-0">
                                     <h3 className="text-sm font-medium text-white/80">Video files in folder</h3>
-                                    <p className="mt-1 truncate text-[11px] text-white/40">{movie.folder || "Movie folder not assigned"}</p>
+                                    <p className="mt-1 truncate text-[11px] text-white/40">{tvShow.folder || "TV show folder not assigned"}</p>
                                 </div>
                                 <div className="space-y-2">
                                     {localFiles.map((file) => {
@@ -170,7 +169,7 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
                     <Button
                         type="button"
                         disabled={selectedEpisodeCount === 0 || !sectionTitle.trim()}
-                        onClick={handleCreateMovieEpisodeGroup}
+                        onClick={handleCreateTvShowEpisodeGroup}
                         className="h-9 gap-2 rounded-lg bg-cyan-100 px-4 text-xs font-medium text-zinc-950 hover:bg-cyan-50 disabled:bg-white/5 disabled:text-white/25"
                     >
                         Create
@@ -181,4 +180,4 @@ const MovieExtraSelectionModal = ({ open, onOpenChange, movie }: { open: boolean
     );
 };
 
-export default MovieExtraSelectionModal;
+export default TvShowExtrasSelectionModal;

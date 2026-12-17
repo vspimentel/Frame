@@ -11,7 +11,7 @@ import { useChangeMovieImage } from "#hooks/actions/movies/useChangeMovieImage";
 
 
 const MoviePosterSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
-    const { data, isLoading } = useGetMovieImages(movie.tmbdId!, "poster");
+    const { data, isLoading } = useGetMovieImages(movie.tmdbId!, "poster");
 
     const { posterGroups, previewGroup, previewPoster } = useMemo(() => {
         const posters = (data ?? []) as FormattedTMDBImage[];

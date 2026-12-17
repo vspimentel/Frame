@@ -164,14 +164,14 @@ export async function playMovie(parent: BrowserWindow, movieId: number, subtitle
     }
 }
 
-export async function changeMovie(movieId: number, tmbdId: number): Promise<ResultResponse> {
+export async function changeMovie(movieId: number, tmdbId: number): Promise<ResultResponse> {
     const movie = getMovie(eq(Movie.id, movieId));
 
     if (!movie) return { success: false, message: "Movie not found" };
 
-    const movieInfo = await getMovieInfo(undefined, tmbdId);
+    const movieInfo = await getMovieInfo(undefined, tmdbId);
 
-    if (!movieInfo) return { success: false, message: `Failed to retrieve movie info for ID ${tmbdId}` };
+    if (!movieInfo) return { success: false, message: `Failed to retrieve movie info for ID ${tmdbId}` };
 
     const movieData = await formatMovieInfo(movieInfo);
 
@@ -225,26 +225,6 @@ export async function selectLocalMovieImage(movieId: number, sourcePath: string,
     }
 }
 
-export async function calculateMovieHash(movieId: number): Promise<ResultResponse> {
-    const movie = getMovie(eq(Movie.id, movieId));
-
-    if (!movie) return { success: false, message: `Movie with ID ${movieId} not found` };
-
-    if (!movie.folder || !movie.root || !movie.videoFile) return { success: false, message: "Movie folder, root, or video file is not set" };
-
-    const root = path.resolve(movie.root);
-    const file = path.resolve(root, movie.folder, movie.videoFile);
-
-    let ohashValue: string;
-
-    try { ohashValue = ohash(file); }
-    catch (error) { throw new Error(`Failed to compute ohash for file "${file}": ${error}`); }
-
-    updateMovie(movieId, { ohash: ohashValue });
-
-    return { success: true };
-}
-
 export async function addMovieManually(tmdbId: number, folderPath?: string): Promise<ResultResponse> {
     if (folderPath) {
         const folder = path.basename(folderPath);
@@ -270,12 +250,12 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
 
     const activities = getActivities(and(
         eq(Activity.mediaId, movie.id),
-        eq(Activity.mediaApiId, (movie.tmbdId || movie.id))
+        eq(Activity.mediaApiId, (movie.tmdbId || movie.id))
     ));
 
     if (activities.length > 0) {
         const movieUnlisted = saveMovieUnlisted({
-            tmbdId: movie.tmbdId,
+            tmdbId: movie.tmdbId,
             title: movie.title,
             poster: movie.poster,
         });
@@ -287,7 +267,7 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
         for (const activity of activities) {
             updateActivity(activity.id, {
                 mediaId: movieUnlisted.id,
-                mediaApiId: movieUnlisted.tmbdId || movieUnlisted.id,
+                mediaApiId: movieUnlisted.tmdbId || movieUnlisted.id,
             });
             if (activity.reviewId) {
                 updateReview(activity.reviewId, { mediaId: movieUnlisted.id });

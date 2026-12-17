@@ -372,6 +372,7 @@ export async function addTvShowEpisodes(tvShow: TvShow): Promise<void> {
             mediaId: tvShow.id,
             type: "tv",
             filename: episodeFile,
+            tmdbId: episode.id,
             subtitleFiles: JSON.stringify(subtitleFiles),
             title: episode.name,
             number: episode.episode_number,
@@ -445,7 +446,25 @@ export async function addTvShow(folderPath?: string, tmdbId?: number): Promise<T
 
     return newTvShow;
 }
+export async function getTvShowLocalFiles(tvShowId: number): Promise<string[]> {
+    const tvShow = getTvShow(eq(TvShow.id, tvShowId));
 
+    if (!tvShow) throw new Error(`TV show with ID ${tvShowId} not found.`);
+
+    if (!tvShow.folder || !tvShow.root) throw new Error(`Cannot get local episode files for TV show "${tvShow.title || tvShow.folder}" because it is missing folder or root path.`);
+
+    const folder = formatTvShowFolder(tvShow.folder, tvShow.root);
+
+    if (!folder) throw new Error(`TV show folder "${tvShow.folder}" does not exist or does not contain video files.`);
+
+    const assignedFiles = new Set(
+        getEpisodes(eq(Episode.mediaId, tvShow.id))
+            .map((episode) => episode.filename)
+            .filter((filename): filename is string => !!filename),
+    );
+
+    return folder.videoFiles.filter((file) => !assignedFiles.has(file));
+}
 
 export async function getTvShowSeasons(tmdbId: number): Promise<TMDBSeason[]> {
     let info = await readSafeCache<TMDBTvShowDetails>("tv-shows", String(tmdbId));

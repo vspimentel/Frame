@@ -15,10 +15,10 @@ import MovieBackgroundSelectionModal from "#components/modals/movies/background-
 import { Genre, MovieExtra } from "#types/movies";
 import { useLetterboxdReview } from "#hooks/actions/movies/useLetterboxdReview";
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
-import { useCalculateHash } from "#hooks/actions/movies/useCalculateHash";
+import { useCalculateHash } from "#hooks/actions/subtitles/useCalculateHash";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
 import SourcesListModal from "#components/modals/movies/sources-list";
-import LocalReviewModal from "#components/modals/movies/local-review";
+import LocalReviewModal from "#components/modals/local-review";
 import { DownloadSource, PlaybackResult, SubtitleFile } from "../../main/types/common";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { useGetMovieDetails } from "#hooks/services/movies/useGetMovieDetails";
@@ -32,10 +32,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Episode, Resolution } from "#types/common";
 import { buildSubtitleItems, calculateRating, DEFAULT_RESOLUTION, formatDuration, getExtension, toLanguageItem } from "#utils/details";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
-import MovieExtraSelectionModal from "#components/modals/movies/movie-extra-selection";
 import EpisodeCard from "#components/tv/episode-card";
 import { useChangeMovieFile } from "#hooks/actions/movies/useChangeMovieFile";
 import { TMDBMovieCrewMember } from "../../main/types/tmdb";
+import MovieExtrasSelectionModal from "#components/modals/movies/extras-selection";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -374,11 +374,11 @@ const MovieDetailsPage = () => {
     const [openSubtitleSearch, setOpenSubtitleSearch] = useState(false);
     const { mutateAsync: calculateHash, isPending: isCalculatingHash } = useCalculateHash();
 
-    const handleOpenSubtitleSearch = async () => {
+    const handleSearchSubtitles = async () => {
         if (!movie) return;
         if (!movie.ohash) {
             try {
-                const result = await calculateHash({ movieId: movie.id });
+                const result = await calculateHash({ mediaId: movie.id, type: "movie" });
                 if (!result.success) {
                     showToast({
                         title: "Error calculating hash",
@@ -733,20 +733,22 @@ const MovieDetailsPage = () => {
                                                     type="movie"
                                                     media={movie}
                                                     onThumbnailSelect={() => { }}
-                                                >
-                                                    <Button
-                                                        variant="ghost" size="icon"
-                                                        title="Play episode"
-                                                        onClick={() => handlePlayExtra(extra)}
-                                                        disabled={!!playingExtra}
-                                                        className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                    >
-                                                        {playingExtra?.id === extra.id
-                                                            ? <LoaderCircle size={13} className="animate-spin" />
-                                                            : <Play size={13} />
-                                                        }
-                                                    </Button>
-                                                </EpisodeCard>
+                                                    playButton={
+                                                        <Button
+                                                            variant="ghost" size="icon"
+                                                            title="Play episode"
+                                                            onClick={() => handlePlayExtra(extra)}
+                                                            disabled={!!playingExtra}
+                                                            className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            {playingExtra?.id === extra.id
+                                                                ? <LoaderCircle size={13} className="animate-spin" />
+                                                                : <Play size={13} />
+                                                            }
+                                                        </Button>
+                                                    }
+                                                />
+
                                             ))}
                                         </div>
                                     </div>
@@ -868,7 +870,7 @@ const MovieDetailsPage = () => {
                                     variant="ghost"
                                     size="sm"
                                     className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                                    onClick={handleOpenSubtitleSearch}
+                                    onClick={handleSearchSubtitles}
                                     disabled={!movie.videoFile || isCalculatingHash}
                                 >
                                     {isCalculatingHash
@@ -1255,7 +1257,7 @@ const MovieDetailsPage = () => {
                 />
             )}
             {openExtraSelection && movie && (
-                <MovieExtraSelectionModal
+                <MovieExtrasSelectionModal
                     open={openExtraSelection}
                     onOpenChange={setOpenExtraSelection}
                     movie={movie}

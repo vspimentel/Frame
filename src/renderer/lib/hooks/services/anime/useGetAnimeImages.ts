@@ -2,13 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 
 
 
-export function useGetAnimeImages(tmbdId: number | null, format: string | null, type: string,) {
+export function useGetAnimeImages(tmdbId: number | null, format: string | null, type: string,) {
     return useQuery({
-        queryKey: ["animeImages", tmbdId, format, type],
-        queryFn: () => (tmbdId && format) ? window.electron.getAnimeImages(tmbdId, format, type) : [],
+        queryKey: ["animeImages", tmdbId, format, type],
+        queryFn: () => (tmdbId && format) ? window.electron.getAnimeImages(tmdbId, format, type) : [],
         staleTime: 5 * 60 * 1000,
         gcTime: 30 * 60 * 1000,
         refetchOnWindowFocus: false,
-        enabled: !!tmbdId,
+        enabled: !!tmdbId,
     });
 }

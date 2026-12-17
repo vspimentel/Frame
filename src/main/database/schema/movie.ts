@@ -19,7 +19,7 @@ export const Movie = sqliteTable("movies", {
   lastWatched: text("last_watched"),
   ohash: text("ohash"),
   rating: real("rating").default(0),
-  tmbdId: integer("tmdb_id"),
+  tmdbId: integer("tmdb_id"),
   title: text("title"),
   originalTitle: text("original_title"),
   originalLanguage: text("original_language"),

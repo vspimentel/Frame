@@ -37,21 +37,21 @@ declare global {
     getMediaCounts: void;
 
     // Movie services
-    getMovies: { update: boolean };
+    getMovies: { update?: boolean };
     getMovieDetails: { movieId: number };
-    getMovieExtraFiles: { movieId: number };
+    getMovieLocalFiles: { movieId: number };
     searchMovies: { query: string };
-    getMovieImages: { tmbdId: number; type: string };
+    getMovieImages: { tmdbId: number; type: string };
     getTrendingMovies: void;
 
     // Anime services
-    getAnimeList: { update: boolean };
+    getAnimeList: { update?: boolean };
     getAnimeDetails: { animeId: number };
     getAnimeEpisodes: { animeId: number };
-    getAnimeImages: { tmbdId: number; format: string; type: string };
+    getAnimeImages: { tmdbId: number; format: string; type: string };
     searchAnime: { query: string };
     searchMedia: { query: string };
-    getLocalEpisodeFiles: { animeId: number; excludeAssignedEpisodes?: boolean };
+    getLocalEpisodeFiles: { animeId: number; excludeAssigned?: boolean };
     getTrendingAnime: void;
 
     // TV Shows services
@@ -60,6 +60,7 @@ declare global {
     getTvShowLEpisodes: { tvShowId: number };
     searchTvShows: { query: string };
     getTvShowImages: { tmdbId: number; type: string };
+    getTvShowLocalFiles: { tvShowId: number };
     getTvShowSeasons: { tmdbId: number };
     getTvShowEpisodes: { tmdbId: number; seasonNumber: number };
     getTvShowEpisodeGroups: { tmdbId: number };
@@ -81,15 +82,14 @@ declare global {
     getActivities: { page: number; pageSize: number, filters: string };
 
     // Subtitles services
-    searchSubtitles: { mediaId: number; language: string };
+    searchSubtitles: { mediaId: number; type: string; language: string };
 
     // Movie actions
     playMovie: { movieId: number; subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean };
-    changeMovie: { movieId: number; tmbdId: number };
+    changeMovie: { movieId: number; tmdbId: number };
     changeMovieImage: { movieId: number; imagePath: string; type: string };
     selectLocalMovieImage: { movieId: number; sourcePath: string; type: string };
     updateMovieFiles: { movieId: number; };
-    calculateMovieHash: { movieId: number };
     addMovieManually: { folderPath?: string; tmdbId: number };
     addMovieFolder: { movieId: number; folderPath: string };
     removeMovieEntry: { movieId: number };
@@ -127,6 +127,7 @@ declare global {
     removeTvShowEntry: { tvShowId: number };
     markTvShowEpisodeAsWatched: { episodeId: number, tracking: boolean };
     resetTvShowProgress: { tvShowId: number, season: number, episode: number };
+    createTvShowEpisodeGroup: { tvShowId: number; data: string };
     saveThumbnail: { mediaId: number; type: string; seconds: number; episodeId?: number };
     selectLocalThumbnail: { mediaId: number; type: string; sourcePath: string; episodeId?: number };
     changeEpisodeFile: { episodeId: number; sourcePath: string; };
@@ -134,6 +135,7 @@ declare global {
     deleteEpisode: { episodeId: number; };
 
     // Subtitles actions
+    calculateHash: { mediaId: number; type: string };
     addSubtitleFile: { mediaId: number; type: string; sourcePath: string };
     testSubtitle: { mediaId: number; type: string; subtitleFileId: number };
     saveSubtitleFile: { mediaId: number; type: string; subtitleFileId: number; subtitleFileName: string };
@@ -180,7 +182,7 @@ declare global {
     // Movie services
     getMovies: Movie[];
     getMovieDetails: MovieDetails | undefined;
-    getMovieExtraFiles: string[];
+    getMovieLocalFiles: string[];
     searchMovies: TMDBMovieResult[];
     getMovieImages: FormattedTMDBImage[];
     getTrendingMovies: TMDBMovieResult[];
@@ -201,6 +203,7 @@ declare global {
     getTvShowLEpisodes: Episode[];
     searchTvShows: TMDBTvShowResult[];
     getTvShowImages: FormattedTMDBImage[];
+    getTvShowLocalFiles: string[];
     getTvShowSeasons: TMDBSeason[];
     getTvShowEpisodes: TMDBEpisode[];
     getTvShowEpisodeGroups: TMDBEpisodeGroup[];
@@ -230,7 +233,6 @@ declare global {
     changeMovieImage: ResultResponse;
     selectLocalMovieImage: ResultResponse;
     updateMovieFiles: ResultResponse;
-    calculateMovieHash: ResultResponse;
     addMovieManually: ResultResponse;
     addMovieFolder: ResultResponse;
     removeMovieEntry: ResultResponse;
@@ -268,6 +270,7 @@ declare global {
     removeTvShowEntry: ResultResponse;
     markTvShowEpisodeAsWatched: ResultResponse;
     resetTvShowProgress: ResultResponse;
+    createTvShowEpisodeGroup: ResultResponse;
     saveThumbnail: ResultResponse;
     selectLocalThumbnail: ResultResponse;
     changeEpisodeFile: ResultResponse;
@@ -275,6 +278,7 @@ declare global {
     deleteEpisode: ResultResponse;
 
     // Subtitles actions
+    calculateHash: ResultResponse;
     addSubtitleFile: ResultResponse;
     testSubtitle: ResultResponse;
     saveSubtitleFile: ResultResponse;
@@ -320,20 +324,20 @@ declare global {
 
     // Movie services
     getMovieDetails: (movieId: number) => Promise<MovieDetails | undefined>;
-    getMovieExtraFiles: (movieId: number) => Promise<string[]>;
-    getMovies: (update: boolean) => Promise<Movie[]>;
-    getMovieImages: (tmbdId: number, type: string) => Promise<FormattedTMDBImage[]>;
+    getMovieLocalFiles: (movieId: number) => Promise<string[]>;
+    getMovies: (update?: boolean) => Promise<Movie[]>;
+    getMovieImages: (tmdbId: number, type: string) => Promise<FormattedTMDBImage[]>;
     searchMovies: (query: string) => Promise<TMDBMovieResult[]>;
     getTrendingMovies: () => Promise<TMDBMovieResult[]>;
 
     // Anime services
-    getAnimeList: (update: boolean) => Promise<Anime[]>;
+    getAnimeList: (update?: boolean) => Promise<Anime[]>;
     getAnimeDetails: (animeId: number) => Promise<AnimeDetails | undefined>;
     getAnimeEpisodes: (animeId: number) => Promise<Episode[]>;
-    getAnimeImages: (tmbdId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
+    getAnimeImages: (tmdbId: number, format: string, type: string) => Promise<FormattedTMDBImage[]>;
     searchAnime: (query: string) => Promise<AnilistMedia[]>;
     searchMedia: (query: string) => Promise<TMDBMultiResult[]>;
-    getLocalEpisodeFiles: (animeId: number, excludeAssignedEpisodes?: boolean) => Promise<string[]>;
+    getLocalEpisodeFiles: (animeId: number, excludeAssigned?: boolean) => Promise<string[]>;
     getTrendingAnime: () => Promise<AnilistMedia[]>;
 
     // TV Shows services
@@ -341,6 +345,7 @@ declare global {
     getTvShowDetails: (tvShowId: number) => Promise<TvShowDetails | undefined>;
     getTvShowLEpisodes: (tvShowId: number) => Promise<Episode[]>;
     getTvShowImages: (tmdbId: number, type: string) => Promise<FormattedTMDBImage[]>;
+    getTvShowLocalFiles: (tvShowId: number) => Promise<string[]>;
     searchTvShows: (query: string) => Promise<TMDBTvShowResult[]>;
     getTvShowSeasons: (tmdbId: number) => Promise<TMDBSeason[]>;
     getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => Promise<TMDBEpisode[]>;
@@ -364,15 +369,14 @@ declare global {
     getActivities: (page: number, pageSize: number, filters: string) => Promise<Activity[]>;
 
     // Subtitles services
-    searchSubtitles: (mediaId: number, language: string) => Promise<OpenSubtitlesSearchResult>;
+    searchSubtitles: (mediaId: number, type: string, language: string) => Promise<OpenSubtitlesSearchResult>;
 
     // Movie actions
     playMovie: (movieId: number, subtitleLanguage: string, audioLanguage: string, continuePlaying: boolean) => Promise<ResultResponse>;
-    changeMovie: (movieId: number, tmbdId: number) => Promise<ResultResponse>;
+    changeMovie: (movieId: number, tmdbId: number) => Promise<ResultResponse>;
     changeMovieImage: (movieId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     selectLocalMovieImage: (movieId: number, image: File, type: string) => Promise<ResultResponse>;
     updateMovieFiles: (movieId: number) => Promise<ResultResponse>;
-    calculateMovieHash: (movieId: number) => Promise<ResultResponse>;
     addMovieManually: (tmdbId: number, folderPath?: string) => Promise<ResultResponse>;
     addMovieFolder: (movieId: number, folderPath: string) => Promise<ResultResponse>;
     removeMovieEntry: (movieId: number) => Promise<ResultResponse>;
@@ -410,6 +414,7 @@ declare global {
     removeTvShowEntry: (tvShowId: number) => Promise<ResultResponse>;
     markTvShowEpisodeAsWatched: (episodeId: number, tracking: boolean) => Promise<ResultResponse>;
     resetTvShowProgress: (tvShowId: number, season: number, episode: number) => Promise<ResultResponse>;
+    createTvShowEpisodeGroup: (tvShowId: number, data: string) => Promise<ResultResponse>;
     saveThumbnail: (mediaId: number, type: string, seconds: number, episodeId?: number) => Promise<ResultResponse>;
     selectLocalThumbnail: (mediaId: number, type: string, image: File, episodeId?: number) => Promise<ResultResponse>;
     changeEpisodeFile: (episodeId: number, file: File) => Promise<ResultResponse>;
@@ -417,6 +422,7 @@ declare global {
     deleteEpisode: (episodeId: number) => Promise<ResultResponse>;
 
     // Subtitles actions
+    calculateHash: (mediaId: number, type: string) => Promise<ResultResponse>;
     addSubtitleFile: (mediaId: number, type: string, file: File) => Promise<ResultResponse>;
     testSubtitle: (mediaId: number, type: string, subtitleFileId: number) => Promise<ResultResponse>;
     saveSubtitleFile: (mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string) => Promise<ResultResponse>;

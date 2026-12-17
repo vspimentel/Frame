@@ -1,6 +1,6 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Button } from "#components/ui/button";
-import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
 import { useAppContext } from "#hooks/common/usePageContext";
 import DOMPurify from "dompurify";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
@@ -31,7 +31,9 @@ import ConfirmationAlert from "#components/modals/confirmation-alert";
 import TvShowPosterSelectionModal from "#components/modals/tv/poster-selection";
 import SourcesListModal from "#components/modals/movies/sources-list";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
-import LocalReviewModal from "#components/modals/movies/local-review";
+import LocalReviewModal from "#components/modals/local-review";
+import TvShowBackgroundSelectionModal from "#components/modals/tv/background-selection";
+import TvShowExtrasSelectionModal from "#components/modals/tv/extras-selection";
 
 export default function TvDetailsPage() {
     const { config } = useAppContext();
@@ -47,9 +49,7 @@ export default function TvDetailsPage() {
         const genres = safeParse<Genre[]>(tvShow?.genres, []);
         const countries = safeParse<string[]>(tvShow?.countries, []).map(country => getCountryName(country) || country)
 
-        const crew: TMDBMovieCrewMember[] = tvShowDetails?.crew ?? [];
         const sources = safeParse<DownloadSource[]>(tvShow?.sources, []);
-
         const torrents = sources.filter((source) => source.type === "torrent");
         const links = sources.filter((source) => source.type === "link");
 
@@ -153,12 +153,13 @@ export default function TvDetailsPage() {
         try {
             const season = episode.groupId ? seasons.find(g => g.id === episode.groupId) : null;
 
-            if (!season) return;
+            if (!season) throw new Error("Could not find the season of this episode.");
 
-            const previousSeasons = seasons.filter(s => (s.number ?? 0) < (season.number ?? 0));
+            const sortedSeasons = [...seasons].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+            const previousSeasons = sortedSeasons.filter(s => (s.number ?? 0) < (season.number ?? 0));
+
             const number = previousSeasons.reduce((acc, s) => acc + s.episodes.length, 0) + (episode.number ?? 0);
             const totalWatched = seasons.reduce((acc, s) => acc + s.episodesWatched, 0);
-
 
             let answer: string | null = null;
 
@@ -175,16 +176,25 @@ export default function TvDetailsPage() {
             updateWatchWithoutTracking(answer === "without-tracking");
 
             if (answer === "mark-watched") {
-                const currentSeasonsIds = season.episodes
-                    .filter(ep => (ep.number ?? 0) < (episode.number ?? 0))
+                const byNumber = (a: Episode, b: Episode) => (a.number ?? 0) - (b.number ?? 0);
+
+                const previousIds = previousSeasons.flatMap(s =>
+                    [...s.episodes]
+                        .filter(ep => ep.number != null && ep.number > s.episodesWatched)
+                        .sort(byNumber)
+                        .map(ep => ep.id)
+                );
+
+                const currentIds = [...season.episodes]
+                    .filter(ep =>
+                        ep.number != null &&
+                        ep.number > season.episodesWatched &&
+                        ep.number < episode.number!
+                    )
+                    .sort(byNumber)
                     .map(ep => ep.id);
 
-                const ids = [
-                    ...previousSeasons.flatMap(s => s.episodes.map(ep => ep.id)),
-                    ...currentSeasonsIds
-                ];
-
-                const ok = await handleMarkEpisodesAsWatched(ids, true);
+                const ok = await handleMarkEpisodesAsWatched([...previousIds, ...currentIds], true);
                 if (!ok) {
                     setPlayingEpisode(null);
                     return;
@@ -208,6 +218,65 @@ export default function TvDetailsPage() {
             setPlayingEpisode(null);
             showToast({
                 title: "Error playing episode",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
+    const { ask: markWatchedAsk, alertProps: markWatchedAlertProps } = useAskAlert("mark-watched");
+    const { ask: resetProgressAsk, alertProps: resetProgressAlertProps } = useAskAlert("reset-progress");
+
+    const handleChangeProgress = async (episode: Episode) => {
+        if (!tvShow || !episodes) return;
+
+        try {
+            const season = episode.groupId ? seasons.find(g => g.id === episode.groupId) : null;
+            if (!season || episode.number == null) return;
+
+            const sortedSeasons = [...seasons].sort((a, b) => (a.number ?? 0) - (b.number ?? 0));
+            const previousSeasons = sortedSeasons.filter(s => (s.number ?? 0) < (season.number ?? 0));
+
+            const number = previousSeasons.reduce((acc, s) => acc + s.episodes.length, 0) + episode.number;
+            const totalWatched = seasons.reduce((acc, s) => acc + s.episodesWatched, 0);
+
+            const answer = number > totalWatched
+                ? await markWatchedAsk()
+                : await resetProgressAsk();
+
+            if (answer === "cancel") return;
+
+            if (answer === "mark-watched") {
+                const byNumber = (a: Episode, b: Episode) => (a.number ?? 0) - (b.number ?? 0);
+
+                const previousIds = previousSeasons.flatMap(s =>
+                    [...s.episodes]
+                        .filter(ep => ep.number != null && ep.number > s.episodesWatched)
+                        .sort(byNumber)
+                        .map(ep => ep.id)
+                );
+
+                const currentIds = [...season.episodes]
+                    .filter(ep =>
+                        ep.number != null &&
+                        ep.number > season.episodesWatched &&
+                        ep.number <= episode.number!
+                    )
+                    .sort(byNumber)
+                    .map(ep => ep.id);
+
+                const ids = [...previousIds, ...currentIds];
+
+                if (ids.length === 0) return;
+
+                const ok = await handleMarkEpisodesAsWatched(ids, true);
+                if (!ok) return;
+            } else if (answer === "reset-progress") {
+                await resetTvShowProgress({ tvShowId: tvShow.id, season: season.number!, episode: number });
+            }
+        } catch (error) {
+            showToast({
+                title: "Error changing progress",
                 message: error instanceof Error ? error.message : "An unexpected error occurred",
                 type: "error",
             });
@@ -687,39 +756,60 @@ export default function TvDetailsPage() {
                         </div>
                     ) : (
                         <div className="soft-scrollbar max-h-170 space-y-2 overflow-y-auto pr-1">
-                            {seasons.map((group) => (
-                                <div key={group.id}>
+                            {seasons.map((season) => (
+                                <div key={season.id}>
                                     <div className="flex items-center gap-3 py-2">
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                         <span className="shrink-0 text-[10px] font-medium uppercase tracking-[.14em] text-violet-100/65">
-                                            {group.title}
+                                            {season.title}
                                         </span>
                                         <div className="h-px flex-1 bg-violet-200/15" />
                                     </div>
                                     <div className="space-y-2">
-                                        {group.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => (
-                                            <EpisodeCard
-                                                key={episode.id}
-                                                episode={episode}
-                                                type="tv"
-                                                media={tvShow}
-                                                metadata={tvShowMetadata}
-                                                onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
-                                            >
-                                                <Button
-                                                    variant="ghost" size="icon"
-                                                    title="Play episode"
-                                                    onClick={() => handlePlayEpisode(episode, false)}
-                                                    disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingTvShowProgress}
-                                                    className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
-                                                >
-                                                    {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
-                                                        ? <LoaderCircle size={13} className="animate-spin" />
-                                                        : <Play size={13} />
+                                        {season.episodes.sort((a, b) => (a.number || 0) - (b.number || 0)).map((episode) => {
+                                            const previousSeasons = seasons.filter(s => (s.number ?? 0) < (season.number ?? 0));
+                                            const number = previousSeasons.reduce((acc, s) => acc + s.episodes.length, 0) + (episode.number ?? 0);
+                                            const watched = seasons.reduce((acc, s) => acc + s.episodesWatched, 0);
+                                            return (
+                                                <EpisodeCard
+                                                    key={episode.id}
+                                                    episode={episode}
+                                                    type="tv"
+                                                    media={tvShow}
+                                                    metadata={tvShowMetadata}
+                                                    onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
+                                                    playButton={
+                                                        <Button
+                                                            variant="ghost" size="icon"
+                                                            title="Play episode"
+                                                            onClick={() => handlePlayEpisode(episode, false)}
+                                                            disabled={!!playingEpisode || isMarkingEpisodeAsWatched || isResettingTvShowProgress}
+                                                            className="size-8 shrink-0 text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            {playingEpisode?.id === episode.id || (isMarkingEpisodeAsWatched && finishedEpisode?.id === episode.id)
+                                                                ? <LoaderCircle size={13} className="animate-spin" />
+                                                                : <Play size={13} />
+                                                            }
+                                                        </Button>
                                                     }
-                                                </Button>
-                                            </EpisodeCard>
-                                        ))}
+                                                    progressOption={
+                                                        <>
+                                                            {number !== watched && (
+                                                                <>
+                                                                    <ContextMenuSeparator className="bg-white/10" />
+                                                                    <ContextMenuItem
+                                                                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                                                                        onClick={() => handleChangeProgress(episode)}
+                                                                    >
+                                                                        <ListVideo size={13} /> {number < watched ? "Reset progress" : "Mark as watched"}
+                                                                    </ContextMenuItem>
+                                                                </>
+                                                            )}
+                                                        </>
+                                                    }
+                                                />
+                                            )
+                                        })}
                                     </div>
                                 </div>
                             ))}
@@ -1199,7 +1289,6 @@ export default function TvDetailsPage() {
                     }}
                 />
             )}
-
             {resetAlertProps.open && (
                 <ConfirmationAlert
                     open={resetAlertProps.open}
@@ -1215,6 +1304,30 @@ export default function TvDetailsPage() {
                         onSelect: () => {
                             resetAlertProps.onSecondaryAction();
                         }
+                    }}
+                />
+            )}
+            {markWatchedAlertProps.open && (
+                <ConfirmationAlert
+                    open={markWatchedAlertProps.open}
+                    onOpenChange={(open) => { if (!open) markWatchedAlertProps.onOpenChange(false); }}
+                    title="Marking episode as watched"
+                    description="You didn't finish the previous episodes. This will mark all previous episodes as watched."
+                    actionLabel="Mark as watched"
+                    onAction={() => {
+                        markWatchedAlertProps.onAction()
+                    }}
+                />
+            )}
+            {resetProgressAlertProps.open && (
+                <ConfirmationAlert
+                    open={resetProgressAlertProps.open}
+                    onOpenChange={(open) => { if (!open) resetProgressAlertProps.onOpenChange(false); }}
+                    title="Resetting episode progress"
+                    description="Do you want to reset the series progress to this episode?"
+                    actionLabel="Reset progress"
+                    onAction={() => {
+                        resetProgressAlertProps.onAction()
                     }}
                 />
             )}
@@ -1239,8 +1352,8 @@ export default function TvDetailsPage() {
                     onClose={() => setOpenPosterSelection(false)}
                 />
             )}
-            {/* {openExtraSelection && (
-                <TvShowExtraSelectionModal
+            {openExtraSelection && (
+                <TvShowExtrasSelectionModal
                     open={openExtraSelection}
                     onOpenChange={setOpenExtraSelection}
                     tvShow={tvShow}
@@ -1253,7 +1366,7 @@ export default function TvDetailsPage() {
                     tvShow={tvShow}
                     onClose={() => setOpenBackgroundSelection(false)}
                 />
-            )} */}
+            )}
             {openSourcesList && (
                 <SourcesListModal
                     open={openSourcesList}

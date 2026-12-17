@@ -23,6 +23,7 @@ export function useAddSubtitleFile() {
                 ]);
             } else if (type === "tv") {
                 await queryClient.invalidateQueries({ queryKey: ["tvShowDetails", mediaId] });
+                await queryClient.invalidateQueries({ queryKey: ["tvShowLEpisodes", mediaId] });
             }
         }
     });

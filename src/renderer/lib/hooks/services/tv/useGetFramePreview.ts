@@ -5,7 +5,6 @@ export function useGetFramePreview(mediaId: number, type: string, seconds: numbe
         queryKey: ["episodeFrame", mediaId, episodeId, seconds],
         queryFn: async () => {
             const result = await window.electron.getFramePreview(mediaId, type, seconds, episodeId);
-            if (!result) throw new Error("Frame request cancelled");
             return result;
         },
         placeholderData: keepPreviousData,

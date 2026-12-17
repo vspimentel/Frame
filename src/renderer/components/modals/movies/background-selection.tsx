@@ -9,9 +9,8 @@ import { useSelectLocalMovieImage } from "#hooks/actions/movies/useSelectLocalMo
 import { FormattedTMDBImage } from "../../../../main/types/tmdb";
 import { useChangeMovieImage } from "#hooks/actions/movies/useChangeMovieImage";
 
-
 const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; movie: Movie; onClose: () => void }) => {
-    const { data, isLoading, error } = useGetMovieImages(movie.tmbdId!, "backdrop");
+    const { data, isLoading, error } = useGetMovieImages(movie.tmdbId!, "backdrop");
     const backgrounds = data ?? [];
     const [selectedBackground, setSelectedBackground] = useState<FormattedTMDBImage | null>(null);
     const localImageInputRef = useRef<HTMLInputElement>(null);
@@ -71,7 +70,7 @@ const MovieBackgroundSelectionModal = ({ open, onOpenChange, movie, onClose }: {
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent data-movie-id={movie.id} className="grid h-[min(94vh,760px)] max-h-[94vh] w-[min(96vw,1100px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
+            <DialogContent className="grid h-[min(94vh,760px)] max-h-[94vh] w-[min(96vw,1100px)] max-w-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/95 p-0 text-white shadow-2xl backdrop-blur-xl sm:max-w-none">
                 <DialogHeader className="border-b border-white/10 px-6 pb-5 pt-6">
                     <div className="mb-4 flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/45"><PanelsTopLeft size={15} /> Background artwork</div>
                     <div className="flex items-end justify-between gap-3 pr-8">

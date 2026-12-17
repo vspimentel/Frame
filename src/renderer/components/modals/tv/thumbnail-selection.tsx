@@ -76,7 +76,14 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                     <div className="group relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-black/40 shadow-xl shadow-black/30 ring-1 ring-inset ring-white/5">
                         {frame
                             ? <img src={frame} className="h-full w-full object-cover" />
-                            : <div className="absolute inset-0 animate-pulse bg-white/5" />}
+                            : !media.folder
+                                ? (
+                                    <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-6 text-center text-xs text-rose-100/70">
+                                        No video file found for this media.
+                                    </div>
+                                )
+                                : <div className="absolute inset-0 animate-pulse bg-white/5" />
+                        }
                         <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-linear-to-b from-black/65 to-transparent p-3">
                             <span className="rounded-md border border-white/10 bg-black/35 px-2 py-1 text-[10px] font-medium uppercase tracking-[.14em] text-white/65 backdrop-blur-sm">
                                 Frame preview

@@ -25,7 +25,7 @@ import { getEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
 import { FormattedTMDBImage, TMDBImages, TMDBMovieCredits, TMDBMovieDetails, TMDBMovieResult, TMDBReviews, TMDBSimilarMovies } from "../../types/tmdb";
 
-export async function getMovies(update: boolean): Promise<Movie[]> {
+export async function getMovies(update?: boolean): Promise<Movie[]> {
   const TMDB_KEY = getConfig().tmdbApiKey;
 
   if (!TMDB_KEY) return getMoviesDB();
@@ -40,18 +40,18 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
 
   if (!movie) return undefined;
 
-  const myReviews = getReviewsForMedia(id, movie.tmbdId || movie.id);
+  const myReviews = getReviewsForMedia(id, movie.tmdbId || movie.id);
   const extras = getEpisodes(eq(Episode.mediaId, id));
   const episodeGroups = getEpisodeGroups(eq(EpisodeGroup.mediaId, id));
 
-  if (!movie.tmbdId) return {
+  if (!movie.tmdbId) return {
     movie,
     myReviews,
     extras,
     episodeGroups,
   }
 
-  const tmdbId = movie.tmbdId;
+  const tmdbId = movie.tmdbId;
 
   const [reviews, galleryImages, credits, similarResults] = await Promise.all([
     (await readSafeCache<TMDBReviews>("movie-reviews", String(tmdbId))) ?? await getMovieReviews(tmdbId),
@@ -88,7 +88,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   });
 
   const similar: TMDBMovieResult[] = (similarResults.results?.slice(0, 10) ?? []).map((result) => {
-    const existingMovie = getMovie(eq(Movie.tmbdId, result.id));
+    const existingMovie = getMovie(eq(Movie.tmdbId, result.id));
     if (existingMovie) return { ...result, library_id: existingMovie.id };
     return result;
   });
@@ -106,7 +106,7 @@ export async function getMovieDetails(id: number): Promise<MovieDetails | undefi
   };
 }
 
-export async function getMovieExtraFiles(movieId: number): Promise<string[]> {
+export async function getMovieLocalFiles(movieId: number): Promise<string[]> {
   const movie = getMovie(eq(Movie.id, movieId));
   if (!movie) throw new Error(`Movie with ID ${movieId} not found.`);
   if (!movie.folder) return [];
@@ -217,7 +217,7 @@ export async function formatMovieInfo(movieInfo?: TMDBMovieDetails): Promise<Par
   }
 
   return {
-    tmbdId: movieInfo?.id,
+    tmdbId: movieInfo?.id,
     title: movieInfo?.title,
     originalTitle: movieInfo?.original_title,
     originalLanguage: movieInfo?.original_language,
@@ -280,7 +280,7 @@ export async function getMovieMetadata(folder: MovieFolder, originalLanguage?: s
 }
 
 export async function updateActivities(movie: Movie): Promise<void> {
-  const activities = getActivities(eq(Activity.mediaApiId, movie.tmbdId!));
+  const activities = getActivities(eq(Activity.mediaApiId, movie.tmdbId!));
   if (activities.length > 0) {
     const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
 
@@ -297,7 +297,7 @@ export async function updateActivities(movie: Movie): Promise<void> {
     for (const activity of sortedActivities) {
       updateActivity(activity.id, {
         mediaId: movie.id,
-        mediaApiId: movie.tmbdId,
+        mediaApiId: movie.tmdbId,
       });
       if (activity.reviewId) {
         const review = getReview(eq(Review.id, activity.reviewId));
@@ -342,7 +342,7 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
 
   const movieData = await formatMovieInfo(movieInfo);
 
-  const sameMovie = movieInfo?.id ? getMovie(eq(Movie.tmbdId, movieInfo.id)) : undefined;
+  const sameMovie = movieInfo?.id ? getMovie(eq(Movie.tmdbId, movieInfo.id)) : undefined;
 
   let newMovie: Movie | undefined;
   if (!folder) {
@@ -359,7 +359,7 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     newMovie = saveMovie(movieDataWithMetadata);
   }
 
-  if (newMovie.tmbdId) await updateActivities(newMovie);
+  if (newMovie.tmdbId) await updateActivities(newMovie);
 
   return newMovie;
 }
