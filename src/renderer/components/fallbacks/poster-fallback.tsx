@@ -1,4 +1,4 @@
-import { Clapperboard, Sparkles, Tv } from "lucide-react"
+import { Clapperboard, Gamepad2, Sparkles, Tv } from "lucide-react"
 
 const PosterFallback = ({ iconSize, type }: { iconSize?: number, type: string }) => {
     return (
@@ -7,6 +7,7 @@ const PosterFallback = ({ iconSize, type }: { iconSize?: number, type: string })
             {type === "movies" && (<Clapperboard className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" size={iconSize ? iconSize : 18} />)}
             {type === "anime" && (<Sparkles className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" size={iconSize ? iconSize : 18} />)}
             {type === "tv" && (<Tv className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" size={iconSize ? iconSize : 18} />)}
+            {type === "game" && (<Gamepad2 className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" size={iconSize ? iconSize : 18} />)}
         </div>
     )
 }

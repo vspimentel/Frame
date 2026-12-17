@@ -47,8 +47,11 @@ contextBridge.exposeInMainWorld("electron", {
   getTvShowEpisodes: (tmdbId: number, seasonNumber: number) => ipcInvoke("getTvShowEpisodes", { tmdbId, seasonNumber }),
   getTvShowEpisodeGroups: (tmdbId: number) => ipcInvoke("getTvShowEpisodeGroups", { tmdbId }),
   getTvShowEpisodeGroup: (groupId: number) => ipcInvoke("getTvShowEpisodeGroup", { groupId }),
-  getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("getFramePreview", { mediaId, type, seconds, episodeId }),
   getTrendingTvShows: () => ipcInvoke("getTrendingTvShows"),
+  getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => ipcInvoke("getFramePreview", { mediaId, type, seconds, episodeId }),
+
+  // Game services
+  getGames: (update?: boolean) => ipcInvoke("getGames", { update }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),

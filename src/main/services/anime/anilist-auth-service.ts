@@ -340,17 +340,18 @@ async function importAndUpdateEntries(entries: Map<number, AnilistListEntry>): P
         const anime = library.get(anilistId);
 
         if (anime) {
-            if (entry.score === anime.rating
-                && entry.repeat === anime.repeated
-                && APP_STATUS[entry.status] === anime.status
-                && entry.progress === anime.episodesWatched) continue;
-
-            updateAnime(anime.id, {
-                rating: entry.score,
-                repeated: entry.repeat,
-                status: entry.status ? APP_STATUS[entry.status] : anime.status,
-                episodesWatched: entry.progress,
-            });
+            if (entry.score !== anime.rating
+                || entry.repeat !== anime.repeated
+                || APP_STATUS[entry.status] !== anime.status
+                || entry.progress !== anime.episodesWatched
+            ) {
+                updateAnime(anime.id, {
+                    rating: entry.score,
+                    repeated: entry.repeat,
+                    status: entry.status ? APP_STATUS[entry.status] : anime.status,
+                    episodesWatched: entry.progress,
+                });
+            }
         }
 
         if (entry.score) {

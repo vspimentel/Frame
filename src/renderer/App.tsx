@@ -13,6 +13,7 @@ import AnimeListPage from "#pages/anime-list";
 import AnimeDetailsPage from "#pages/anime-details";
 import TvListPage from "#pages/tv-list";
 import TvDetailsPage from "#pages/tv-details";
+import GameListPage from "#pages/game-list";
 
 
 const App = () => {
@@ -44,6 +45,7 @@ const App = () => {
                                 <Route path="/tv/:tvShowId" element={<TvDetailsPage />} />
                                 <Route path="/anime" element={<AnimeListPage />} />
                                 <Route path="/anime/:animeId" element={<AnimeDetailsPage />} />
+                                <Route path="/games" element={<GameListPage />} />
                             </Routes>
                         </Suspense>
                     </div>

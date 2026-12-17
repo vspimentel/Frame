@@ -1,7 +1,7 @@
 import path from "node:path";
 import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
 import { getVideoMetadata, ohash, trackVLC } from "../services/metadata-service";
-import { addMovie, chooseLanguage, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata } from "../services/movies/movies-service";
+import { addMovie, chooseLanguage, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata, updateActivities } from "../services/movies/movies-service";
 import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
 import crypto from "node:crypto";
 import { getConfig } from "../services/config-service";
@@ -178,6 +178,8 @@ export async function changeMovie(movieId: number, tmdbId: number): Promise<Resu
     const updatedMovie = updateMovie(movieId, movieData);
 
     if (!updatedMovie) return { success: false, message: "Failed to update movie" };
+
+    if (updatedMovie.tmdbId) await updateActivities(updatedMovie);
 
     return { success: true, message: "Movie updated successfully" };
 }

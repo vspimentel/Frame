@@ -12,7 +12,6 @@ const queue = createRequestQueue({
         const rateLimited = response.status === 429;
         console.warn(`TMDB ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`);
     },
-
 });
 
 async function TMDBSerializedRequest<T>(url: string): Promise<T> {

@@ -1,5 +1,7 @@
 export * from "./activity";
 export * from "./anime";
+export * from "./game";
+export * from "./game-unlisted";
 export * from "./anime-unlisted";
 export * from "./episode-groups";
 export * from "./episodes";
@@ -7,3 +9,4 @@ export * from "./movie";
 export * from "./movies-unlisted";
 export * from "./review";
 export * from "./tv-show";
+export * from "./tv-show-unlisted";

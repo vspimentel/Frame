@@ -84,6 +84,11 @@ export const validators: Record<string, (folder: string) => boolean> = {
         });
         if (videoFiles.length === 0) return false;
         return true;
+    },
+    "game": (folder: string) => {
+        const files = fs.readdirSync(folder)
+        if (files.length === 0) return false;
+        return true
     }
 }
 

@@ -65,8 +65,11 @@ declare global {
     getTvShowEpisodes: { tmdbId: number; seasonNumber: number };
     getTvShowEpisodeGroups: { tmdbId: number };
     getTvShowEpisodeGroup: { groupId: number };
-    getFramePreview: { mediaId: number, type: string, seconds: number, episodeId?: number };
     getTrendingTvShows: void;
+    getFramePreview: { mediaId: number, type: string, seconds: number, episodeId?: number };
+
+    // Game services
+    getGames: { update?: boolean };
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -211,6 +214,9 @@ declare global {
     getFramePreview: string | null;
     getTrendingTvShows: TMDBTvShowResult[];
 
+    // Game services
+    getGames: Game[];
+
     // Options services
     isLoggedInToLetterboxd: string | null;
     loginToLetterboxd: string | null;
@@ -352,8 +358,11 @@ declare global {
     getTvShowEpisodeGroups: (tmdbId: number) => Promise<TMDBEpisodeGroup[]>;
     getTvShowEpisodeGroup: (groupId: number) => Promise<TMDBEpisodeGroupDetails>;
     getTrendingTvShows: () => Promise<TMDBTvShowResult[]>;
-
     getFramePreview: (mediaId: number, type: string, seconds: number, episodeId?: number) => Promise<string | null>;
+
+    // Game services
+    getGames: (update?: boolean) => Promise<Game[]>;
+
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;

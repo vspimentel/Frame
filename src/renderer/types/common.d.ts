@@ -9,7 +9,10 @@ export type AppConfig = {
     moviesFolder: string;
     tvShowsFolder: string;
     animeFolder: string;
+    gamesFolder: string;
     VLCPath: string;
+    igdbClientId: string;
+    igdbClientSecret: string;
     moviePreferences: {
         reviewWith: string;
         ratingSystem: string;
@@ -27,6 +30,10 @@ export type AppConfig = {
         ratingSystem: string;
         audioLanguage: string[];
         subtitleLanguage: string[];
+    };
+    gamePreferences: {
+        reviewWith: string;
+        ratingSystem: string;
     };
 };
 

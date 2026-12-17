@@ -27,6 +27,7 @@ import { searchMedia } from './services/anime/tmdb-multi-service';
 import { getFramePreview } from './services/metadata-service';
 import { addTvShowFolder, addTvShowManually, changeEpisodeFile, changeTvShow, changeTvShowImage, createTvShowEpisodeGroup, deleteEpisode, deleteEpisodeFile, markTvShowEpisodeWatched, playTvShowEpisode, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage, updateTvShowFiles } from './actions/tv';
 import { searchSubtitles } from './services/open-subtitles-service';
+import { getGames } from './services/games/game-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -111,8 +112,11 @@ async function createWindow() {
   ipcMainHandle("getTvShowEpisodes", async (args) => await getTvShowEpisodes(args.tmdbId, args.seasonNumber));
   ipcMainHandle("getTvShowEpisodeGroups", async (args) => await getTvShowEpisodeGroups(args.tmdbId));
   ipcMainHandle("getTvShowEpisodeGroup", async (args) => await getTvShowEpisodeGroup(args.groupId));
-  ipcMainHandle("getFramePreview", async (args) => await getFramePreview(args.mediaId, args.type, args.seconds, args.episodeId));
   ipcMainHandle("getTrendingTvShows", async () => await getTrendingTvShows());
+  ipcMainHandle("getFramePreview", async (args) => await getFramePreview(args.mediaId, args.type, args.seconds, args.episodeId));
+
+  // Game services
+  ipcMainHandle("getGames", async (args) => await getGames(args.update));
 
   // Subtitles services
   ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.mediaId, args.type, args.language));

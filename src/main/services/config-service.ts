@@ -11,7 +11,10 @@ const defaultConfig: AppConfig = {
   moviesFolder: "",
   tvShowsFolder: "",
   animeFolder: "",
+  gamesFolder: "",
   VLCPath: "",
+  igdbClientId: "",
+  igdbClientSecret: "",
   moviePreferences: {
     reviewWith: "local",
     ratingSystem: "over5",
@@ -29,6 +32,10 @@ const defaultConfig: AppConfig = {
     ratingSystem: "over5",
     audioLanguage: [],
     subtitleLanguage: [],
+  },
+  gamePreferences: {
+    reviewWith: "local",
+    ratingSystem: "over5",
   },
 }
 
@@ -53,7 +60,10 @@ export function getConfig(): AppConfig {
     moviesFolder: config.moviesFolder ? config.moviesFolder : "",
     tvShowsFolder: config.tvShowsFolder ? config.tvShowsFolder : "",
     animeFolder: config.animeFolder ? config.animeFolder : "",
+    gamesFolder: config.gamesFolder ? config.gamesFolder : "",
     VLCPath: config.VLCPath ? config.VLCPath : "",
+    igdbClientId: config.igdbClientId ? config.igdbClientId : "",
+    igdbClientSecret: config.igdbClientSecret ? config.igdbClientSecret : "",
     moviePreferences: {
       reviewWith: config.moviePreferences?.reviewWith ? config.moviePreferences.reviewWith : "local",
       ratingSystem: config.moviePreferences?.ratingSystem ? config.moviePreferences.ratingSystem : "over5",
@@ -71,7 +81,11 @@ export function getConfig(): AppConfig {
       ratingSystem: config.tvPreferences?.ratingSystem ?? "over5",
       audioLanguage: config.tvPreferences?.audioLanguage ?? [],
       subtitleLanguage: config.tvPreferences?.subtitleLanguage ?? [],
-    }
+    },
+    gamePreferences: {
+      reviewWith: config.gamePreferences?.reviewWith ?? "local",
+      ratingSystem: config.gamePreferences?.ratingSystem ?? "over5",
+    },
   };
 }
 
@@ -99,7 +113,10 @@ export function setConfig(newConfig: string): ResultResponse {
     tvShowsFolder: parsedConfig.tvShowsFolder ?? config.tvShowsFolder ?? "",
     anilistKey: parsedConfig.anilistKey ?? config.anilistKey,
     animeFolder: parsedConfig.animeFolder ?? config.animeFolder,
+    gamesFolder: parsedConfig.gamesFolder ?? config.gamesFolder,
     VLCPath: parsedConfig.VLCPath ?? config.VLCPath,
+    igdbClientId: parsedConfig.igdbClientId ?? config.igdbClientId,
+    igdbClientSecret: parsedConfig.igdbClientSecret ?? config.igdbClientSecret,
     moviePreferences: {
       reviewWith: parsedConfig.moviePreferences?.reviewWith ?? config.moviePreferences.reviewWith,
       ratingSystem: parsedConfig.moviePreferences?.ratingSystem ?? config.moviePreferences.ratingSystem,
@@ -117,6 +134,10 @@ export function setConfig(newConfig: string): ResultResponse {
       ratingSystem: parsedConfig.tvPreferences?.ratingSystem ?? config.tvPreferences?.ratingSystem ?? "over5",
       audioLanguage: parsedConfig.tvPreferences?.audioLanguage ?? config.tvPreferences?.audioLanguage ?? [],
       subtitleLanguage: parsedConfig.tvPreferences?.subtitleLanguage ?? config.tvPreferences?.subtitleLanguage ?? [],
+    },
+    gamePreferences: {
+      reviewWith: parsedConfig.gamePreferences?.reviewWith ?? config.gamePreferences?.reviewWith ?? "local",
+      ratingSystem: parsedConfig.gamePreferences?.ratingSystem ?? config.gamePreferences?.ratingSystem ?? "over5",
     },
   };
 

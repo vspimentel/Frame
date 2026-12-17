@@ -1,0 +1,31 @@
+import { integer, sqliteTable, text, real, unique } from "drizzle-orm/sqlite-core";
+import { platform } from "node:os";
+
+export const Game = sqliteTable("games", {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    folder: text("folder"),
+    root: text("root"),
+    sources: text("sources").default("[]"),
+    filesize: integer("filesize"),
+    lastPlayed: text("last_watched"),
+    rating: real("rating").default(0),
+    platform: text("platform"),
+    igdbId: integer("tmdb_id"),
+    steamId: text("steam_id"),
+    title: text("title"),
+    overview: text("overview"),
+    releaseDate: text("release_date"),
+    poster: text("poster"),
+    posterFilename: text("poster_filename"),
+    backdrop: text("backdrop"),
+    backdropFilename: text("backdrop_filename"),
+    genres: text("genres"),
+    developers: text("developers"),
+},
+    (table) => [
+        unique("game_unique_root_folder").on(table.root, table.folder),
+    ]
+);
+
+export type Game = typeof Game.$inferSelect;
+export type NewGame = typeof Game.$inferInsert;

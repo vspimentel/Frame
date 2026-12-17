@@ -8,7 +8,7 @@ import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
-import { addAnime, addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo } from "../services/anime/anime-service";
+import { addAnime, addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo, updateActivities } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
 import { deleteEpisodes, getEpisode, saveEpisodes } from "../database/services/episode-db-service";
 import { Episode, NewEpisode } from "../database/schema/episodes";
@@ -298,7 +298,7 @@ export async function changeAnime(animeId: number, anilistId: number): Promise<R
 
     const animeData = await formatAnimeInfo(animeDetails, anime?.folder || undefined,);
 
-    const updatedAnime = updateAnime(animeId, { ...animeData, metadataRead: 0 });
+    let updatedAnime = updateAnime(animeId, { ...animeData, metadataRead: 0 });
 
     if (!updatedAnime) return { success: false, message: "Failed to update anime" };
 
@@ -308,6 +308,19 @@ export async function changeAnime(animeId: number, anilistId: number): Promise<R
         await addAnimeMovie(updatedAnime);
     } else {
         await addAnimeEpisodes(updatedAnime);
+    }
+
+    if (updatedAnime.anilistId) {
+        await updateActivities(updatedAnime);
+        const entry = await getAnilistEntry(updatedAnime.anilistId);
+        if (entry) {
+            updatedAnime = updateAnime(updatedAnime.id, {
+                rating: entry?.score,
+                status: entry?.status ? APP_STATUS[entry?.status] : null,
+                episodesWatched: entry?.progress,
+                repeated: entry?.repeat,
+            });
+        }
     }
 
     return { success: true, message: "Anime updated successfully" };

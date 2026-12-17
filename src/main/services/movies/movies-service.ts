@@ -284,9 +284,7 @@ export async function updateActivities(movie: Movie): Promise<void> {
   if (activities.length > 0) {
     const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
 
-    if (!movieUnlisted) throw new Error("Failed to find unlisted movie entry");
-
-    deleteMovieUnlisted(movieUnlisted.id);
+    if (movieUnlisted) deleteMovieUnlisted(movieUnlisted.id);
 
     const sortedActivities = activities.sort(
       (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),

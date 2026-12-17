@@ -1,0 +1,158 @@
+import { createRequestQueue, normalizeTitle } from "../../utils/common";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { app, BrowserWindow, safeStorage } from "electron";
+import { getConfig } from "../config-service";
+import { IGDBGameDetails, IGDBGameResult, IGDBGameSearch } from "../../types/igdb";
+
+const queue = createRequestQueue({
+    intervalMs: 0,
+    onFailure: (error, delay, attempt, maxRetries) =>
+        console.warn(`IGDB request failed; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`, error),
+    onLimitReached: (response, delay, attempt, maxRetries) => {
+        const rateLimited = response.status === 429;
+        console.warn(`IGDB ${rateLimited ? "rate limit reached" : `server error ${response.status}`}; retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries}).`);
+    },
+});
+
+const tokenPath = () => path.join(app.getPath("userData"), "config", "igdb-token.bin");
+const expirationPath = () => path.join(app.getPath("userData"), "config", "igdb-token-expiration.txt");
+
+async function saveToken(token: string, expiration: number): Promise<void> {
+    await fs.mkdir(path.dirname(tokenPath()), { recursive: true });
+    const data = safeStorage.isEncryptionAvailable()
+        ? safeStorage.encryptString(token)
+        : Buffer.from(token, "utf8");
+    await fs.writeFile(tokenPath(), data);
+    await fs.writeFile(expirationPath(), expiration.toString(), "utf8");
+}
+
+export async function getIGDBToken(): Promise<string | null> {
+
+    let expiration: number | null = null;
+    try {
+        const data = await fs.readFile(expirationPath(), "utf8");
+        expiration = parseInt(data, 10);
+    } catch {
+        return null;
+    }
+
+    if (!expiration || Date.now() >= expiration) {
+        return null;
+    }
+
+    try {
+        const data = await fs.readFile(tokenPath());
+        return safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(data) : data.toString("utf8");
+    } catch {
+        return null;
+    }
+}
+
+export async function requestIGDBToken(): Promise<string | null> {
+    const igdbClientId = getConfig().igdbClientId;
+    const igdbClientSecret = getConfig().igdbClientSecret;
+
+    if (!igdbClientId || !igdbClientSecret) {
+        console.error("IGDB client ID or secret is not set in the configuration.");
+        return null;
+    }
+
+    try {
+        const response = await fetch("https://id.twitch.tv/oauth2/token", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                client_id: igdbClientId,
+                client_secret: igdbClientSecret,
+                grant_type: "client_credentials",
+            }),
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to request IGDB token: ${response.status} ${response.statusText}`);
+        }
+
+        const data = await response.json();
+        if (data.access_token && data.expires_in) {
+            await saveToken(data.access_token, data.expires_in);
+        }
+        return data.access_token || null;
+    } catch (error) {
+        console.error("Error requesting IGDB token:", error);
+        return null;
+    }
+}
+
+async function IGDBSerializedRequest<T>(url: string, body: string): Promise<T> {
+    const igdbToken = await getIGDBToken() || await requestIGDBToken();
+    const igdbClientId = getConfig().igdbClientId;
+
+    if (!igdbToken || !igdbClientId) throw new Error("IGDB token or client ID is not available. Please check your configuration.");
+
+    const response = await queue<T>(() =>
+        fetch(url, {
+            headers: {
+                "Client-ID": igdbClientId,
+                Authorization: `Bearer ${igdbToken}`,
+            },
+            method: "POST",
+            body: body,
+        })
+    );
+
+    return response;
+}
+
+async function IGDBRequest<T>(url: string): Promise<T> {
+    const igdbToken = await getIGDBToken() || await requestIGDBToken();
+    const igdbClientId = getConfig().igdbClientId;
+
+    if (!igdbToken || !igdbClientId) throw new Error("IGDB token or client ID is not available. Please check your configuration.");
+
+    const response = await fetch(url, {
+        headers: {
+            "Client-ID": igdbClientId,
+            Authorization: `Bearer ${igdbToken}`,
+        },
+    });
+
+    if (!response.ok) throw new Error(`IGDB request failed (${response.status} ${response.statusText})`);
+
+    const data = await response.json() as T;
+
+    return data;
+}
+
+export async function searchGames(query: string): Promise<IGDBGameResult[]> {
+    const url = new URL("https://api.igdb.com/v4/games");
+
+    const results = await IGDBSerializedRequest<IGDBGameSearch>(
+        url.toString(),
+        `search "${query}"; fields id,name,cover.image_id,first_release_date; limit 10;`
+    );
+
+    return results;
+}
+
+export function pickBestMatch(title: string, candidates: IGDBGameResult[]): IGDBGameResult | null {
+    if (candidates.length === 0) return null;
+    const target = title.toLowerCase();
+    const exact = candidates.find((candidate) =>
+        [candidate.name].some((t) => t && normalizeTitle(t).toLowerCase() === target),
+    );
+    return (exact ?? candidates[0]);
+}
+
+export async function getGameInfo(igdbId: number): Promise<IGDBGameDetails> {
+    const url = new URL("https://api.igdb.com/v4/games");
+
+    const results = await IGDBSerializedRequest<IGDBGameDetails[]>(
+        url.toString(),
+        `where id = ${igdbId}; fields id,name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher;`
+    );
+
+    return results[0];
+}

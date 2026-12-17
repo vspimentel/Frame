@@ -32,6 +32,8 @@ import { getActivities, updateActivity } from "../../database/services/activity-
 import { getEpisodeGroups } from "../../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../../database/schema/episode-groups";
 import { APP_STATUS, getAnilistEntry } from "./anilist-auth-service";
+import { deleteAnimeUnlisted, getAnimeUnlisted } from "../../database/services/anime-unlisted-db-service";
+import { AnimeUnlisted } from "../../database/schema";
 export async function getAnimeList(update?: boolean): Promise<Anime[]> {
     const TMDB_KEY = getConfig().tmdbApiKey;
 
@@ -419,11 +421,9 @@ export async function addAnimeMovie(anime: Anime): Promise<void> {
 export async function updateActivities(anime: Anime): Promise<void> {
     const activities = getActivities(eq(Activity.mediaApiId, anime.anilistId!));
     if (activities.length > 0) {
-        const movieUnlisted = getMovieUnlisted(eq(MovieUnlisted.id, activities[0].mediaId));
+        const animeUnlisted = getAnimeUnlisted(eq(AnimeUnlisted.id, activities[0].mediaId));
 
-        if (!movieUnlisted) throw new Error("Failed to find unlisted movie entry");
-
-        deleteMovieUnlisted(movieUnlisted.id);
+        if (animeUnlisted) deleteAnimeUnlisted(animeUnlisted.id);
 
         const sortedActivities = activities.sort(
             (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),

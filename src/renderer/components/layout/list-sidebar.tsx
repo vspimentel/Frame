@@ -46,9 +46,11 @@ const ListSidebar = () => {
                             <Sparkles size={16} className="text-white/40" />Anime <span className="ml-auto text-xs text-white/40">{counts?.anime && counts.anime > 0 ? counts.anime : "—"}</span>
                         </Button>
                     </Link>
-                    <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/games" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
-                        <Gamepad2 size={16} className="text-white/40" />Games <span className="ml-auto text-xs text-white/40">{counts?.games && counts.games > 0 ? counts.games : "—"}</span>
-                    </Button>
+                    <Link to="/games" >
+                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/games" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                            <Gamepad2 size={16} className="text-white/40" />Games <span className="ml-auto text-xs text-white/40">{counts?.games && counts.games > 0 ? counts.games : "—"}</span>
+                        </Button>
+                    </Link>
                     <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/galleries" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                         <Images size={16} className="text-white/40" />Galleries <span className="ml-auto text-xs text-white/40">{counts?.galleries && counts.galleries > 0 ? counts.galleries : "—"}</span>
                     </Button>
