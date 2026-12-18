@@ -1,6 +1,6 @@
 import { integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 
-export const TvShow = sqliteTable("tv-show", {
+export const TvShow = sqliteTable("tv-shows", {
     id: integer("id").primaryKey({ autoIncrement: true }),
     tmdbId: integer("tmdb_id"),
     folder: text("folder"),

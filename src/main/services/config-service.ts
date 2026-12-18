@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { app } from "electron";
 import { AppConfig, ResultResponse } from "../types/common";
+import { ensureDirectory } from "../utils/common";
 
 
 const defaultConfig: AppConfig = {
@@ -15,6 +16,7 @@ const defaultConfig: AppConfig = {
   VLCPath: "",
   igdbClientId: "",
   igdbClientSecret: "",
+  steamGridKey: "",
   moviePreferences: {
     reviewWith: "local",
     ratingSystem: "over5",
@@ -47,7 +49,7 @@ export function getConfig(): AppConfig {
   );
 
   if (!fs.existsSync(configPath)) {
-    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    ensureDirectory(path.dirname(configPath));
     fs.writeFileSync(configPath, JSON.stringify(defaultConfig, null, 2), "utf8");
   }
 
@@ -64,6 +66,7 @@ export function getConfig(): AppConfig {
     VLCPath: config.VLCPath ? config.VLCPath : "",
     igdbClientId: config.igdbClientId ? config.igdbClientId : "",
     igdbClientSecret: config.igdbClientSecret ? config.igdbClientSecret : "",
+    steamGridKey: config.steamGridKey ? config.steamGridKey : "",
     moviePreferences: {
       reviewWith: config.moviePreferences?.reviewWith ? config.moviePreferences.reviewWith : "local",
       ratingSystem: config.moviePreferences?.ratingSystem ? config.moviePreferences.ratingSystem : "over5",
@@ -117,6 +120,7 @@ export function setConfig(newConfig: string): ResultResponse {
     VLCPath: parsedConfig.VLCPath ?? config.VLCPath,
     igdbClientId: parsedConfig.igdbClientId ?? config.igdbClientId,
     igdbClientSecret: parsedConfig.igdbClientSecret ?? config.igdbClientSecret,
+    steamGridKey: parsedConfig.steamGridKey ?? config.steamGridKey,
     moviePreferences: {
       reviewWith: parsedConfig.moviePreferences?.reviewWith ?? config.moviePreferences.reviewWith,
       ratingSystem: parsedConfig.moviePreferences?.ratingSystem ?? config.moviePreferences.ratingSystem,

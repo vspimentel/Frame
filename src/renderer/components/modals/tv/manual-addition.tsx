@@ -140,12 +140,12 @@ const ManualTvShowAdditionModal = ({ open, onOpenChange }: { open: boolean; onOp
                                                 {getYearFromDate(tvShow.first_air_date)}
                                                 <span className="px-0.5">·</span>
                                                 <Globe size={13} />
-                                                {tvShow.original_language ? getLanguageName(tvShow.original_language) || "Unknown" : "Unknown"}
+                                                <span className="min-w-0 truncate">{tvShow.original_language ? getLanguageName(tvShow.original_language) : "Unknown"}</span>
                                             </div>
                                             <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">{tvShow.overview}</div>
                                         </div>
                                         <Button
-                                            type="button" variant="ghost" size="sm"
+                                            variant="ghost" size="sm"
                                             onClick={() => handleAddTvShow(tvShow.id)}
                                             disabled={isAddingTvShow}
                                             className="cursor-pointer rounded-lg border border-white/10 px-3 text-xs text-white/55 hover:bg-white/10 hover:text-white"

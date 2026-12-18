@@ -1,4 +1,4 @@
-import { Episode, EpisodeGroup, NewEpisode, TvShow } from "../../database/schema";
+import { Activity, Episode, EpisodeGroup, NewEpisode, Review, TvShow, TvShowUnlisted } from "../../database/schema";
 import { FormattedTMDBImage, TMDBEpisode, TMDBEpisodeGroup, TMDBEpisodeGroupDetails, TMDBEpisodeGroups, TMDBImages, TMDBReviews, TMDBSeason, TMDBSeasonDetails, TMDBSimilarTvShows, TMDBTvShowCredits, TMDBTvShowDetails, TMDBTvShowResult } from "../../types/tmdb";
 import { readSafeCache } from "../cache-service";
 import fs from "fs";
@@ -12,13 +12,15 @@ import { TvShowDetails, TvShowFolder } from "../../types/tv";
 import { validators } from "../../actions/general";
 import { SUBTITLE_EXTENSIONS, VIDEO_EXTENSIONS } from "../../utils/constants";
 import { getImage, mostFrequent, safeParse } from "../../utils/common";
-import { getReviewsForMedia } from "../../database/services/review-db-service";
+import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
 import { getEpisodeGroups, saveEpisodeGroup } from "../../database/services/episode-group-db-service";
 import { getEpisodes, saveEpisodes, updateEpisodes } from "../../database/services/episode-db-service";
 import { getVideoMetadata } from "../metadata-service";
 import { SubtitleFile } from "../../types/common";
 import { EpisodeFileIndex } from "../../types/episodes";
 import { buildEpisodeFileIndex, findEpisodeFile, findSubtitleFiles } from "./episode-service";
+import { getActivities, updateActivity } from "../../database/services/activity-db-service";
+import { deleteTvShowUnlisted, getTvShowUnlisted } from "../../database/services/tv-show-unlisted-db-service";
 export async function getTvShows(update?: boolean): Promise<TvShow[]> {
     const TMDB_KEY = getConfig().tmdbApiKey;
 
@@ -444,8 +446,44 @@ export async function addTvShow(folderPath?: string, tmdbId?: number): Promise<T
         console.error(`Failed to add episodes for TV show "${newTvShow.title || newTvShow.folder}":`, error);
     }
 
+    if (newTvShow.tmdbId) await updateActivities(newTvShow);
+
     return newTvShow;
 }
+
+export async function updateActivities(tvShow: TvShow): Promise<void> {
+    const activities = getActivities(eq(Activity.mediaApiId, tvShow.tmdbId!));
+    if (activities.length > 0) {
+        const movieUnlisted = getTvShowUnlisted(eq(TvShowUnlisted.id, activities[0].mediaId));
+
+        if (movieUnlisted) deleteTvShowUnlisted(movieUnlisted.id);
+
+        const sortedActivities = activities.sort(
+            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+        );
+
+        let latestReview: Review | undefined;
+
+        for (const activity of sortedActivities) {
+            updateActivity(activity.id, {
+                mediaId: tvShow.id,
+                mediaApiId: tvShow.tmdbId,
+            });
+            if (activity.reviewId) {
+                const review = getReview(eq(Review.id, activity.reviewId));
+                if (review) {
+                    updateReview(review.id, { mediaId: tvShow.id });
+                    latestReview = review;
+                }
+            }
+        }
+
+        if (latestReview) {
+            updateTvShow(tvShow.id, { rating: latestReview.rating });
+        }
+    }
+}
+
 export async function getTvShowLocalFiles(tvShowId: number): Promise<string[]> {
     const tvShow = getTvShow(eq(TvShow.id, tvShowId));
 

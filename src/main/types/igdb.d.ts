@@ -5,6 +5,9 @@ export type IGDBGameResult = {
     name: string;
     cover: IGDBImage;
     first_release_date: number;
+    summary: string;
+    platforms: IGDBPlatform[];
+    involved_companies: IGDBCompany[];
 }
 
 export type IGDBImage = {
@@ -42,13 +45,18 @@ export type IGDBPlatform = {
 }
 export type IGDBGameDetails = {
     id: number;
-    "artworks": IGDBImage[],
-    "cover": IGDBImage,
-    "external_games": IGDBExternalGame[],
-    "first_release_date": number,
-    "genres": IGDBGenre[],
-    "involved_companies": IGDBCompany[],
-    "name": string,
-    "platforms": IGDBPlatform[],
-    "summary": string
+    artworks: IGDBImage[],
+    cover: IGDBImage,
+    external_games: IGDBExternalGame[],
+    first_release_date: number,
+    genres: IGDBGenre[],
+    involved_companies: IGDBCompany[],
+    name: string,
+    platforms: IGDBPlatform[],
+    summary: string
 }
+
+type IGDBPopularity = {
+    game_id: number;
+    value: number;
+};

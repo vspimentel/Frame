@@ -118,14 +118,14 @@ const AnimeSelectionModal = ({ open, onOpenChange, anime, onClose, onSelect }: {
                                         {anime.season} {anime.seasonYear}
                                         <span className="px-0.5">·</span>
                                         <Play size={13} />
-                                        {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
+                                        <span className="min-w-0 truncate">{anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}</span>
                                     </div>
                                     <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
                                         <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
                                     </div>
                                 </div>
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="sm"
                                     disabled={changeAnime.isPending}

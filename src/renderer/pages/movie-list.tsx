@@ -257,7 +257,7 @@ const MovieListPage = () => {
                                 <PopoverTrigger
                                     render={
                                         <Button
-                                            type="button" variant="ghost" size="icon"
+                                            variant="ghost" size="icon"
                                             className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                         />
                                     }
@@ -275,7 +275,7 @@ const MovieListPage = () => {
                                             Filter movies
                                         </PopoverTitle>
                                         <Button
-                                            type="button" variant="ghost" size="xs"
+                                            variant="ghost" size="xs"
                                             onClick={clearFilters} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                         >
                                             <RotateCcw size={12} /> Clear
@@ -348,7 +348,7 @@ const MovieListPage = () => {
                                 </PopoverContent>
                             </Popover>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Add movie"
                                 onClick={() => setShowAddMovieModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
@@ -356,7 +356,7 @@ const MovieListPage = () => {
                                 <Plus size={16} />
                             </Button>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Update library"
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                 onClick={handleUpdateList}
@@ -415,7 +415,7 @@ const MovieListPage = () => {
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="icon-sm"
                                         onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
@@ -470,7 +470,7 @@ const MovieListPage = () => {
                             </div>
                         </div>
                         <Button
-                            type="button"
+
                             variant="ghost"
                             size="icon"
                             title="Go to top"
@@ -481,7 +481,7 @@ const MovieListPage = () => {
                         </Button>
                     </div>
                 </main>
-            </div>
+            </div >
             {movieForChange &&
                 <MovieSelectionModal
                     open={!!movieForChange}
@@ -490,13 +490,16 @@ const MovieListPage = () => {
                     onClose={() => setMovieForChange(null)}
                 />
             }
-            {showAddMovieModal && (
-                <ManualMovieAdditionModal
-                    open={showAddMovieModal}
-                    onOpenChange={setShowAddMovieModal}
-                />
-            )}
-            {movieForPosterChange &&
+            {
+                showAddMovieModal && (
+                    <ManualMovieAdditionModal
+                        open={showAddMovieModal}
+                        onOpenChange={setShowAddMovieModal}
+                    />
+                )
+            }
+            {
+                movieForPosterChange &&
                 <MoviePosterSelectionModal
                     open={!!movieForPosterChange}
                     onOpenChange={(open) => { if (!open) setMovieForPosterChange(null); }}

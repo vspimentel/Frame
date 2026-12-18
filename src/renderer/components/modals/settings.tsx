@@ -60,7 +60,7 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
                             </SelectContent>
                         </Select>
                         <Button
-                            type="button" variant="ghost" size="icon-xs"
+                            variant="ghost" size="icon-xs"
                             disabled={!selectedLanguage || languages.includes(selectedLanguage)}
                             onClick={() => handleAddLanguage()}
                             className="size-8 h-full aspect-square rounded-lg border border-dashed border-white/10 text-white/45 hover:border-white/20 hover:bg-white/10 hover:text-white"
@@ -84,7 +84,7 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
                                 <TableCell className="w-8/10 px-2 py-1.5 text-[11px] font-medium text-white/65">{getLanguageName(language)}</TableCell>
                                 <TableCell className="w-1/10 px-2 py-1 text-right">
                                     <Button
-                                        type="button" variant="ghost" size="icon-xs"
+                                        variant="ghost" size="icon-xs"
                                         onClick={() => handleRemoveLanguage(language)}
                                         className="size-6 rounded-md text-white/30 hover:bg-white/10 hover:text-white"
                                     >
@@ -97,7 +97,7 @@ const LanguagePreference = ({ title, languages, onChange }: { title: string; lan
                             Array.from({ length: 3 - languages.length }).map((_, index) => (
                                 <TableRow key={`empty-${index}`} className="w-full border-white/6 hover:bg-transparent">
                                     <TableCell className="py-1">
-                                        <Button type="button" variant="ghost" size="icon-xs" className="size-6 invisible"><X size={11} /></Button>
+                                        <Button variant="ghost" size="icon-xs" className="size-6 invisible"><X size={11} /></Button>
                                     </TableCell>
                                 </TableRow>
                             ))
@@ -119,7 +119,6 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
         { id: "anime", label: "Anime", icon: Sparkles },
         { id: "games", label: "Games", icon: Gamepad2 },
         { id: "galleries", label: "Galleries", icon: Images },
-        { id: "general", label: "General", icon: Settings2 },
     ];
 
     const { data: currentConfig } = useGetConfig() as { data: AppConfig };
@@ -128,9 +127,12 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
         tmdbApiKey: currentConfig?.tmdbApiKey ?? "",
         openSubtitlesApiKey: currentConfig?.openSubtitlesApiKey ?? "",
         anilistKey: currentConfig?.anilistKey ?? "",
+        igdbClientId: currentConfig?.igdbClientId ?? "",
+        igdbClientSecret: currentConfig?.igdbClientSecret ?? "",
         moviesFolder: currentConfig?.moviesFolder ?? "",
         tvShowsFolder: currentConfig?.tvShowsFolder ?? "",
         animeFolder: currentConfig?.animeFolder ?? "",
+        gamesFolder: currentConfig?.gamesFolder ?? "",
         VLCPath: currentConfig?.VLCPath ?? "",
         moviePreferences: {
             reviewWith: currentConfig?.moviePreferences.reviewWith ?? "letterboxd",
@@ -149,6 +151,10 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
             ratingSystem: currentConfig?.tvPreferences?.ratingSystem ?? "over5",
             audioLanguage: currentConfig?.tvPreferences?.audioLanguage ?? [],
             subtitleLanguage: currentConfig?.tvPreferences?.subtitleLanguage ?? [],
+        },
+        gamePreferences: {
+            reviewWith: "local",
+            ratingSystem: currentConfig?.gamePreferences?.ratingSystem ?? "over5",
         }
     });
 
@@ -524,7 +530,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                 </div>
                                                 <Button
                                                     onClick={handleLetterboxdLogin}
-                                                    type="button" variant="ghost"
+                                                    variant="ghost"
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
                                                     <Link2 className="size-4" /> {letterboxdUsername ? "Log out from Letterboxd" : "Sign in to Letterboxd"}
@@ -540,7 +546,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                 </div>
                                                 <Button
                                                     onClick={handleImportLetterboxd}
-                                                    type="button" variant="ghost"
+                                                    variant="ghost"
                                                     disabled={!letterboxdUsername || isLetterboxdLoading || isImportingLetterboxd}
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
@@ -847,7 +853,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                 </div>
                                                 <Button
                                                     onClick={handleAnilistLogin}
-                                                    type="button" variant="ghost"
+                                                    variant="ghost"
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                                                 >
                                                     <Link2 className="size-4" /> {anilistUsername ? "Log out from Anilist" : "Sign in to Anilist"}
@@ -862,7 +868,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                     </div>
                                                 </div>
                                                 <Button
-                                                    type="button" variant="ghost"
+                                                    variant="ghost"
                                                     disabled={!anilistUsername || isAnilistLoading || isImportingAnilist}
                                                     onClick={handleImportAnilist}
                                                     className="mt-2 h-8 w-full rounded-lg border border-white/10 bg-white/4 text-xs text-white/65 hover:bg-white/10 hover:text-white"
@@ -886,7 +892,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                         {activeTab === "general" ? "General options" : `Options for ${settingsTabs.find((tab) => tab.id === activeTab)?.label}`}
                     </span>
                     <Button
-                        type="button" size="xs" variant="ghost"
+                        size="xs" variant="ghost"
                         onClick={handleSaveConfig}
                         className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                     >

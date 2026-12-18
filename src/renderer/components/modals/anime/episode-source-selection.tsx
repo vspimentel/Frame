@@ -28,7 +28,7 @@ const TMDBFallback = ({ onChoose }: { onChoose: () => void }) => {
                 Search for a TMDB entry to browse official seasons and episode groups.
             </p>
             <Button
-                type="button"
+
                 variant="ghost"
                 size="sm"
                 onClick={onChoose}
@@ -217,14 +217,14 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                     {tmdbMatch.tmdbId ? (
                         <p className="mt-1 text-xs text-white/40">
                             TMDB episodes for <span className="text-white/70">{tmdbMatch.tmdbTitle || anime.title}</span>{" "}
-                            <Button type="button" variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
+                            <Button variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
                                 Choose another TMDB entry
                             </Button>
                         </p>
                     ) : (
                         <p className="mt-1 text-xs text-white/40">
                             No TMDB entry assigned ·{" "}
-                            <Button type="button" variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
+                            <Button variant="ghost" size="xs" onClick={() => setOpenTMDBSelection(true)} className="h-auto px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100">
                                 Choose a TMDB entry
                             </Button>
                         </p>
@@ -236,7 +236,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                         {sourceTabs.map(({ id, label, icon: Icon }) => (
                             <Button
                                 key={id}
-                                type="button" variant="ghost"
+                                variant="ghost"
                                 onClick={() => handleTabChange(id)}
                                 disabled={id === 'files' && !anime.folder}
                                 className={`h-10 gap-2 rounded-lg border px-2 text-[11px] sm:text-xs ${activeTab === id ? "border-cyan-100/20 bg-cyan-100/8 text-cyan-50" : "border-white/8 bg-white/3 text-white/45 hover:bg-white/8 hover:text-white/75"}`}
@@ -328,7 +328,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                             ) : selectedEpisodeGroup ? (
                                 <div className="flex h-full min-h-full flex-col">
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => setSelectedEpisodeGroup(null)}
@@ -354,7 +354,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                                     return (
                                                         <button
                                                             key={`${group.order}-${group.name}`}
-                                                            type="button"
+
                                                             onClick={() => {
                                                                 setSelectedEpisodes({});
                                                                 setSelectedGroup(group);
@@ -391,7 +391,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                                                 {episodeGroups.map((group) => (
                                                     <button
                                                         key={group.id}
-                                                        type="button"
+
                                                         onClick={() => {
                                                             setSelectedEpisodes({});
                                                             setSelectedGroup(null);
@@ -495,7 +495,7 @@ export default function AnimeEpisodeSourceSelectionModal({ open, onOpenChange, a
                         {anime.anilistId && anime.episodes ? `${selectedEpisodeCount} of ${anime.episodes} episodes selected` : "No episode count available"}
                     </p>
                     <Button
-                        type="button"
+
                         onClick={handleSaveSelection}
                         disabled={!canSaveSelection || changeAnimeEpisodeSource.isPending}
                         className="h-9 gap-2 rounded-lg bg-cyan-100 px-4 text-xs font-medium text-zinc-950 hover:bg-cyan-50 disabled:bg-white/5 disabled:text-white/25"

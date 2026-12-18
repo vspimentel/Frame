@@ -158,14 +158,14 @@ const SubtitlesSearchModal = ({ open, onOpenChange, media, type, onClose }: { op
                             <div className="flex shrink-0 items-center gap-1.5">
                                 <Button
                                     onClick={() => handleTestSubtitle(subtitle.attributes.files[0].file_id)}
-                                    type="button" variant="ghost" size="xs"
+                                    variant="ghost" size="xs"
                                     className="h-7 rounded-md border border-white/10 bg-white/2.5 px-2.5 text-[10px] text-cyan-50/90 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                 >
                                     {subtitleFile == subtitle.attributes.files[0].file_id && isDownloading ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Test
                                 </Button>
                                 <Button
                                     onClick={() => handleSaveSubtitleFile(subtitle.attributes.files[0].file_id, subtitle.attributes.files[0].file_name)}
-                                    type="button" variant="ghost" size="xs"
+                                    variant="ghost" size="xs"
                                     className={`h-7 rounded-md border px-2.5 text-[10px] font-medium shadow-sm transition-colors border-cyan-200/25 bg-cyan-100/10 text-cyan-50/90 hover:border-cyan-200/40 hover:bg-cyan-100/20 hover:text-white}`}
                                 >
                                     {subtitleFile == subtitle.attributes.files[0].file_id && isSaving ? <Loader2 size={12} className="animate-spin" /> : <Download size={12} />} Save

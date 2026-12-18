@@ -25,8 +25,6 @@ import { readSafeCache } from "../cache-service";
 import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
 import { validators } from "../../actions/general";
 import { Activity } from "../../database/schema/activity";
-import { MovieUnlisted } from "../../database/schema/movies-unlisted";
-import { deleteMovieUnlisted, getMovieUnlisted } from "../../database/services/movie-unlisted-db-service";
 import { Review } from "../../database/schema/review";
 import { getActivities, updateActivity } from "../../database/services/activity-db-service";
 import { getEpisodeGroups } from "../../database/services/episode-group-db-service";

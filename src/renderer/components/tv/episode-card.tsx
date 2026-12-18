@@ -1,6 +1,6 @@
 import { Episode, Media, MediaMetadata } from "#types/common";
 import { formatDateShort, formatMinutes, formatSeconds, showToast } from "#utils/common";
-import { Clock3, FilePlus2, Image, LoaderCircle, Play, Subtitles, Trash2, Video } from "lucide-react";
+import { Check, Clock3, FilePlus2, Image, LoaderCircle, Play, Subtitles, Trash2, Video } from "lucide-react";
 import EpisodeStreamMetadata from "./episode-metadata";
 import { Button } from "#components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
@@ -13,7 +13,7 @@ import { useDeleteEpisode } from "#hooks/actions/tv/useDeleteEpisode";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
 import { useCalculateHash } from "#hooks/actions/subtitles/useCalculateHash";
 
-const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumbnailSelect, metadata }: { episode: Episode; media: Media, type: string, playButton: React.ReactNode, progressOption?: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, }) => {
+const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumbnailSelect, metadata, watched = false }: { episode: Episode; media: Media, type: string, playButton: React.ReactNode, progressOption?: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, watched?: boolean }) => {
     const thumbnail = episode.thumbnail || media.backdrop;
     const duration = formatMinutes(episode.duration ?? 0);
     const episodeNumber = episode.number ?? 0;
@@ -136,8 +136,8 @@ const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumb
                 onOpenChange={(open) => { if (open || !subtitleSearchRequested.current) setOpenContextMenu(open) }}
             >
                 <ContextMenuTrigger className="block w-full rounded-xl text-left">
-                    <article className="flex items-center gap-3 rounded-xl border border-white/8 bg-black/15 p-3 transition hover:border-white/15 hover:bg-white/4">
-                        <div className="relative h-16 w-28 shrink-0 overflow-hidden rounded-lg">
+                    <article className={`flex items-center gap-3 rounded-xl border p-3 transition ${watched ? "border-cyan-100/15 bg-cyan-100/4 hover:border-cyan-100/25 hover:bg-cyan-100/6" : "border-white/8 bg-black/15 hover:border-white/15 hover:bg-white/4"}`}>
+                        <div className={`relative h-16 w-28 shrink-0 overflow-hidden rounded-lg ${watched ? "ring-1 ring-inset ring-cyan-100/20" : ""}`}>
                             {thumbnail
                                 ? <img src={thumbnail} className="absolute inset-0 size-full object-cover" />
                                 : <div className="absolute inset-0 -z-20 flex items-center justify-center bg-zinc-950/80" />
@@ -149,14 +149,14 @@ const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumb
                         <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2">
                                 <span className="shrink-0 text-xs font-semibold tabular-nums text-cyan-100/55">{String(episodeNumber).padStart(2, "0")}</span>
-                                <h3 className="truncate text-sm font-medium text-white/85">{episode.title || "Untitled episode"}</h3>
+                                <h3 className={`truncate text-sm font-medium ${watched ? "text-white/95" : "text-white/85"}`}>{episode.title || "Untitled episode"}</h3>
                             </div>
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-white/40">
                                 <span className="inline-flex items-center gap-1">
                                     <Clock3 size={10} /> Last watched: {episode.lastWatched ? formatDateShort(episode.lastWatched) : "Never"}
                                 </span>
                                 <span className="inline-flex items-center gap-1">
-                                    <Play size={10} /> {lastPlaytime > 0 ? `Resume at ${formatSeconds(lastPlaytime)}` : "Not started"}
+                                    {watched ? <><Check size={10} /> Watched</> : <><Play size={10} /> {lastPlaytime > 0 ? `Resume at ${formatSeconds(lastPlaytime)}` : "Not started"}</>}
                                 </span>
                             </div>
                             <div className="mt-2">

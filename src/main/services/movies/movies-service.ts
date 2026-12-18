@@ -5,7 +5,7 @@ import pLimit from "p-limit";
 import { readSafeCache } from "../cache-service";
 import { getConfig } from "../config-service";
 import { Movie } from "../../database/schema/movie";
-import { saveMovie, getMovies as getMoviesDB, updateMovie as updateMovieDB, getMovie } from "../../database/services/movie-db-service";
+import { saveMovie, getMovies as getMoviesDB, updateMovie, getMovie } from "../../database/services/movie-db-service";
 import { getMovieCredits, getMovieImages as getMovieTMDBImages, getMovieInfo as getMovieTMDBInfo, getMovieReviews, getSimilarMovies, searchMovies, formatMovieImages, pickBestMatch } from "./tmdb-movie-service";
 import { getSubtitleLanguage, getVideoMetadata } from "../metadata-service";
 import { DownloadSource, SubtitleFile, VideoMetadata } from "../../types/common";
@@ -307,10 +307,11 @@ export async function updateActivities(movie: Movie): Promise<void> {
     }
 
     if (latestReview) {
-      updateMovieDB(movie.id, { rating: latestReview.rating });
+      updateMovie(movie.id, { rating: latestReview.rating });
     }
   }
 }
+
 export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Movie> {
   const MOVIES_FOLDER = getConfig().moviesFolder;
 
@@ -351,7 +352,7 @@ export async function addMovie(folderPath?: string, tmdbId?: number): Promise<Mo
     const movieDataWithMetadata = { ...movieData, ...metadata };
 
     if (sameMovie && !sameMovie.folder) {
-      const updated = updateMovieDB(sameMovie.id, movieDataWithMetadata);
+      const updated = updateMovie(sameMovie.id, movieDataWithMetadata);
       if (updated) return updated;
     }
     newMovie = saveMovie(movieDataWithMetadata);

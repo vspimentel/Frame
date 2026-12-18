@@ -32,34 +32,34 @@ const ListSidebar = () => {
             <div className="flex justify-between flex-col h-full">
                 <nav className="flex flex-col gap-1">
                     <Link to="/movies" >
-                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/movies" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                        <Button variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/movies" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                             <Clapperboard size={16} className="text-cyan-100/80" /> Movies <span className="ml-auto text-xs text-white/40">{counts?.movies && counts.movies > 0 ? counts.movies : "—"}</span>
                         </Button>
                     </Link>
                     <Link to="/tv">
-                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/tv" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                        <Button variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/tv" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                             <Tv size={16} className="text-white/40" /> TV shows <span className="ml-auto text-xs text-white/40">{counts?.tvShows && counts.tvShows > 0 ? counts.tvShows : "—"}</span>
                         </Button>
                     </Link>
                     <Link to="/anime" >
-                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/anime" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                        <Button variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/anime" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                             <Sparkles size={16} className="text-white/40" />Anime <span className="ml-auto text-xs text-white/40">{counts?.anime && counts.anime > 0 ? counts.anime : "—"}</span>
                         </Button>
                     </Link>
                     <Link to="/games" >
-                        <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/games" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                        <Button variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/games" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                             <Gamepad2 size={16} className="text-white/40" />Games <span className="ml-auto text-xs text-white/40">{counts?.games && counts.games > 0 ? counts.games : "—"}</span>
                         </Button>
                     </Link>
-                    <Button type="button" variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/galleries" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
+                    <Button variant="ghost" className={`h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm ${currentPath === "/galleries" ? "border border-white/10 bg-white/8 text-white/90 hover:bg-white/10 hover:text-white" : "text-white/55 hover:bg-white/10 hover:text-white"}`}>
                         <Images size={16} className="text-white/40" />Galleries <span className="ml-auto text-xs text-white/40">{counts?.galleries && counts.galleries > 0 ? counts.galleries : "—"}</span>
                     </Button>
                 </nav>
                 <nav className="flex flex-col gap-1">
-                    <Button type="button" variant="ghost" onClick={handleOpenHistory} className="mt-3 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                    <Button variant="ghost" onClick={handleOpenHistory} className="mt-3 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                         <History size={16} className="text-white/45" />History
                     </Button>
-                    <Button type="button" variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
+                    <Button variant="ghost" onClick={handleOpenSettings} className="mt-1 h-auto w-full justify-start cursor-pointer gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/55 hover:bg-white/10 hover:text-white">
                         <Settings size={16} className="text-white/45" />Settings
                     </Button>
                 </nav>

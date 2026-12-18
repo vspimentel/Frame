@@ -140,12 +140,12 @@ const ManualMovieAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpe
                                                 {getYearFromDate(movie.release_date)}
                                                 <span className="px-0.5">·</span>
                                                 <Globe size={13} />
-                                                {movie.original_language ? getLanguageName(movie.original_language) || "Unknown" : "Unknown"}
+                                                <span className="min-w-0 truncate">{movie.original_language ? getLanguageName(movie.original_language) : "Unknown"}</span>
                                             </div>
                                             <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">{movie.overview}</div>
                                         </div>
                                         <Button
-                                            type="button" variant="ghost" size="sm"
+                                            variant="ghost" size="sm"
                                             onClick={() => handleAddMovie(movie.id)}
                                             disabled={isAddingMovie}
                                             className="cursor-pointer rounded-lg border border-white/10 px-3 text-xs text-white/55 hover:bg-white/10 hover:text-white"

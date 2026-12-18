@@ -221,7 +221,7 @@ const TvShowListPage = () => {
                                 <PopoverTrigger
                                     render={
                                         <Button
-                                            type="button" variant="ghost" size="icon"
+                                            variant="ghost" size="icon"
                                             className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                         />
                                     }
@@ -239,7 +239,7 @@ const TvShowListPage = () => {
                                             Filter TV shows
                                         </PopoverTitle>
                                         <Button
-                                            type="button" variant="ghost" size="xs"
+                                            variant="ghost" size="xs"
                                             onClick={clearFilters} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                         >
                                             <RotateCcw size={12} /> Clear
@@ -275,7 +275,7 @@ const TvShowListPage = () => {
                                 </PopoverContent>
                             </Popover>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Add TV show"
                                 onClick={() => setShowAddTvShowModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
@@ -283,7 +283,7 @@ const TvShowListPage = () => {
                                 <Plus size={16} />
                             </Button>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Update library"
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                 onClick={handleUpdateList}
@@ -342,7 +342,7 @@ const TvShowListPage = () => {
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="icon-sm"
                                         onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
@@ -397,7 +397,7 @@ const TvShowListPage = () => {
                             </div>
                         </div>
                         <Button
-                            type="button"
+
                             variant="ghost"
                             size="icon"
                             title="Go to top"
@@ -408,7 +408,7 @@ const TvShowListPage = () => {
                         </Button>
                     </div>
                 </main>
-            </div>
+            </div >
             {tvShowForChange &&
                 <TvShowSelectionModal
                     open={!!tvShowForChange}
@@ -417,13 +417,16 @@ const TvShowListPage = () => {
                     onClose={() => setTvShowForChange(null)}
                 />
             }
-            {showAddTvShowModal && (
-                <ManualTvShowAdditionModal
-                    open={showAddTvShowModal}
-                    onOpenChange={setShowAddTvShowModal}
-                />
-            )}
-            {tvShowForPosterChange &&
+            {
+                showAddTvShowModal && (
+                    <ManualTvShowAdditionModal
+                        open={showAddTvShowModal}
+                        onOpenChange={setShowAddTvShowModal}
+                    />
+                )
+            }
+            {
+                tvShowForPosterChange &&
                 <TvShowPosterSelectionModal
                     open={!!tvShowForPosterChange}
                     onOpenChange={(open) => { if (!open) setTvShowForPosterChange(null); }}

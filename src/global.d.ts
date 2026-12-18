@@ -11,6 +11,8 @@ import type { Activity } from "#types/history";
 import type { AnilistImportResult, AnilistMedia } from "./main/types/anilist";
 import type { TvShow } from "#types/tv";
 import type { TvShowDetails } from "./main/types/tv";
+import type { IGDBGameResult } from "./main/types/igdb";
+import { SteamGridImage, SteamGridResult } from "./main/types/steamgrid";
 
 declare module "*.css";
 
@@ -70,6 +72,10 @@ declare global {
 
     // Game services
     getGames: { update?: boolean };
+    searchGames: { query: string };
+    getGameImages: { type: string, steamId?: number, steamGridId?: number };
+    searchSteamGridGames: { query: string };
+    getTrendingGames: void;
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -102,8 +108,8 @@ declare global {
     createMovieEpisodeGroup: { movieId: number; data: string };
 
     // Anime actions
-    changeAnimeImage: { animeId: number; imagePath: string; type: "poster" | "backdrop" };
-    selectLocalAnimeImage: { animeId: number; sourcePath: string; type: "poster" | "backdrop" };
+    changeAnimeImage: { animeId: number; imagePath: string; type: string };
+    selectLocalAnimeImage: { animeId: number; sourcePath: string; type: string };
     changeAnime: { animeId: number; kitsuId: number };
     updateAnimeFiles: { animeId: number };
     changeAnimeTMDBId: { animeId: number; tmdbId: number, title: string, type: string };
@@ -137,6 +143,15 @@ declare global {
     deleteEpisodeFile: { episodeId: number; };
     deleteEpisode: { episodeId: number; };
 
+    // Game actions
+    changeGame: { gameId: number; igdbId: number };
+    addGameFolder: { gameId: number; folderPath: string };
+    removeGameEntry: { gameId: number };
+    addGameManually: { igdbId: number; folderPath?: string };
+    changeGameImage: { gameId: number; imagePath: string; type: string };
+    selectLocalGameImage: { gameId: number; sourcePath: string; type: string };
+    changeSteamGridId: { gameId: number; steamGridId: number };
+
     // Subtitles actions
     calculateHash: { mediaId: number; type: string };
     addSubtitleFile: { mediaId: number; type: string; sourcePath: string };
@@ -147,6 +162,7 @@ declare global {
     addTorrentFile: { mediaId: number; type: string; sourcePath: string };
     addDownloadLink: { mediaId: number; type: string; link: string };
     deleteSource: { mediaId: number; type: string; sourceType: string; sourceValue: string };
+    backupSources: { mediaId: number; type: string };
 
     // Activity actions
     makeLocalReview: { reviewInput: string, activityId?: number, reviewForId?: number };
@@ -216,6 +232,10 @@ declare global {
 
     // Game services
     getGames: Game[];
+    searchGames: IGDBGameResult[];
+    getGameImages: SteamGridImage[];
+    searchSteamGridGames: SteamGridResult[];
+    getTrendingGames: IGDBGameResult[];
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -283,6 +303,15 @@ declare global {
     deleteEpisodeFile: ResultResponse;
     deleteEpisode: ResultResponse;
 
+    // Game actions
+    changeGame: ResultResponse;
+    addGameFolder: ResultResponse;
+    removeGameEntry: ResultResponse;
+    addGameManually: ResultResponse;
+    changeGameImage: ResultResponse;
+    selectLocalGameImage: ResultResponse;
+    changeSteamGridId: ResultResponse;
+
     // Subtitles actions
     calculateHash: ResultResponse;
     addSubtitleFile: ResultResponse;
@@ -293,6 +322,7 @@ declare global {
     addTorrentFile: ResultResponse;
     addDownloadLink: ResultResponse;
     deleteSource: ResultResponse;
+    backupSources: ResultResponse;
 
     // Activity actions
     makeLocalReview: ResultResponse;
@@ -362,6 +392,10 @@ declare global {
 
     // Game services
     getGames: (update?: boolean) => Promise<Game[]>;
+    searchGames: (query: string) => Promise<IGDBGameResult[]>;
+    getGameImages: (type: string, steamId?: number, steamGridId?: number) => Promise<SteamGridImage[]>;
+    searchSteamGridGames: (query: string) => Promise<SteamGridResult[]>;
+    getTrendingGames: () => Promise<IGDBGameResult[]>;
 
 
     // Options services
@@ -395,8 +429,8 @@ declare global {
     createMovieEpisodeGroup: (movieId: number, data: string) => Promise<ResultResponse>;
 
     // Anime actions
-    changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => Promise<ResultResponse>;
-    selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => Promise<ResultResponse>;
+    changeAnimeImage: (animeId: number, imagePath: string, type: string) => Promise<ResultResponse>;
+    selectLocalAnimeImage: (animeId: number, image: File, type: string) => Promise<ResultResponse>;
     changeAnime: (animeId: number, kitsuId: number) => Promise<ResultResponse>;
     updateAnimeFiles: (animeId: number) => Promise<ResultResponse>;
     changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => Promise<ResultResponse>;
@@ -430,6 +464,15 @@ declare global {
     deleteEpisodeFile: (episodeId: number) => Promise<ResultResponse>;
     deleteEpisode: (episodeId: number) => Promise<ResultResponse>;
 
+    // Game actions
+    changeGame: (gameId: number, igdbId: number) => Promise<ResultResponse>;
+    addGameFolder: (gameId: number, folderPath: string) => Promise<ResultResponse>;
+    removeGameEntry: (gameId: number) => Promise<ResultResponse>;
+    addGameManually: (igdbId: number, folderPath?: string) => Promise<ResultResponse>;
+    changeGameImage: (gameId: number, imagePath: string, type: string) => Promise<ResultResponse>;
+    selectLocalGameImage: (gameId: number, image: File, type: string) => Promise<ResultResponse>;
+    changeSteamGridId: (gameId: number, steamGridId: number) => Promise<ResultResponse>;
+
     // Subtitles actions
     calculateHash: (mediaId: number, type: string) => Promise<ResultResponse>;
     addSubtitleFile: (mediaId: number, type: string, file: File) => Promise<ResultResponse>;
@@ -440,6 +483,7 @@ declare global {
     addTorrentFile: (mediaId: number, type: string, file: File) => Promise<ResultResponse>;
     addDownloadLink: (mediaId: number, type: string, link: string) => Promise<ResultResponse>;
     deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => Promise<ResultResponse>;
+    backupSources: (mediaId: number, type: string) => Promise<ResultResponse>;
 
     // Activity actions
     makeLocalReview: (reviewInput: string, activityId?: number, reviewForId?: number) => Promise<ResultResponse>;

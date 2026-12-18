@@ -1,9 +1,9 @@
-import { createRequestQueue, normalizeTitle } from "../../utils/common";
-import fs from "node:fs/promises";
+import { createRequestQueue, ensureDirectory, normalizeTitle } from "../../utils/common";
 import path from "node:path";
-import { app, BrowserWindow, safeStorage } from "electron";
+import fs from "node:fs/promises";
+import { app, safeStorage } from "electron";
 import { getConfig } from "../config-service";
-import { IGDBGameDetails, IGDBGameResult, IGDBGameSearch } from "../../types/igdb";
+import { IGDBGameDetails, IGDBGameResult, IGDBGameSearch, IGDBPopularity } from "../../types/igdb";
 
 const queue = createRequestQueue({
     intervalMs: 0,
@@ -19,7 +19,8 @@ const tokenPath = () => path.join(app.getPath("userData"), "config", "igdb-token
 const expirationPath = () => path.join(app.getPath("userData"), "config", "igdb-token-expiration.txt");
 
 async function saveToken(token: string, expiration: number): Promise<void> {
-    await fs.mkdir(path.dirname(tokenPath()), { recursive: true });
+    ensureDirectory(path.dirname(tokenPath()));
+    ensureDirectory(path.dirname(expirationPath()));
     const data = safeStorage.isEncryptionAvailable()
         ? safeStorage.encryptString(token)
         : Buffer.from(token, "utf8");
@@ -106,7 +107,7 @@ async function IGDBSerializedRequest<T>(url: string, body: string): Promise<T> {
     return response;
 }
 
-async function IGDBRequest<T>(url: string): Promise<T> {
+async function IGDBRequest<T>(url: string, body?: string): Promise<T> {
     const igdbToken = await getIGDBToken() || await requestIGDBToken();
     const igdbClientId = getConfig().igdbClientId;
 
@@ -117,6 +118,8 @@ async function IGDBRequest<T>(url: string): Promise<T> {
             "Client-ID": igdbClientId,
             Authorization: `Bearer ${igdbToken}`,
         },
+        method: "POST",
+        body: body,
     });
 
     if (!response.ok) throw new Error(`IGDB request failed (${response.status} ${response.statusText})`);
@@ -131,7 +134,7 @@ export async function searchGames(query: string): Promise<IGDBGameResult[]> {
 
     const results = await IGDBSerializedRequest<IGDBGameSearch>(
         url.toString(),
-        `search "${query}"; fields id,name,cover.image_id,first_release_date; limit 10;`
+        `search "${query}"; fields id,name,summary,cover.image_id,first_release_date,involved_companies.company.name,involved_companies.developer; limit 10;`
     );
 
     return results;
@@ -151,8 +154,30 @@ export async function getGameInfo(igdbId: number): Promise<IGDBGameDetails> {
 
     const results = await IGDBSerializedRequest<IGDBGameDetails[]>(
         url.toString(),
-        `where id = ${igdbId}; fields id,name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name,involved_companies.company.name,involved_companies.developer,involved_companies.publisher;`
+        `where id = ${igdbId}; fields id,name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name,involved_companies.company.name,involved_companies.developer;`
     );
 
     return results[0];
+}
+
+
+export async function getTrendingGames(): Promise<IGDBGameResult[]> {
+    const trendingUrl = new URL(`https://api.igdb.com/v4/popularity_primitives`);
+
+    const trending = await IGDBSerializedRequest<IGDBPopularity[]>(
+        trendingUrl.toString(),
+        `fields game_id,value; where popularity_type = 9; sort value desc; limit 10;`
+    );
+
+    const ids = trending.map((item) => item.game_id).join(",");
+    if (!ids) return [];
+
+    const url = new URL(`https://api.igdb.com/v4/games`);
+
+    const results = await IGDBRequest<IGDBGameSearch>(
+        url.toString(),
+        `fields id,name,summary,cover.image_id,first_release_date,involved_companies.company.name,involved_companies.developer; where id = (${ids});`
+    );
+
+    return results;
 }

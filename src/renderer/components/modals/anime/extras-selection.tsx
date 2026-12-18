@@ -28,7 +28,7 @@ const TMDBFallback = ({ onChoose }: { onChoose: () => void }) => {
                 Search for a TMDB entry to browse official seasons and episode groups.
             </p>
             <Button
-                type="button"
+
                 variant="ghost"
                 size="sm"
                 onClick={onChoose}
@@ -208,7 +208,7 @@ const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolea
                                     />
                                     <InputGroupAddon align="inline-end">
                                         <InputGroupButton
-                                            type="button"
+
                                             size="icon-xs"
                                             title="Clear selected AniList entry"
                                             disabled={anilistId === null}
@@ -224,7 +224,7 @@ const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolea
                                 </InputGroup>
                             </Field>
                             <Button
-                                type="button" variant="ghost"
+                                variant="ghost"
                                 onClick={() => setOpenAnimeSelection(true)}
                                 className="h-9 shrink-0 gap-2 rounded-lg border border-white/10 bg-white/4 px-3 text-xs text-white/65 hover:bg-white/10 hover:text-white"
                             >
@@ -237,7 +237,7 @@ const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolea
                         {sourceTabs.map(({ id, label, icon: Icon }) => (
                             <Button
                                 key={id}
-                                type="button" variant="ghost"
+                                variant="ghost"
                                 onClick={() => handleTabChange(id)}
                                 disabled={id === 'files' && !anime.folder}
                                 className={`h-10 gap-2 rounded-lg border px-2 text-[11px] sm:text-xs ${activeTab === id ? "border-cyan-100/20 bg-cyan-100/8 text-cyan-50" : "border-white/8 bg-white/3 text-white/45 hover:bg-white/8 hover:text-white/75"}`}
@@ -276,7 +276,7 @@ const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolea
                                             <h3 className="text-sm font-medium text-white/80">Official seasons</h3>
                                             <p className="mt-1 text-xs text-white/40">Select a season to select its episodes.</p>
                                         </div>
-                                        <Button type="button" variant="ghost" size="sm" onClick={() => setOpenTMDBSelection(true)} className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/4 px-2.5 text-[11px] text-white/60 hover:bg-white/10 hover:text-white">
+                                        <Button variant="ghost" size="sm" onClick={() => setOpenTMDBSelection(true)} className="h-8 gap-1.5 rounded-lg border border-white/10 bg-white/4 px-2.5 text-[11px] text-white/60 hover:bg-white/10 hover:text-white">
                                             <Search size={13} />Change TMDB entry
                                         </Button>
                                     </div>
@@ -371,7 +371,7 @@ const AnimeExtrasSelectionModal = ({ open, onOpenChange, anime }: { open: boolea
                             {selectedEpisodeCount} {selectedEpisodeCount === 1 ? "item" : "items"} selected
                         </p>
                         <Button
-                            type="button"
+
                             disabled={selectedEpisodeCount === 0 || !sectionTitle.trim()}
                             onClick={handleCreateAnimeEpisodeGroup}
                             className="h-9 gap-2 rounded-lg bg-cyan-100 px-4 text-xs font-medium text-zinc-950 hover:bg-cyan-50 disabled:bg-white/5 disabled:text-white/25"

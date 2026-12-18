@@ -90,7 +90,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                         {!reviewSiteId && (
                             <>
                                 <Button
-                                    type="button" variant="ghost" size="icon-xs"
+                                    variant="ghost" size="icon-xs"
                                     title={activity.review ? "Edit review" : "Add review"}
                                     className="-mr-1 -mt-1 size-7 shrink-0 rounded-lg text-white/35 hover:bg-cyan-400/10 hover:text-cyan-200"
                                     onClick={() => onManageReview(activity)}
@@ -101,7 +101,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                                     }
                                 </Button>
                                 <Button
-                                    type="button" variant="ghost" size="icon-xs"
+                                    variant="ghost" size="icon-xs"
                                     title="Delete activity"
                                     className="-mr-1 -mt-1 size-7 shrink-0 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
                                     onClick={() => onDeleteActivity(activity)}
@@ -355,7 +355,7 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                 <DialogFooter className="flex items-center justify-between border-t border-white/8 px-5 py-3 text-[11px] text-white/35 sm:px-6">
                     <span>Showing {activities.length} activities</span>
                     <Button
-                        type="button" variant="ghost" size="xs"
+                        variant="ghost" size="xs"
                         className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                     >
                         Close

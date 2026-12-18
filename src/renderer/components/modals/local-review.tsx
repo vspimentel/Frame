@@ -114,7 +114,7 @@ export default function LocalReviewModal({ open, onOpenChange, media, type, revi
                             <InputGroup className="border-white/10 bg-white/5 ">
                                 <InputGroupAddon align="inline-start" >
                                     <InputGroupButton
-                                        type="button"
+
                                         size="icon-xs"
                                         disabled={reviewForm.rating <= 0}
                                         className="text-white/55 hover:bg-white/10 hover:text-white disabled:pointer-events-auto"
@@ -130,7 +130,7 @@ export default function LocalReviewModal({ open, onOpenChange, media, type, revi
                                 />
                                 <InputGroupAddon align="inline-end" className="shrink-0">
                                     <InputGroupButton
-                                        type="button"
+
                                         size="icon-xs"
                                         disabled={reviewForm.rating >= maxRating}
                                         className="text-white/55 hover:bg-white/10 hover:text-white disabled:pointer-events-auto"
@@ -188,7 +188,7 @@ export default function LocalReviewModal({ open, onOpenChange, media, type, revi
 
                 <DialogFooter className="flex items-center justify-end border-t border-white/8 px-5 py-3 text-[11px] text-white/35 sm:px-6">
                     <Button
-                        type="button" variant="ghost" size="xs"
+                        variant="ghost" size="xs"
                         className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                         onClick={handleSaveReview}
                     >

@@ -1,4 +1,4 @@
-import { Game } from "../../database/schema";
+import { Activity, Game, GameUnlisted, Review } from "../../database/schema";
 import { getConfig } from "../config-service";
 import { getGame, getGames as getGamesDB, saveGame, updateGame } from "../../database/services/game-db-service";
 import pLimit from "p-limit";
@@ -10,7 +10,11 @@ import { GameFolder } from "../../types/game";
 import { IGDBGameDetails } from "../../types/igdb";
 import { readSafeCache } from "../cache-service";
 import { getGameInfo as getIGDBGameInfo, pickBestMatch, searchGames } from "./igdb-service";
-import { getImage } from "../../utils/common";
+import { getImage, getImageDimensions } from "../../utils/common";
+import { getActivities, updateActivity } from "../../database/services/activity-db-service";
+import { deleteGameUnlisted, getGameUnlisted } from "../../database/services/game-unlisted-db-service";
+import { getReview, updateReview } from "../../database/services/review-db-service";
+import { DownloadSource } from "../../types/common";
 
 export async function getGames(update?: boolean): Promise<Game[]> {
     const IGDB_CLIENT_ID = getConfig().igdbClientId;
@@ -102,36 +106,74 @@ export async function getGameInfo(folderName?: string, igdbId?: number): Promise
 }
 
 export async function formatGameInfo(gameInfo?: IGDBGameDetails): Promise<Partial<Game>> {
-    let poster = "";
-    let backdrop = "";
+    let poster: string | undefined;
+    let posterDimensions: { width: number; height: number } | undefined;
+    let backdrop: string | undefined;
+    let backdropDimensions: { width: number; height: number } | undefined;
 
     if (gameInfo?.cover.image_id) {
-        try { poster = (await getImage(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.cover.image_id}.jpg`, "games")); }
-        catch (error) { console.warn("Failed to fetch movie poster:", error); }
+        try {
+            poster = (await getImage(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.cover.image_id}.jpg`, "games"));
+            posterDimensions = await getImageDimensions(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.cover.image_id}.jpg`);
+        }
+        catch (error) {
+            console.warn("Failed to fetch movie poster:", error);
+        }
     }
 
     if (gameInfo?.artworks && gameInfo.artworks.length > 0) {
-        try { backdrop = (await getImage(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.artworks[0].image_id}.jpg`, "games")); }
-        catch (error) { console.warn("Failed to fetch movie backdrop:", error); }
+        try {
+            backdrop = (await getImage(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.artworks[0].image_id}.jpg`, "games"));
+            backdropDimensions = await getImageDimensions(`https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.artworks[0].image_id}.jpg`);
+        }
+        catch (error) {
+            console.warn("Failed to fetch movie backdrop:", error);
+        }
     }
 
-    const steamId = gameInfo?.external_games.find((game) => game.external_game_source.name.toLowerCase() === "steam")?.uid;
+    const steamId = gameInfo?.external_games ? gameInfo.external_games.find((game) => game.external_game_source.name.toLowerCase() === "steam")?.uid : undefined;
     const releaseDate = gameInfo?.first_release_date ? new Date(gameInfo.first_release_date * 1000).toISOString().split("T")[0] : undefined;
-
-    const developers = gameInfo?.involved_companies.filter((company) => company.developer).map((company) => company.company.name);
+    const developers = gameInfo?.involved_companies ? gameInfo.involved_companies.filter((company) => company.developer).map((company) => company.company.name) : undefined;
 
     return {
         igdbId: gameInfo?.id,
-        steamId: steamId,
+        steamId: steamId ? parseInt(steamId) : undefined,
         title: gameInfo?.name,
         overview: gameInfo?.summary,
         releaseDate: releaseDate,
         poster: poster,
+        originalPoster: JSON.stringify({
+            url: gameInfo?.cover.image_id ? `https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.cover.image_id}.jpg` : undefined,
+            width: posterDimensions?.width,
+            height: posterDimensions?.height,
+        }),
         posterFilename: gameInfo?.cover.image_id ? `${gameInfo.cover.image_id}.jpg` : undefined,
         backdrop: backdrop,
+        originalBackdrop: JSON.stringify({
+            url: gameInfo?.artworks && gameInfo.artworks.length > 0 ? `https://images.igdb.com/igdb/image/upload/t_1080p/${gameInfo.artworks[0].image_id}.jpg` : undefined,
+            width: backdropDimensions?.width,
+            height: backdropDimensions?.height,
+        }),
         backdropFilename: gameInfo?.artworks && gameInfo.artworks.length > 0 ? `${gameInfo.artworks[0].image_id}.jpg` : undefined,
         genres: JSON.stringify(gameInfo?.genres || []),
         developers: JSON.stringify(developers || []),
+    };
+}
+
+export async function getGameMetadata(folder: GameFolder, originalLanguage?: string): Promise<Partial<Game>> {
+    const sources: DownloadSource[] = folder.torrentFiles.map((source) => ({ type: "torrent", source }));
+
+    const filesize = folder.files.reduce((total, file) => {
+        const filePath = path.join(folder!.path, file);
+        try { const stats = fs.statSync(filePath); return total + stats.size; }
+        catch { return total; }
+    }, 0);
+
+    return {
+        folder: folder.name,
+        root: folder.root,
+        sources: JSON.stringify(sources),
+        filesize: filesize,
     };
 }
 
@@ -171,16 +213,52 @@ export async function addGame(folderPath?: string, igdbId?: number): Promise<Gam
         if (sameGame) throw new Error("This game is already in your library.");
         newGame = saveGame(gameData);
     } else {
-        const gameDataWithPath = { ...gameData, folder: folder.name, root: folder.root };
+
+        const metadata = await getGameMetadata(folder);
+        const gameDataWithMetadata = { ...gameData, ...metadata };
+
         if (sameGame && !sameGame.folder) {
-            const updated = updateGame(sameGame.id, gameDataWithPath);
+            const updated = updateGame(sameGame.id, gameDataWithMetadata);
             if (updated) return updated;
         }
 
-        newGame = saveGame(gameDataWithPath);
+        newGame = saveGame(gameDataWithMetadata);
     }
 
-    //if (newGame.igdbId) await updateActivities(newGame);
+    if (newGame.igdbId) await updateActivities(newGame);
 
     return newGame;
+}
+
+export async function updateActivities(game: Game): Promise<void> {
+    const activities = getActivities(eq(Activity.mediaApiId, game.igdbId!));
+    if (activities.length > 0) {
+        const movieUnlisted = getGameUnlisted(eq(GameUnlisted.id, activities[0].mediaId));
+
+        if (movieUnlisted) deleteGameUnlisted(movieUnlisted.id);
+
+        const sortedActivities = activities.sort(
+            (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
+        );
+
+        let latestReview: Review | undefined;
+
+        for (const activity of sortedActivities) {
+            updateActivity(activity.id, {
+                mediaId: game.id,
+                mediaApiId: game.igdbId,
+            });
+            if (activity.reviewId) {
+                const review = getReview(eq(Review.id, activity.reviewId));
+                if (review) {
+                    updateReview(review.id, { mediaId: game.id });
+                    latestReview = review;
+                }
+            }
+        }
+
+        if (latestReview) {
+            updateGame(game.id, { rating: latestReview.rating });
+        }
+    }
 }

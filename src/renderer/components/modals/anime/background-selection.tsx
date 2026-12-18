@@ -103,7 +103,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                     <span className="text-white/70 pr-1">{tmdbMatch.tmdbTitle}</span>
                                     <span>·</span>{" "}
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="xs"
                                         onClick={() => setOpenTMDBSelection(true)}
@@ -145,7 +145,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                     return (
                                         <button
                                             key={background.file}
-                                            type="button"
+
                                             onClick={() => setSelectedBackground(background)}
                                             className={`cursor-pointer group relative overflow-hidden rounded-xl border p-1 text-left transition hover:brightness-110 ${selected ? "border-cyan-200/60 bg-cyan-200/10 ring-2 ring-cyan-200/15" : "border-white/8 bg-white/3 hover:border-white/20 hover:bg-white/10"}`}
                                         >
@@ -238,14 +238,14 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                             }}
                         />
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
                             onClick={() => localImageInputRef.current?.click()}
                             className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                         >
                             Choose local image
                         </Button>
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
                             disabled={changeBackground.isPending}
                             onClick={handleChangeBackground}
                             className="rounded-lg border border-white/10 text-white/55 hover:border-white/20 hover:bg-white/10 hover:text-white"

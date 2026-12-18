@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState } from "react";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { Link, useNavigate } from "react-router";
 import { formatDate, getLanguageName, getYearFromDate, showToast } from "#utils/common";
-import { Movie } from "#types/movies";
+import { Genre, Movie } from "#types/movies";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { MAX_RATING_VALUES } from "#utils/constants";
 import { useAddMovieFolder } from "#hooks/actions/movies/useAddMovieFolder";
@@ -104,7 +104,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
         const subtitlesAvailable: number = movie.subtitleFiles && movie.subtitleLanguages ? (JSON.parse(movie?.subtitleFiles).length || 0) + (JSON.parse(movie?.subtitleLanguages).length || 0) : 0;
         const audioTracksAvailable: number = movie.audioLanguages ? (JSON.parse(movie?.audioLanguages).length || 0) : 0;
         const resolution: { width: number; height: number; tag: string } = movie.resolution ? JSON.parse(movie.resolution) : { width: 0, height: 0, tag: "Unknown" };
-        const genres: string[] = movie?.genres ? JSON.parse(movie.genres).map((genre: { name: string }) => genre.name) : [];
+        const genres: string[] = movie?.genres ? JSON.parse(movie.genres).map((genre: Genre) => genre.name) : [];
         return { audioTracksAvailable, resolution, subtitlesAvailable, genres };
     }, [movie])
 
@@ -144,7 +144,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 </Link>
                                 <div className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
                                     <Link to={`/movies/${movie.id}`} className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
-                                        {movie.title}
+                                        {movie.title || movie.folder || "Unknown"}
                                     </Link>
                                     <div className="flex justify-between items-center w-full">
                                         <div className="text-[11px] font-light tracking-wide text-white/40">
@@ -167,7 +167,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-                                        <div className="min-w-0 max-w-full truncate text-base font-medium tracking-tight text-white/90 transition hover:text-cyan-100 sm:text-lg">{movie.title}</div>
+                                        <div className="min-w-0 max-w-full truncate text-base font-medium tracking-tight text-white/90 transition hover:text-cyan-100 sm:text-lg">{movie.title || movie.folder || "Unknown"}</div>
                                         {movie.rating !== null && movie.rating !== 0 && (
                                             <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
                                                 <Star size={11} fill="currentColor" />{calculateRating(movie.rating, config?.moviePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
@@ -190,7 +190,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                     </p>
                                 </div>
                                 {movie.folder &&
-                                    <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
+                                    <button className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={(event) => { event.preventDefault(); event.stopPropagation(); handlePlayMovie(); }}>
                                         <Play size={16} fill="currentColor" />
                                     </button>
                                 }
@@ -212,7 +212,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                 </div>
                                                 <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                                                     <div className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
-                                                        {movie.title}
+                                                        {movie.title || movie.folder || "Unknown"}
                                                     </div>
                                                     {movie.rating !== null && movie.rating !== 0 && (
                                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
@@ -222,7 +222,7 @@ const MovieCard = ({ movie, onChangeMovie, onChangePoster, layout }: { movie: Mo
                                                 </div>
                                             </div>
                                             {movie.folder &&
-                                                <button type="button" className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
+                                                <button className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50" onClick={handlePlayMovie}>
                                                     <Play size={16} fill="currentColor" />
                                                 </button>
                                             }

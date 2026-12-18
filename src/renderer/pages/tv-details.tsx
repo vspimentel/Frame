@@ -26,14 +26,13 @@ import { useUpdateTvShowFiles } from "#hooks/actions/tv/useUpdateTvShowFiles";
 import prettyBytes from "pretty-bytes";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { useAddSubtitleFile } from "#hooks/actions/subtitles/useAddSubtitleFile";
-import { TMDBMovieCrewMember } from "../../main/types/tmdb";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import TvShowPosterSelectionModal from "#components/modals/tv/poster-selection";
-import SourcesListModal from "#components/modals/movies/sources-list";
 import ThumbnailSelectionModal from "#components/modals/tv/thumbnail-selection";
 import LocalReviewModal from "#components/modals/local-review";
 import TvShowBackgroundSelectionModal from "#components/modals/tv/background-selection";
 import TvShowExtrasSelectionModal from "#components/modals/tv/extras-selection";
+import SourcesListModal from "#components/modals/sources-list";
 
 export default function TvDetailsPage() {
     const { config } = useAppContext();
@@ -653,7 +652,7 @@ export default function TvDetailsPage() {
                                 <p className="mt-6 max-w-3xl text-sm leading-7 text-white/65 md:text-base">{tvShow.overview}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
-                                        type="button"
+
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950`}
                                         disabled={!tvShow.folder || !!playingEpisode}
                                         onClick={handleWatchTvShow}
@@ -674,7 +673,7 @@ export default function TvDetailsPage() {
                                     {tvShow.folder ? (
                                         <Button
                                             onClick={handleOpenFolder}
-                                            type="button" variant="ghost"
+                                            variant="ghost"
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Open folder
@@ -682,7 +681,7 @@ export default function TvDetailsPage() {
                                     ) : (
                                         <Button
                                             onClick={handleAddTvShowFolder}
-                                            type="button" variant="ghost"
+                                            variant="ghost"
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Select folder
@@ -704,7 +703,7 @@ export default function TvDetailsPage() {
                                         <Button
                                             ref={reviewButtonRef}
                                             onClick={() => setOpenLocalReview(true)}
-                                            type="button" variant="ghost"
+                                            variant="ghost"
                                             className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                         >
                                             Add review <FilePlus2 size={13} />
@@ -738,7 +737,7 @@ export default function TvDetailsPage() {
                         {!isLoadingEpisodes && (
                             <div className="flex shrink-0 items-center gap-2">
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="sm"
                                     onClick={() => setOpenExtraSelection(true)}
@@ -777,6 +776,7 @@ export default function TvDetailsPage() {
                                                     type="tv"
                                                     media={tvShow}
                                                     metadata={tvShowMetadata}
+                                                    watched={number <= watched}
                                                     onThumbnailSelect={() => setEpisodeForThumbnailSelection(episode)}
                                                     playButton={
                                                         <Button
@@ -824,7 +824,7 @@ export default function TvDetailsPage() {
                             </h3>
                             {tvShow.folder && (
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="xs"
                                     disabled={updateFiles.isPending}
@@ -918,7 +918,7 @@ export default function TvDetailsPage() {
                                     }}
                                 />
                                 <Button
-                                    type="button" variant="ghost" size="sm"
+                                    variant="ghost" size="sm"
                                     className="cursor-pointer h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
                                     onClick={() => subtitleInputRef.current?.click()}
                                     disabled={!tvShow.folder}
@@ -1083,7 +1083,7 @@ export default function TvDetailsPage() {
                                             </span>
                                         )}
                                         <Button
-                                            type="button" variant="ghost" size="icon-lg"
+                                            variant="ghost" size="icon-lg"
                                             title="Edit review"
                                             className="size-9 rounded-lg text-white/35 hover:bg-cyan-400/10 hover:text-cyan-200"
                                             onClick={() => handleEditReview(review)}
@@ -1091,7 +1091,7 @@ export default function TvDetailsPage() {
                                             <Pencil size={16} />
                                         </Button>
                                         <Button
-                                            type="button" variant="ghost" size="icon-lg"
+                                            variant="ghost" size="icon-lg"
                                             title="Delete review"
                                             className="size-9 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
                                             onClick={() => handleDeleteReview(review)}
@@ -1238,7 +1238,7 @@ export default function TvDetailsPage() {
                 </div>
             </section>
             <Button
-                type="button"
+
                 variant="ghost"
                 size="icon"
                 onClick={handleScrollToTop}

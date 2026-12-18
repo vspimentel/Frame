@@ -1,6 +1,6 @@
 import { and, eq, lte } from "drizzle-orm";
 import { getVideoMetadata, saveFrame } from "../services/metadata-service";
-import { MediaListed, ResultResponse, VideoMetadata } from "../types/common";
+import { DownloadSource, MediaListed, ResultResponse, VideoMetadata } from "../types/common";
 import { mediaHandlers } from "../utils/handlers";
 import { deleteEpisode as deleteEpisodeDB, deleteEpisodes, getEpisode, getEpisodes, saveEpisodes, updateEpisode } from "../database/services/episode-db-service";
 import { Episode, NewEpisode } from "../database/schema/episodes";
@@ -13,7 +13,7 @@ import { deleteEpisodeGroup, getEpisodeGroup, getEpisodeGroups, saveEpisodeGroup
 import { EpisodeGroup } from "../database/schema/episode-groups";
 import { TvShow } from "../database/schema/tv-show";
 import { deleteTvShow, getTvShow, updateTvShow } from "../database/services/tv-show-db-service";
-import { addTvShow, addTvShowEpisodes, formatTvShowFolder, formatTvShowInfo, getTvShowInfo } from "../services/tv/tv-service";
+import { addTvShow, addTvShowEpisodes, formatTvShowFolder, formatTvShowInfo, getTvShowInfo, updateActivities } from "../services/tv/tv-service";
 import { BrowserWindow } from "electron";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
@@ -28,6 +28,7 @@ import { saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-ser
 import { updateReview } from "../database/services/review-db-service";
 import { GroupData, LocalEpisode, SourceLocalData } from "../types/episodes";
 import { TvShowFolder } from "../types/tv";
+import { hasBackup } from "./sources";
 
 const MERGE_TIME = 3600 * 12;
 
@@ -243,6 +244,8 @@ export async function changeTvShow(tvShowId: number, tmdbId: number): Promise<Re
     deleteEpisodes(eq(Episode.mediaId, tvShowId));
 
     await addTvShowEpisodes(updatedTvShow);
+
+    if (updatedTvShow.tmdbId) await updateActivities(updatedTvShow);
 
     return { success: true, message: "TV show updated successfully" };
 }
@@ -579,8 +582,8 @@ export async function updateTvShowFiles(tvShowId: number): Promise<ResultRespons
         if (!tvShow.folder || !tvShow.root) return { success: false, message: "TV show folder or root is not set" };
         await stat(path.join(tvShow.root, tvShow.folder));
     } catch (error) {
-        const sources = JSON.parse(tvShow.sources || "[]");
-        sources.filter((source: any) => source.type !== "torrent")
+        const sources = JSON.parse(tvShow.sources || "[]") as DownloadSource[];
+        sources.filter(async (source) => source.type === 'link' || (source.type === "torrent" && !(await hasBackup(source.source))));
         updateTvShow(tvShowId, {
             folder: null,
             root: null,

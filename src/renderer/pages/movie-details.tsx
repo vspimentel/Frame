@@ -17,7 +17,6 @@ import { useLetterboxdReview } from "#hooks/actions/movies/useLetterboxdReview";
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
 import { useCalculateHash } from "#hooks/actions/subtitles/useCalculateHash";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
-import SourcesListModal from "#components/modals/movies/sources-list";
 import LocalReviewModal from "#components/modals/local-review";
 import { DownloadSource, PlaybackResult, SubtitleFile } from "../../main/types/common";
 import { useAppContext } from "#hooks/common/usePageContext";
@@ -36,6 +35,7 @@ import EpisodeCard from "#components/tv/episode-card";
 import { useChangeMovieFile } from "#hooks/actions/movies/useChangeMovieFile";
 import { TMDBMovieCrewMember } from "../../main/types/tmdb";
 import MovieExtrasSelectionModal from "#components/modals/movies/extras-selection";
+import SourcesListModal from "#components/modals/sources-list";
 
 const MovieDetailsPage = () => {
     const { config } = useAppContext();
@@ -540,9 +540,9 @@ const MovieDetailsPage = () => {
                                 <p className="mt-6 max-w-3xl text-sm leading-7 text-white/65 md:text-base">{movie.overview}</p>
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
+
                                         onClick={handlePlayMovie}
                                         disabled={!movie.videoFile || playingMovie}
-                                        type="button"
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer  ${playingMovie ? "bg-cyan-300" : "bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950"}`}
                                     >
                                         <Play size={16} fill="currentColor" />{!movie.videoFile ? "No video file" : playingMovie ? "Playing movie..." : "Play movie"}
@@ -550,7 +550,7 @@ const MovieDetailsPage = () => {
                                     {movie.folder ? (
                                         <Button
                                             onClick={handleOpenFolder}
-                                            type="button" variant="ghost"
+                                            variant="ghost"
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Open folder
@@ -558,7 +558,7 @@ const MovieDetailsPage = () => {
                                     ) : (
                                         <Button
                                             onClick={handleAddMovieFolder}
-                                            type="button" variant="ghost"
+                                            variant="ghost"
                                             className="h-11 cursor-pointer gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-white/75 hover:bg-white/10 hover:text-white"
                                         >
                                             <FolderOpen size={16} />Select folder
@@ -581,7 +581,7 @@ const MovieDetailsPage = () => {
                                             <Button
                                                 ref={reviewButtonRef}
                                                 onClick={handleOpenLocalReview}
-                                                type="button" variant="ghost"
+                                                variant="ghost"
                                                 className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 Add review <FilePlus2 size={13} />
@@ -591,7 +591,7 @@ const MovieDetailsPage = () => {
                                                 ref={reviewButtonRef}
                                                 onClick={handleMakeReviewOnLetterboxd}
                                                 disabled={!username || isMakingReviewOnLetterboxd}
-                                                type="button" variant="ghost"
+                                                variant="ghost"
                                                 className="h-full cursor-pointer justify-between gap-2 rounded-none px-3 text-xs text-emerald-100/75 hover:bg-emerald-300/10 hover:text-emerald-50"
                                             >
                                                 {isMakingReviewOnLetterboxd
@@ -705,7 +705,7 @@ const MovieDetailsPage = () => {
                                 </h3>
                                 <div className="flex items-center gap-2">
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="sm"
                                         onClick={() => setOpenExtraSelection(true)}
@@ -771,7 +771,7 @@ const MovieDetailsPage = () => {
                             </h3>
                             {movie.folder && (
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="xs"
                                     disabled={updateFiles.isPending}
@@ -856,7 +856,7 @@ const MovieDetailsPage = () => {
                                     }}
                                 />
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="sm"
                                     className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
@@ -866,7 +866,7 @@ const MovieDetailsPage = () => {
                                     <FilePlus2 size={13} /> Add file
                                 </Button>
                                 <Button
-                                    type="button"
+
                                     variant="ghost"
                                     size="sm"
                                     className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
@@ -910,7 +910,7 @@ const MovieDetailsPage = () => {
                             </div>
                         </div>
                         <Button
-                            type="button"
+
                             variant="ghost"
                             onClick={() => setOpenSourcesList(true)}
                             className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
@@ -1037,7 +1037,7 @@ const MovieDetailsPage = () => {
                                         {!review.letterboxdId && (
                                             <>
                                                 <Button
-                                                    type="button" variant="ghost" size="icon-lg"
+                                                    variant="ghost" size="icon-lg"
                                                     title="Edit review"
                                                     className="size-9 rounded-lg text-white/35 hover:bg-cyan-400/10 hover:text-cyan-200"
                                                     onClick={() => handleEditReview(review)}
@@ -1045,7 +1045,7 @@ const MovieDetailsPage = () => {
                                                     <Pencil size={16} />
                                                 </Button>
                                                 <Button
-                                                    type="button" variant="ghost" size="icon-lg"
+                                                    variant="ghost" size="icon-lg"
                                                     title="Delete review"
                                                     className="size-9 rounded-lg text-white/35 hover:bg-rose-400/10 hover:text-rose-200"
                                                     onClick={() => handleDeleteReview(review)}
@@ -1103,7 +1103,7 @@ const MovieDetailsPage = () => {
                         }
                     </div>
                 </div>
-            </section>
+            </section >
 
             <section className="mb-8 rounded-2xl border border-white/8 bg-black/20 p-5 md:p-7">
                 <div className="mb-4 flex items-end justify-between gap-3">
@@ -1195,7 +1195,7 @@ const MovieDetailsPage = () => {
                 </div>
             </section>
             <Button
-                type="button"
+
                 variant="ghost"
                 size="icon"
                 onClick={handleScrollToTop}
@@ -1204,104 +1204,124 @@ const MovieDetailsPage = () => {
                 <ArrowUp size={16} />
             </Button>
 
-            {deleteAlertProps.open && (
-                <ConfirmationAlert
-                    open={deleteAlertProps.open}
-                    onOpenChange={deleteAlertProps.onOpenChange}
-                    title="Delete review"
-                    description="This review will be permanently removed from this movie."
-                    actionLabel="Delete"
-                    destructive
-                    onAction={deleteAlertProps.onAction}
-                />
-            )}
-            {markMovieAlertProps.open && (
-                <ConfirmationAlert
-                    open={markMovieAlertProps.open}
-                    onOpenChange={markMovieAlertProps.onOpenChange}
-                    title="Movie finished"
-                    description="It seems that you have finished watching this movie. Do you want to add it to review it and log it?"
-                    actionLabel="Review"
-                    onAction={markMovieAlertProps.onAction}
-                />
-            )}
-            {continuePlayingAlertProps.open && (
-                <ConfirmationAlert
-                    open={continuePlayingAlertProps.open}
-                    onOpenChange={continuePlayingAlertProps.onOpenChange}
-                    title="Continue watching?"
-                    description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(movie?.lastPlaytime || 0)})`}
-                    actionLabel="Continue"
-                    onAction={continuePlayingAlertProps.onAction}
-                    secondaryAction={{
-                        label: "Restart",
-                        onSelect: continuePlayingAlertProps.onSecondaryAction
-                    }}
-                />
-            )}
-            {openPosterSelection && (
-                <MoviePosterSelectionModal
-                    open={openPosterSelection}
-                    onOpenChange={setOpenPosterSelection}
-                    movie={movie}
-                    onClose={() => setOpenPosterSelection(false)}
-                />
-            )}
-            {openThumbnailSelection && movie && (
-                <ThumbnailSelectionModal
-                    open={openThumbnailSelection}
-                    onOpenChange={setOpenThumbnailSelection}
-                    onClose={() => setOpenThumbnailSelection(false)}
-                    media={movie}
-                    type="movie"
-                />
-            )}
-            {openExtraSelection && movie && (
-                <MovieExtrasSelectionModal
-                    open={openExtraSelection}
-                    onOpenChange={setOpenExtraSelection}
-                    movie={movie}
-                />
-            )}
-            {openBackgroundSelection && (
-                <MovieBackgroundSelectionModal
-                    open={openBackgroundSelection}
-                    onOpenChange={setOpenBackgroundSelection}
-                    movie={movie}
-                    onClose={() => setOpenBackgroundSelection(false)}
-                />
-            )}
-            {openSubtitleSearch && (
-                <SubtitlesSearchModal
-                    open={openSubtitleSearch}
-                    onOpenChange={setOpenSubtitleSearch}
-                    media={movie}
-                    type="movie"
-                    onClose={() => setOpenSubtitleSearch(false)}
-                />
-            )}
-            {openSourcesList && (
-                <SourcesListModal
-                    open={openSourcesList}
-                    onOpenChange={setOpenSourcesList}
-                    type="movie"
-                    media={movie}
-                />
-            )}
-            {openLocalReview && (
-                <LocalReviewModal
-                    open={openLocalReview}
-                    onOpenChange={setOpenLocalReview}
-                    media={movie}
-                    type="movie"
-                    review={selectedReview}
-                    onClose={() => {
-                        setOpenLocalReview(false)
-                        setSelectedReview(undefined)
-                    }}
-                />
-            )}
-        </div>
+            {
+                deleteAlertProps.open && (
+                    <ConfirmationAlert
+                        open={deleteAlertProps.open}
+                        onOpenChange={deleteAlertProps.onOpenChange}
+                        title="Delete review"
+                        description="This review will be permanently removed from this movie."
+                        actionLabel="Delete"
+                        destructive
+                        onAction={deleteAlertProps.onAction}
+                    />
+                )
+            }
+            {
+                markMovieAlertProps.open && (
+                    <ConfirmationAlert
+                        open={markMovieAlertProps.open}
+                        onOpenChange={markMovieAlertProps.onOpenChange}
+                        title="Movie finished"
+                        description="It seems that you have finished watching this movie. Do you want to add it to review it and log it?"
+                        actionLabel="Review"
+                        onAction={markMovieAlertProps.onAction}
+                    />
+                )
+            }
+            {
+                continuePlayingAlertProps.open && (
+                    <ConfirmationAlert
+                        open={continuePlayingAlertProps.open}
+                        onOpenChange={continuePlayingAlertProps.onOpenChange}
+                        title="Continue watching?"
+                        description={`Do you want to continue watching this movie from where you left off? (${formatSeconds(movie?.lastPlaytime || 0)})`}
+                        actionLabel="Continue"
+                        onAction={continuePlayingAlertProps.onAction}
+                        secondaryAction={{
+                            label: "Restart",
+                            onSelect: continuePlayingAlertProps.onSecondaryAction
+                        }}
+                    />
+                )
+            }
+            {
+                openPosterSelection && (
+                    <MoviePosterSelectionModal
+                        open={openPosterSelection}
+                        onOpenChange={setOpenPosterSelection}
+                        movie={movie}
+                        onClose={() => setOpenPosterSelection(false)}
+                    />
+                )
+            }
+            {
+                openThumbnailSelection && movie && (
+                    <ThumbnailSelectionModal
+                        open={openThumbnailSelection}
+                        onOpenChange={setOpenThumbnailSelection}
+                        onClose={() => setOpenThumbnailSelection(false)}
+                        media={movie}
+                        type="movie"
+                    />
+                )
+            }
+            {
+                openExtraSelection && movie && (
+                    <MovieExtrasSelectionModal
+                        open={openExtraSelection}
+                        onOpenChange={setOpenExtraSelection}
+                        movie={movie}
+                    />
+                )
+            }
+            {
+                openBackgroundSelection && (
+                    <MovieBackgroundSelectionModal
+                        open={openBackgroundSelection}
+                        onOpenChange={setOpenBackgroundSelection}
+                        movie={movie}
+                        onClose={() => setOpenBackgroundSelection(false)}
+                    />
+                )
+            }
+            {
+                openSubtitleSearch && (
+                    <SubtitlesSearchModal
+                        open={openSubtitleSearch}
+                        onOpenChange={setOpenSubtitleSearch}
+                        media={movie}
+                        type="movie"
+                        onClose={() => setOpenSubtitleSearch(false)}
+                    />
+                )
+            }
+            {
+                openSourcesList && (
+                    <SourcesListModal
+                        open={openSourcesList}
+                        onOpenChange={setOpenSourcesList}
+                        type="movie"
+                        media={movie}
+                    />
+                )
+            }
+            {
+                openLocalReview && (
+                    <LocalReviewModal
+                        open={openLocalReview}
+                        onOpenChange={setOpenLocalReview}
+                        media={movie}
+                        type="movie"
+                        review={selectedReview}
+                        onClose={() => {
+                            setOpenLocalReview(false)
+                            setSelectedReview(undefined)
+                        }}
+                    />
+                )
+            }
+        </div >
     );
 };
 

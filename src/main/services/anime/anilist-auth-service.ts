@@ -15,6 +15,7 @@ import { mediaHandlers } from "../../utils/handlers";
 import { getEpisodes } from "../../database/services/episode-db-service";
 import { Episode } from "../../database/schema/episodes";
 import { Review } from "../../database/schema/review";
+import { ensureDirectory } from "../../utils/common";
 
 const REDIRECT_URI = "http://localhost/anilist-callback";
 const ANILIST_PARTITION = "persist:anilist";
@@ -22,7 +23,7 @@ const ANILIST_PARTITION = "persist:anilist";
 const tokenPath = () => path.join(app.getPath("userData"), "config", "anilist-token.bin");
 
 async function saveToken(token: string) {
-    await fs.mkdir(path.dirname(tokenPath()), { recursive: true });
+    ensureDirectory(path.dirname(tokenPath()));
     const data = safeStorage.isEncryptionAvailable()
         ? safeStorage.encryptString(token)
         : Buffer.from(token, "utf8");

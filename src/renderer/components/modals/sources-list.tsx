@@ -1,9 +1,8 @@
 import { Button } from "#components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";
 import { Input } from "#components/ui/input";
-import { ArrowDownToLine, ExternalLink, FilePlus2, FileText, FolderOpen, Link2, Plus, Trash2 } from "lucide-react";
+import { ArchiveArrowUp, ArrowDownToLine, ExternalLink, FilePlus2, FileText, FolderOpen, Link2, Plus, Trash2 } from "lucide-react";
 import { ChangeEvent, useRef, useState } from "react";
-import { DownloadSource } from "../../../../main/types/common";
 import { useAddTorrentFile } from "#hooks/actions/sources/useAddTorrentFile";
 import { showToast } from "#utils/common";
 import { Movie } from "#types/movies";
@@ -11,6 +10,8 @@ import { useAddDownloadLink } from "#hooks/actions/sources/useAddDownloadLink";
 import { useDeleteSource } from "#hooks/actions/sources/useDeleteSource";
 import { Anime } from "#types/anime";
 import { TvShow } from "#types/tv";
+import { DownloadSource } from "../../../main/types/common";
+import { useBackupSources } from "#hooks/actions/sources/useBackupSources";
 
 const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; onOpenChange: (open: boolean) => void; media: Movie | Anime | TvShow; type: string }) => {
     const sources = JSON.parse(media.sources || "[]") as DownloadSource[];
@@ -67,6 +68,27 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
         }
     };
 
+    const backupSources = useBackupSources();
+    const handleBackupSources = async () => {
+        if (!media) return;
+        try {
+            const result = await backupSources.mutateAsync({ mediaId: media.id, type: type });
+            showToast({
+                title: "Sources backup completed",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+            setShowLinkInput(false);
+            setNewLink("");
+        } catch (error) {
+            showToast({
+                title: "Sources backup failed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    };
+
     const handleOpenSource = async (source: DownloadSource) => {
         if (!media) return;
         if (source.type === "link") {
@@ -76,9 +98,17 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
                 message: result.message,
                 type: "error",
             });
-        } else if (source.type === "torrent" && media.folder) {
+        } else if (source.type === "torrent" && media.folder && media.root) {
             const file = source.source;
-            const result = await window.electron.openLocalFile(type, media.folder, file, (media.root || undefined));
+            const result = await window.electron.openLocalFile(type, media.folder, file, media.root);
+            if (!result.success) showToast({
+                title: "Error opening file",
+                message: result.message,
+                type: "error",
+            });
+        } else if (source.type === "torrent") {
+            const file = source.source;
+            const result = await window.electron.openLocalFile(type, "torrents", file, "appCache");
             if (!result.success) showToast({
                 title: "Error opening file",
                 message: result.message,
@@ -123,7 +153,14 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
                     <span className="text-xs text-white/45">{sources.length} sources</span>
                     <div className="flex gap-2">
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
+                            onClick={handleBackupSources}
+                            className="h-8 rounded-lg border border-white/10 bg-white/4 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
+                        >
+                            <ArchiveArrowUp size={13} /> Backup sources
+                        </Button>
+                        <Button
+                            variant="ghost" size="xs"
                             onClick={handleOpenLinkInput}
                             className="h-8 rounded-lg border border-white/10 bg-white/4 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
                         >
@@ -140,7 +177,7 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
                             }}
                         />
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
                             onClick={() => torrentInputRef.current?.click()}
                             className="h-8 rounded-lg border border-white/10 bg-white/4 px-2.5 text-[11px] text-white/65 hover:bg-white/10 hover:text-white"
                         >
@@ -158,7 +195,7 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
                                 className="h-9 border-white/10 bg-black/20 text-xs text-white placeholder:text-white/30"
                             />
                             <Button
-                                type="button" size="sm" onClick={() => {
+                                size="sm" onClick={() => {
                                     handleAddDownloadLink(newLink);
                                 }}
                                 className="h-9 rounded-lg bg-cyan-100 px-3 text-xs text-zinc-950 hover:bg-cyan-50"
@@ -193,14 +230,14 @@ const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; 
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1">
                                     <Button
-                                        type="button" variant="ghost" size="icon-xs"
+                                        variant="ghost" size="icon-xs"
                                         onClick={() => handleOpenSource(source)}
                                         className="size-7 rounded-md text-white/45 hover:bg-white/10 hover:text-white"
                                     >
                                         <ExternalLink size={13} />
                                     </Button>
                                     <Button
-                                        type="button" variant="ghost" size="icon-xs"
+                                        variant="ghost" size="icon-xs"
                                         onClick={() => handleDeleteSource(source)}
                                         className="size-7 rounded-md text-white/35 hover:bg-rose-300/10 hover:text-rose-100"
                                     >

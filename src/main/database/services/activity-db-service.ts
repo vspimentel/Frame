@@ -1,5 +1,5 @@
 import { getDatabase } from "..";
-import { and, AnyColumn, desc, eq, gte, like, lte, or } from "drizzle-orm";
+import { and, desc, eq, gte, like, lte, or } from "drizzle-orm";
 import { Activity, NewActivity } from "../schema/activity";
 import { ActivityFilters } from "#types/history";
 import { SQL } from "drizzle-orm";

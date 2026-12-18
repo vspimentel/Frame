@@ -7,7 +7,7 @@ import { cacheRoot } from "../services/cache-service";
 import { getImage } from "../utils/common";
 import { ensureDirectory, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
-import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
+import { DownloadSource, ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
 import { addAnime, addAnimeEpisodes, addAnimeMovie, formatAnimeFolder, formatAnimeInfo, updateActivities } from "../services/anime/anime-service";
 import { getAnilistDetails } from "../services/anime/anilist-service";
 import { deleteEpisodes, getEpisode, saveEpisodes } from "../database/services/episode-db-service";
@@ -34,6 +34,7 @@ import { saveAnimeUnlisted } from "../database/services/anime-unlisted-db-servic
 import { updateReview } from "../database/services/review-db-service";
 import { getEpisodeGroup, saveEpisodeGroup, updateEpisodeGroup } from "../database/services/episode-group-db-service";
 import { EpisodeGroup } from "../database/schema/episode-groups";
+import { hasBackup } from "./sources";
 
 const MERGE_TIME = 3600 * 12;
 export async function playAnimeEpisode(parent: BrowserWindow, episodeId: number, subtitle: string, audio: string, continuePlaying: boolean): Promise<ResultResponse> {
@@ -125,8 +126,8 @@ export async function updateAnimeFiles(animeId: number): Promise<ResultResponse>
         if (!anime.folder || !anime.root) return { success: false, message: "Anime folder or root is not set" };
         await stat(path.join(anime.root, anime.folder));
     } catch (error) {
-        const sources = JSON.parse(anime.sources || "[]");
-        sources.filter((source: any) => source.type !== "torrent")
+        const sources = JSON.parse(anime.sources || "[]") as DownloadSource[];
+        sources.filter(async (source) => source.type === 'link' || (source.type === "torrent" && !(await hasBackup(source.source))));
         updateAnime(animeId, {
             folder: null,
             root: null,

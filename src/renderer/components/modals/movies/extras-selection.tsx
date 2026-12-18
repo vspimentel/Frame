@@ -168,7 +168,7 @@ const MovieExtrasSelectionModal = ({ open, onOpenChange, movie }: { open: boolea
                         {selectedEpisodeCount} {selectedEpisodeCount === 1 ? "item" : "items"} selected
                     </p>
                     <Button
-                        type="button"
+
                         disabled={selectedEpisodeCount === 0 || !sectionTitle.trim()}
                         onClick={handleCreateMovieEpisodeGroup}
                         className="h-9 gap-2 rounded-lg bg-cyan-100 px-4 text-xs font-medium text-zinc-950 hover:bg-cyan-50 disabled:bg-white/5 disabled:text-white/25"

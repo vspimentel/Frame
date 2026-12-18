@@ -11,7 +11,7 @@ import { addMovieFolder, addMovieManually, changeMovie, changeMovieFile, changeM
 import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, logoutFromLetterboxd, makeReviewOnLetterboxd } from './services/movies/letterboxd-service';
 import { getConfig, setConfig } from './services/config-service';
 import { addSubtitleFile, calculateHash, saveSubtitleFile, testSubtitle } from './actions/subtitles';
-import { addDownloadLink, addTorrentFile, deleteSource } from './actions/sources';
+import { addDownloadLink, addTorrentFile, backupSources, deleteSource } from './actions/sources';
 import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
@@ -28,6 +28,9 @@ import { getFramePreview } from './services/metadata-service';
 import { addTvShowFolder, addTvShowManually, changeEpisodeFile, changeTvShow, changeTvShowImage, createTvShowEpisodeGroup, deleteEpisode, deleteEpisodeFile, markTvShowEpisodeWatched, playTvShowEpisode, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage, updateTvShowFiles } from './actions/tv';
 import { searchSubtitles } from './services/open-subtitles-service';
 import { getGames } from './services/games/game-service';
+import { getTrendingGames, searchGames } from './services/games/igdb-service';
+import { addGameFolder, addGameManually, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage } from './actions/game';
+import { getGamesImages, searchSteamGridGames } from './services/games/steamgrid-service';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -117,6 +120,10 @@ async function createWindow() {
 
   // Game services
   ipcMainHandle("getGames", async (args) => await getGames(args.update));
+  ipcMainHandle("searchGames", async (args) => await searchGames(args.query));
+  ipcMainHandle("getTrendingGames", async () => await getTrendingGames());
+  ipcMainHandle("getGameImages", async (args) => await getGamesImages(args.type, args.steamId, args.steamGridId));
+  ipcMainHandle("searchSteamGridGames", async (args) => await searchSteamGridGames(args.query));
 
   // Subtitles services
   ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.mediaId, args.type, args.language));
@@ -184,6 +191,15 @@ async function createWindow() {
   ipcMainHandle("deleteEpisodeFile", async (args) => await deleteEpisodeFile(args.episodeId));
   ipcMainHandle("deleteEpisode", async (args) => await deleteEpisode(args.episodeId));
 
+  // Game actions
+  ipcMainHandle("changeGame", async (args) => await changeGame(args.gameId, args.igdbId));
+  ipcMainHandle("addGameFolder", async (args) => await addGameFolder(args.gameId, args.folderPath));
+  ipcMainHandle("removeGameEntry", async (args) => await removeGameEntry(args.gameId));
+  ipcMainHandle("addGameManually", async (args) => await addGameManually(args.igdbId, args.folderPath));
+  ipcMainHandle("changeGameImage", async (args) => await changeGameImage(args.gameId, args.imagePath, args.type));
+  ipcMainHandle("selectLocalGameImage", async (args) => await selectLocalGameImage(args.gameId, args.sourcePath, args.type));
+  ipcMainHandle("changeSteamGridId", async (args) => await changeGameSteamGridId(args.gameId, args.steamGridId));
+
   // Subtitles actions
   ipcMainHandle("calculateHash", async (args) => await calculateHash(args.mediaId, args.type));
   ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.mediaId, args.type, args.sourcePath));
@@ -194,6 +210,7 @@ async function createWindow() {
   ipcMainHandle("addTorrentFile", async (args) => await addTorrentFile(args.mediaId, args.type, args.sourcePath));
   ipcMainHandle("addDownloadLink", async (args) => await addDownloadLink(args.mediaId, args.type, args.link));
   ipcMainHandle("deleteSource", async (args) => await deleteSource(args.mediaId, args.type, args.sourceType, args.sourceValue));
+  ipcMainHandle("backupSources", async (args) => await backupSources(args.mediaId, args.type));
 
   // Activity actions
   ipcMainHandle("makeLocalReview", async (args) => await makeLocalReview(args.reviewInput, args.activityId, args.reviewForId));

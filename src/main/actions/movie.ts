@@ -1,8 +1,8 @@
 import path from "node:path";
 import { deleteMovie, getMovie, updateMovie } from "../database/services/movie-db-service";
-import { getVideoMetadata, ohash, trackVLC } from "../services/metadata-service";
+import { getVideoMetadata, trackVLC } from "../services/metadata-service";
 import { addMovie, chooseLanguage, formatMovieFolder, formatMovieInfo, getMovieInfo, getMovieMetadata, updateActivities } from "../services/movies/movies-service";
-import { ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
+import { DownloadSource, ResultResponse, SubtitleFile, VideoMetadata } from "../types/common";
 import crypto from "node:crypto";
 import { getConfig } from "../services/config-service";
 import { spawn } from "node:child_process";
@@ -25,6 +25,7 @@ import { saveEpisodeGroup } from "../database/services/episode-group-db-service"
 import { Episode, NewEpisode } from "../database/schema/episodes";
 import { MovieFolder } from "../types/movies";
 import { getEpisode, saveEpisodes, updateEpisode } from "../database/services/episode-db-service";
+import { hasBackup } from "./sources";
 
 export async function addMovieFolder(movieId: number, folderPath: string): Promise<ResultResponse> {
     const folder = path.basename(folderPath);
@@ -61,8 +62,8 @@ export async function updateMovieFiles(movieId: number): Promise<ResultResponse>
         if (!movie.folder || !movie.root) return { success: false, message: "Movie folder or root is not set" };
         await stat(path.join(movie.root, movie.folder));
     } catch (error) {
-        const sources = JSON.parse(movie.sources || "[]");
-        sources.filter((source: any) => source.type !== "torrent")
+        const sources = JSON.parse(movie.sources || "[]") as DownloadSource[];
+        sources.filter(async (source) => source.type === 'link' || (source.type === "torrent" && !(await hasBackup(source.source))));
         updateMovie(movieId, {
             folder: null,
             root: null,
@@ -285,8 +286,6 @@ export async function removeMovieEntry(movieId: number): Promise<ResultResponse>
 
     return { success: true, message: "Movie entry removed successfully" };
 }
-
-
 
 export async function playMovieExtra(parent: Electron.BrowserWindow, extraId: number): Promise<ResultResponse> {
     const VLC_PATH = getConfig().VLCPath;

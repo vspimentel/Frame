@@ -103,12 +103,12 @@ const TvShowSelectionModal = ({ open, onOpenChange, tvShow, onClose }: { open: b
                                     {getYearFromDate(tvShow.first_air_date)}
                                     <span className="px-0.5">·</span>
                                     <Globe size={13} />
-                                    {tvShow.original_language ? getLanguageName(tvShow.original_language) || "Unknown" : "Unknown"}
+                                    <span className="min-w-0 truncate">{tvShow.original_language ? getLanguageName(tvShow.original_language) : "Unknown"}</span>
                                 </div>
                                 <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">{tvShow.overview}</div>
                             </div>
                             <Button
-                                type="button"
+
                                 variant="ghost"
                                 size="sm"
                                 className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"

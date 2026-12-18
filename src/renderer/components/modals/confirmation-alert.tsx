@@ -42,7 +42,7 @@ export default function ConfirmationAlert({
                 <AlertDialogFooter>
                     {secondaryAction ? (
                         <AlertDialogAction
-                            type="button"
+
                             variant="ghost"
                             className="border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"
                             onClick={() => { secondaryAction.onSelect(); close(); }}
@@ -58,7 +58,7 @@ export default function ConfirmationAlert({
                         </AlertDialogCancel>
                     )}
                     <AlertDialogAction
-                        type="button"
+
                         className={destructive
                             ? "bg-rose-500/90 text-white hover:bg-rose-500"
                             : "border border-white/10 bg-white/5 text-white/65 hover:bg-white/10 hover:text-white"}

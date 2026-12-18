@@ -3,7 +3,7 @@ import path from "node:path";
 import AdmZip from "adm-zip";
 import fs from "node:fs/promises";
 import { parse } from "csv-parse/sync";
-import { normalizeTitle, toISO } from "../../utils/common";
+import { ensureDirectory, normalizeTitle, toISO } from "../../utils/common";
 import { getMovie, getMovies, updateMovie } from "../../database/services/movie-db-service";
 import { ResultResponse } from "../../types/common";
 import { ActivityRow, LetterboxdImportResult, LetterboxdReview, LetterboxdSavePayload, LetterboxdSaveResponse, RatingRow, ReviewRow } from "../../types/letterboxd";
@@ -355,7 +355,7 @@ export async function importDataFromLetterboxd(parent: BrowserWindow): Promise<L
     const dir = path.join(app.getPath("userData"), "data", "letterboxd");
     const target = path.join(dir, "letterboxd-export.zip");
 
-    await fs.mkdir(dir, { recursive: true });
+    ensureDirectory(dir);
 
     return new Promise((resolve) => {
         const win = new BrowserWindow({

@@ -230,14 +230,14 @@ const TvShowPosterSelectionModal = ({ open, onOpenChange, tvShow, onClose }: { o
                             }}
                         />
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
                             onClick={() => localImageInputRef.current?.click()}
                             className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                         >
                             Choose local image
                         </Button>
                         <Button
-                            type="button" variant="ghost" size="xs"
+                            variant="ghost" size="xs"
                             disabled={changePoster.isPending}
                             onClick={handleChangePoster}
                             className="rounded-lg border border-white/10 text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"

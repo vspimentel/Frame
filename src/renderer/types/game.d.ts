@@ -8,12 +8,16 @@ export type Game = {
     platform: string | null;
     rating: number | null;
     igdbId: number | null;
+    steamId: number | null;
+    steamGridId: number | null;
     title: string | null;
     overview: string | null;
     releaseDate: string | null;
     poster: string | null;
+    originalPoster: string | null;
     posterFilename: string | null;
     backdrop: string | null;
+    originalBackdrop: string | null;
     backdropFilename: string | null;
     genres: string | null;
     countries: string | null;

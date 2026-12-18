@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Game services
   getGames: (update?: boolean) => ipcInvoke("getGames", { update }),
+  searchGames: (query: string) => ipcInvoke("searchGames", { query }),
+  getGameImages: (type: string, steamId?: number, steamGridId?: number) => ipcInvoke("getGameImages", { type, steamId, steamGridId }),
+  searchSteamGridGames: (query: string) => ipcInvoke("searchSteamGridGames", { query }),
+  getTrendingGames: () => ipcInvoke("getTrendingGames"),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -84,8 +88,8 @@ contextBridge.exposeInMainWorld("electron", {
   createMovieEpisodeGroup: (movieId: number, data: string) => ipcInvoke("createMovieEpisodeGroup", { movieId, data }),
 
   // Anime actions
-  changeAnimeImage: (animeId: number, imagePath: string, type: "poster" | "backdrop") => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
-  selectLocalAnimeImage: (animeId: number, image: File, type: "poster" | "backdrop") => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
+  changeAnimeImage: (animeId: number, imagePath: string, type: string) => ipcInvoke("changeAnimeImage", { animeId, imagePath, type }),
+  selectLocalAnimeImage: (animeId: number, image: File, type: string) => ipcInvoke("selectLocalAnimeImage", { animeId, sourcePath: webUtils.getPathForFile(image), type }),
   changeAnime: (animeId: number, kitsuId: number) => ipcInvoke("changeAnime", { animeId, kitsuId }),
   updateAnimeFiles: (animeId: number) => ipcInvoke("updateAnimeFiles", { animeId }),
   changeAnimeTMDBId: (animeId: number, tmdbId: number, title: string, type: string) => ipcInvoke("changeAnimeTMDBId", { animeId, tmdbId, title, type }),
@@ -119,6 +123,15 @@ contextBridge.exposeInMainWorld("electron", {
   deleteEpisodeFile: (episodeId: number) => ipcInvoke("deleteEpisodeFile", { episodeId }),
   deleteEpisode: (episodeId: number) => ipcInvoke("deleteEpisode", { episodeId }),
 
+  // Game actions
+  changeGame: (gameId: number, igdbId: number) => ipcInvoke("changeGame", { gameId, igdbId }),
+  addGameFolder: (gameId: number, folderPath: string) => ipcInvoke("addGameFolder", { gameId, folderPath }),
+  removeGameEntry: (gameId: number) => ipcInvoke("removeGameEntry", { gameId }),
+  addGameManually: (igdbId: number, folderPath?: string) => ipcInvoke("addGameManually", { igdbId, folderPath }),
+  changeGameImage: (gameId: number, imagePath: string, type: string) => ipcInvoke("changeGameImage", { gameId, imagePath, type }),
+  selectLocalGameImage: (gameId: number, image: File, type: string) => ipcInvoke("selectLocalGameImage", { gameId, sourcePath: webUtils.getPathForFile(image), type }),
+  changeSteamGridId: (gameId: number, steamGridId: number) => ipcInvoke("changeSteamGridId", { gameId, steamGridId }),
+
   // Subtitles actions
   calculateHash: (mediaId: number, type: string) => ipcInvoke("calculateHash", { mediaId, type }),
   addSubtitleFile: (mediaId: number, type: string, file: File) => ipcInvoke("addSubtitleFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
@@ -129,6 +142,7 @@ contextBridge.exposeInMainWorld("electron", {
   addTorrentFile: (mediaId: number, type: string, file: File) => ipcInvoke("addTorrentFile", { mediaId, type, sourcePath: webUtils.getPathForFile(file) }),
   addDownloadLink: (mediaId: number, type: string, link: string) => ipcInvoke("addDownloadLink", { mediaId, type, link }),
   deleteSource: (mediaId: number, type: string, sourceType: string, sourceValue: string) => ipcInvoke("deleteSource", { mediaId, type, sourceType, sourceValue }),
+  backupSources: (mediaId: number, type: string) => ipcInvoke("backupSources", { mediaId, type }),
 
   // Activity actions
   makeLocalReview: (reviewInput: string, activityId?: number, reviewForId?: number) => ipcInvoke("makeLocalReview", { reviewInput, activityId, reviewForId }),

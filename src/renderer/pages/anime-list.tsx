@@ -248,7 +248,7 @@ const AnimeListPage = () => {
                                 <PopoverTrigger
                                     render={
                                         <Button
-                                            type="button" variant="ghost" size="icon"
+
                                             className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                         />
                                     }
@@ -266,7 +266,7 @@ const AnimeListPage = () => {
                                             Filter anime
                                         </PopoverTitle>
                                         <Button
-                                            type="button" variant="ghost" size="xs"
+                                            variant="ghost" size="xs"
                                             onClick={clearFilters} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                         >
                                             <RotateCcw size={12} /> Clear
@@ -339,7 +339,7 @@ const AnimeListPage = () => {
                                 </PopoverContent>
                             </Popover>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Add anime"
                                 onClick={() => setShowAddAnimeModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
@@ -347,7 +347,7 @@ const AnimeListPage = () => {
                                 <Plus size={16} />
                             </Button>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Update library"
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                 onClick={handleUpdateList}
@@ -406,7 +406,7 @@ const AnimeListPage = () => {
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="icon-sm"
                                         onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
@@ -461,7 +461,7 @@ const AnimeListPage = () => {
                             </div>
                         </div>
                         <Button
-                            type="button" variant="ghost" size="icon"
+                            variant="ghost" size="icon"
                             title="Go to top"
                             onClick={handleScrollToTop}
                             className="absolute bottom-5 right-5 z-20 h-10 w-10 rounded-full border border-white/15 bg-zinc-900/90 text-white/70 shadow-xl backdrop-blur hover:bg-white/15 hover:text-white md:bottom-7 md:right-7"
@@ -470,7 +470,7 @@ const AnimeListPage = () => {
                         </Button>
                     </div>
                 </main>
-            </div>
+            </div >
             {animeForChange &&
                 <AnimeSelectionModal
                     open={!!animeForChange}
@@ -479,13 +479,16 @@ const AnimeListPage = () => {
                     onClose={() => setAnimeForChange(null)}
                 />
             }
-            {showAddAnimeModal && (
-                <ManualAnimeAdditionModal
-                    open={showAddAnimeModal}
-                    onOpenChange={setShowAddAnimeModal}
-                />
-            )}
-            {animeForPosterChange &&
+            {
+                showAddAnimeModal && (
+                    <ManualAnimeAdditionModal
+                        open={showAddAnimeModal}
+                        onOpenChange={setShowAddAnimeModal}
+                    />
+                )
+            }
+            {
+                animeForPosterChange &&
                 <AnimePosterSelectionModal
                     open={!!animeForPosterChange}
                     onOpenChange={(open) => { if (!open) setAnimeForPosterChange(null); }}

@@ -124,11 +124,11 @@ const TMDBSelectionModal = ({ open, onOpenChange, anime, onClose, onAnimeSelecte
                                     {result.overview || "No description available."}
                                 </div>
                             </div>
-                        <Button
-                                type="button"
+                            <Button
+
                                 variant="ghost"
                                 size="sm"
-                            onClick={() => handleSelectAnimeTMDBId(Number(result.id), result.title || result.name || "Unknown", result.media_type)}
+                                onClick={() => handleSelectAnimeTMDBId(Number(result.id), result.title || result.name || "Unknown", result.media_type)}
                                 disabled={changeAnimeTMDBId.isPending}
                                 className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                             >

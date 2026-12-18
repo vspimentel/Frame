@@ -2,21 +2,29 @@ import path from "node:path";
 import fs from "fs";
 import { getConfig } from "../services/config-service";
 import { ResultResponse } from "../types/common";
-import { BrowserWindow, dialog, shell, webUtils } from "electron";
+import { app, BrowserWindow, dialog, shell, webUtils } from "electron";
 import { VIDEO_EXTENSIONS } from "../utils/constants";
+
+const knownRoots: Record<string, string> = {
+    "appData": path.join(app.getPath("userData")),
+    "appCache": path.join(app.getPath("userData"), "Cache"),
+}
 export async function openLocalFile(library: string, folder: string, file: string, root?: string): Promise<ResultResponse> {
     const MOVIES_FOLDER = getConfig().moviesFolder;
     const TV_SHOWS_FOLDER = getConfig().tvShowsFolder;
     const ANIME_FOLDER = getConfig().animeFolder;
+    const GAMES_FOLDER = getConfig().gamesFolder;
 
     let libraryFolder: string;
 
     if (library === "movies") libraryFolder = MOVIES_FOLDER;
     else if (library === "tv") libraryFolder = TV_SHOWS_FOLDER;
     else if (library === "anime") libraryFolder = ANIME_FOLDER;
+    else if (library === "games") libraryFolder = GAMES_FOLDER;
     else return { success: false, message: "Invalid library type" };
 
-    const filePath = path.resolve((root || libraryFolder), folder, file);
+    let filePath = path.resolve((root || libraryFolder), folder, file);
+    if (root && knownRoots[root]) filePath = path.resolve(knownRoots[root], folder, file);
 
     const error = await shell.openPath(filePath);
 
@@ -37,12 +45,14 @@ export async function openFolder(library: string, folder: string, root?: string)
     const MOVIES_FOLDER = getConfig().moviesFolder;
     const TV_SHOWS_FOLDER = getConfig().tvShowsFolder;
     const ANIME_FOLDER = getConfig().animeFolder;
+    const GAMES_FOLDER = getConfig().gamesFolder;
 
     let libraryFolder: string;
 
     if (library === "movies") libraryFolder = MOVIES_FOLDER;
     else if (library === "tv") libraryFolder = TV_SHOWS_FOLDER;
     else if (library === "anime") libraryFolder = ANIME_FOLDER;
+    else if (library === "games") libraryFolder = GAMES_FOLDER;
     else return { success: false, message: "Invalid library type" };
 
     const target = path.resolve((root || libraryFolder), folder);

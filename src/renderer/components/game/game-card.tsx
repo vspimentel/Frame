@@ -1,15 +1,19 @@
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import ConfirmationAlert from "#components/modals/confirmation-alert";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from "#components/ui/context-menu";
+import { useAddGameFolder } from "#hooks/actions/games/useAddGameFolder";
+import { useRemoveGameEntry } from "#hooks/actions/games/useRemoveGameEntry";
 import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { Game } from "#types/game";
+import { Genre } from "#types/movies";
 import { formatDate, getYearFromDate, showToast } from "#utils/common";
 import { MAX_RATING_VALUES } from "#utils/constants";
 import { calculateRating } from "#utils/details";
-import { CalendarDays, FolderInput, FolderOpen, Gamepad2, Image, Play, Star, Trash2 } from "lucide-react";
+import { CalendarDays, File, FolderInput, FolderOpen, Gamepad2, Image, Play, Star, Trash2 } from "lucide-react";
+import prettyBytes from "pretty-bytes";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; onChangeGame: (game: Game) => void; onChangePoster: (game: Game) => void; layout: string }) => {
     const { config } = useAppContext();
@@ -32,70 +36,71 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
         });
     }
 
-    // const addMovieFolder = useAddMovieFolder();
+    const addGameFolder = useAddGameFolder();
 
-    // const handleAddMovieFolder = async () => {
-    //     if (!movie) return;
-    //     const folder = await window.electron.selectDirectory("movie");
-    //     if (!folder) {
-    //         showToast({
-    //             title: "Folder not selected",
-    //             message: "No folder was selected or the selected folder is invalid.",
-    //             type: "error",
-    //         });
-    //         return;
-    //     }
-    //     try {
-    //         const result = await addMovieFolder.mutateAsync({ movieId: movie.id, folderPath: folder });
-    //         showToast({
-    //             title: "Folder added",
-    //             message: result.message,
-    //             type: result.success ? "success" : "error",
-    //         });
-    //     } catch (error) {
-    //         showToast({
-    //             title: "Folder not added",
-    //             message: error instanceof Error ? error.message : "An unexpected error occurred",
-    //             type: "error",
-    //         });
-    //     }
-    // }
+    const handleAddGameFolder = async () => {
+        if (!game) return;
+        const folder = await window.electron.selectDirectory("game");
+        if (!folder) {
+            showToast({
+                title: "Folder not selected",
+                message: "No folder was selected or the selected folder is invalid.",
+                type: "error",
+            });
+            return;
+        }
+        try {
+            const result = await addGameFolder.mutateAsync({ gameId: game.id, folderPath: folder });
+            showToast({
+                title: "Folder added",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Folder not added",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
 
     const { ask: confirmAsk, alertProps: deleteAlertProps } = useAskAlert("confirm");
 
-    // const removeMovieEntry = useRemoveMovieEntry();
+    const removeGameEntry = useRemoveGameEntry();
 
-    // const handleRemoveMovieEntry = async () => {
-    //     if (!movie) return;
-    //     const confirmAnswer = await confirmAsk();
-    //     if (confirmAnswer !== 'confirm') return;
-    //     try {
-    //         const result = await removeMovieEntry.mutateAsync({ movieId: movie.id });
-    //         showToast({
-    //             title: result.success ? "Movie entry removed" : "Movie entry not removed",
-    //             message: result.message,
-    //             type: result.success ? "success" : "error",
-    //         });
-    //     } catch (error) {
-    //         showToast({
-    //             title: "Movie entry not removed",
-    //             message: error instanceof Error ? error.message : "An unexpected error occurred",
-    //             type: "error",
-    //         });
-    //     }
-    // }
+    const handleRemoveGameEntry = async () => {
+        if (!game) return;
+        const confirmAnswer = await confirmAsk();
+        if (confirmAnswer !== 'confirm') return;
+        try {
+            const result = await removeGameEntry.mutateAsync({ gameId: game.id });
+            showToast({
+                title: result.success ? "Game entry removed" : "Game entry not removed",
+                message: result.message,
+                type: result.success ? "success" : "error",
+            });
+        } catch (error) {
+            showToast({
+                title: "Game entry not removed",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
+    }
 
-    // const navigate = useNavigate();
+    const navigate = useNavigate();
 
-    // const handlePlayMovie = async () => {
-    //     if (!movie) return;
-    //     navigate(`/movies/${movie.id}?play=true`);
-    // }
+
+    const handlePlayGame = async () => {
+        if (!game) return;
+        navigate(`/games/${game.id}?play=true`);
+    }
 
 
     const { genres } = useMemo(() => {
 
-        const genres: string[] = game?.genres ? JSON.parse(game.genres) : [];
+        const genres: string[] = game?.genres ? JSON.parse(game.genres).map((genre: Genre) => genre.name) : [];
 
         return { genres };
     }, [game]);
@@ -127,7 +132,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                             onClick={(event) => {
                                                 event.preventDefault();
                                                 event.stopPropagation();
-                                                //handlePlayMovie();
+                                                handlePlayGame();
                                             }}
                                             className={`absolute left-1/2 top-1/2 z-10 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/35 bg-white/20 text-white opacity-0 shadow-lg shadow-black/20 backdrop-blur-md transition-all hover:scale-95 hover:brightness-110 group-hover:opacity-100 ${layout === "compact" ? "size-10" : "size-14"}`}
                                         >
@@ -137,11 +142,11 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                 </Link>
                                 <div className={`flex min-w-0 flex-col ${layout === "compact" ? "gap-0.5 px-0.5" : "gap-1 px-0.5"}`}>
                                     <Link to={`/games/${game.id}`} className={`${layout === "compact" ? "text-xs" : "text-sm"} truncate font-medium tracking-tight text-white/90 transition hover:text-cyan-100`}>
-                                        {game.title}
+                                        {game.title || game.folder || "Unknown"}
                                     </Link>
                                     <div className="flex justify-between items-center w-full">
                                         <div className="text-[11px] font-light tracking-wide text-white/40">
-                                            {/* {formatDuration(movie.duration) || "Unknown"} */}
+                                            {game.filesize ? prettyBytes(game.filesize) : "No files"}
                                         </div>
                                         <div className="text-[11px] font-light flex items-center tracking-wide text-white/40">
                                             <CalendarDays size={12} className="inline-block mr-1" />
@@ -169,7 +174,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                     </div>
                                     <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-white/45">
                                         <span className="flex items-center gap-1.5">
-                                            {/* <Clock3 size={14} />{formatDuration(movie.duration) || "Unknown"} */}
+                                            <File size={14} /> {game.filesize ? prettyBytes(game.filesize) : "No files"}
                                         </span>
                                         <span className="flex items-center gap-1.5">
                                             <CalendarDays size={14} /> {formatDate(game.releaseDate)}
@@ -183,11 +188,11 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                     </p>
                                 </div>
                                 {game.folder &&
-                                    <button type="button" className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
+                                    <button className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
                                         onClick={(event) => {
                                             event.preventDefault();
                                             event.stopPropagation();
-                                            //handlePlayGame();
+                                            handlePlayGame();
                                         }}
                                     >
                                         <Play size={16} fill="currentColor" />
@@ -211,7 +216,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                                 </div>
                                                 <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
                                                     <div className="min-w-0 max-w-full truncate text-lg font-medium tracking-tight text-white/90 sm:text-xl">
-                                                        {game.title}
+                                                        {game.title || game.folder || "Unknown"}
                                                     </div>
                                                     {game.rating !== null && game.rating !== 0 && (
                                                         <span className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md border border-amber-100/12 bg-amber-100/5 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/80">
@@ -223,7 +228,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                             {game.folder &&
                                                 <button
                                                     className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
-                                                //onClick={handlePlayGame}
+                                                    onClick={handlePlayGame}
                                                 >
                                                     <Play size={16} fill="currentColor" />
                                                 </button>
@@ -234,7 +239,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                         </p>
                                         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                                             {[
-                                                //["Runtime", formatDuration(movie.duration) || "—"],
+                                                ["Filesize", game.filesize ? prettyBytes(game.filesize) : "No files"],
                                                 ["Release date", formatDate(game.releaseDate)],
                                                 // ["Language", movie?.originalLanguage && getLanguageName(movie.originalLanguage) || "Unknown"],
                                                 ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
@@ -262,27 +267,27 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                     )}
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                    //onClick={handleAddMovieFolder}
+                        onClick={handleAddGameFolder}
                     >
                         <FolderInput size={14} /> {game.folder ? "Change folder" : "Select folder"}
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                    //onClick={() => { onChangeMovie(movie); }}
+                        onClick={() => { onChangeGame(game); }}
                     >
-                        <Gamepad2 size={14} /> Change movie
+                        <Gamepad2 size={14} /> Change game
                     </ContextMenuItem>
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
-                    //onClick={() => { onChangePoster(movie); }}
+                        onClick={() => { onChangePoster(game); }}
                     >
-                        <Image size={14} /> Change movie poster
+                        <Image size={14} /> Change game poster
                     </ContextMenuItem>
                     <ContextMenuSeparator className="bg-white/10" />
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light text-red-400 data-highlighted:bg-red-500/15 data-highlighted:text-red-300"
-                    //onClick={handleRemoveMovieEntry}
+                        onClick={handleRemoveGameEntry}
                     >
                         <Trash2 size={14} /> Remove entry
                     </ContextMenuItem>

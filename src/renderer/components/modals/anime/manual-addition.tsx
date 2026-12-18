@@ -144,14 +144,14 @@ const ManualAnimeAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpe
                                                     {anime.season} {anime.seasonYear}
                                                     <span className="px-0.5">·</span>
                                                     <Play size={13} />
-                                                    {anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}
+                                                    <span className="min-w-0 truncate">{anime.format ? ANIME_FORMATS_LABELS[anime.format] : "Unknown"}</span>
                                                 </div>
                                                 <div className="mt-2 line-clamp-2 overflow-hidden text-xs text-white/35">
                                                     <div dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(anime.description || "No description available for this title.") }} />
                                                 </div>
                                             </div>
                                             <Button
-                                                type="button" variant="ghost" size="sm"
+                                                variant="ghost" size="sm"
                                                 onClick={() => handleAddAnime(anime.id)}
                                                 disabled={isAddingAnime}
                                                 className="cursor-pointer rounded-lg border border-white/10 px-3 text-xs text-white/55 hover:bg-white/10 hover:text-white"

@@ -13,6 +13,7 @@ export type AppConfig = {
     VLCPath: string;
     igdbClientId: string;
     igdbClientSecret: string;
+    steamGridKey: string;
     moviePreferences: {
         reviewWith: string;
         ratingSystem: string;

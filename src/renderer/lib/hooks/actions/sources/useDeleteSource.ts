@@ -12,9 +12,13 @@ export function useDeleteSource() {
             return result;
         },
         onSuccess: async (_result, { mediaId, type }) => {
-            await Promise.all([
-                queryClient.invalidateQueries({ queryKey: [type === "tv" ? "tvShowDetails" : `${type}Details`, mediaId] }),
-            ]);
+            if (type === "movie") {
+                await queryClient.invalidateQueries({ queryKey: [`movieDetails`, mediaId] });
+            } else if (type === "anime") {
+                await queryClient.invalidateQueries({ queryKey: [`animeDetails`, mediaId] });
+            } else if (type === "tv") {
+                await queryClient.invalidateQueries({ queryKey: [`tvShowDetails`, mediaId] });
+            }
         }
     });
 }

@@ -15,6 +15,9 @@ import { Button } from "#components/ui/button";
 import DoubleSliderInput from "#components/ui/double-slider-input";
 import { Field, FieldLabel } from "#components/ui/field";
 import GameCard from "#components/game/game-card";
+import GameSelectionModal from "#components/modals/games/game-selection";
+import ManualGameAdditionModal from "#components/modals/games/manual-addition";
+import GamePosterSelectionModal from "#components/modals/games/poster-selection";
 
 const GAME_LIST_PREFERENCES_KEY = "game-library-preferences";
 const GAME_LIST_SCROLL_KEY = "game-library-scroll";
@@ -219,7 +222,7 @@ const GameListPage = () => {
                                 <PopoverTrigger
                                     render={
                                         <Button
-                                            type="button" variant="ghost" size="icon"
+                                            variant="ghost" size="icon"
                                             className="cursor-pointer relative h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                         />
                                     }
@@ -237,7 +240,7 @@ const GameListPage = () => {
                                             Filter games
                                         </PopoverTitle>
                                         <Button
-                                            type="button" variant="ghost" size="xs"
+                                            variant="ghost" size="xs"
                                             onClick={clearFilters} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/50 hover:border-white/20 hover:bg-white/10 hover:text-white"
                                         >
                                             <RotateCcw size={12} /> Clear
@@ -272,15 +275,15 @@ const GameListPage = () => {
                                 </PopoverContent>
                             </Popover>
                             <Button
-                                type="button" variant="ghost" size="icon"
-                                title="Add movie"
-                                //onClick={() => setShowAddMovieModal(true)}
+                                variant="ghost" size="icon"
+                                title="Add game"
+                                onClick={() => setShowAddGameModal(true)}
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                             >
                                 <Plus size={16} />
                             </Button>
                             <Button
-                                type="button" variant="ghost" size="icon"
+                                variant="ghost" size="icon"
                                 title="Update library"
                                 className="cursor-pointer h-10 w-10 rounded-xl border border-white/10 bg-white/4 text-white/50 hover:bg-white/10 hover:text-white"
                                 onClick={handleUpdateList}
@@ -339,7 +342,7 @@ const GameListPage = () => {
                                         </SelectContent>
                                     </Select>
                                     <Button
-                                        type="button"
+
                                         variant="ghost"
                                         size="icon-sm"
                                         onClick={() => setPreferences({ ...preferences, sortDirection: preferences.sortDirection === "asc" ? "desc" : "asc" })}
@@ -394,7 +397,6 @@ const GameListPage = () => {
                             </div>
                         </div>
                         <Button
-                            type="button"
                             variant="ghost"
                             size="icon"
                             title="Go to top"
@@ -406,28 +408,28 @@ const GameListPage = () => {
                     </div>
                 </main>
             </div>
-            {/* {movieForChange &&
-                <MovieSelectionModal
-                    open={!!movieForChange}
-                    onOpenChange={(open) => { if (!open) setMovieForChange(null); }}
-                    movie={movieForChange}
-                    onClose={() => setMovieForChange(null)}
+            {gameForChange &&
+                <GameSelectionModal
+                    open={!!gameForChange}
+                    onOpenChange={(open) => { if (!open) setGameForChange(null); }}
+                    game={gameForChange}
+                    onClose={() => setGameForChange(null)}
                 />
             }
-            {showAddMovieModal && (
-                <ManualMovieAdditionModal
-                    open={showAddMovieModal}
-                    onOpenChange={setShowAddMovieModal}
+            {showAddGameModal && (
+                <ManualGameAdditionModal
+                    open={showAddGameModal}
+                    onOpenChange={setShowAddGameModal}
                 />
             )}
-            {movieForPosterChange &&
-                <MoviePosterSelectionModal
-                    open={!!movieForPosterChange}
-                    onOpenChange={(open) => { if (!open) setMovieForPosterChange(null); }}
-                    movie={movieForPosterChange}
-                    onClose={() => setMovieForPosterChange(null)}
+            {gameForPosterChange &&
+                <GamePosterSelectionModal
+                    open={!!gameForPosterChange}
+                    onOpenChange={(open) => { if (!open) setGameForPosterChange(null); }}
+                    game={gameForPosterChange}
+                    onClose={() => setGameForPosterChange(null)}
                 />
-            } */}
+            }
         </>
     );
 };

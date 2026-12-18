@@ -124,7 +124,7 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                                 ].map(({ amount, label, icon: Icon, text }) => (
                                     <Button
                                         key={amount}
-                                        type="button"
+
                                         variant="ghost"
                                         size="xs"
                                         title={label}
@@ -157,7 +157,7 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                             }}
                         />
                         <Button
-                            type="button"
+
                             variant="ghost"
                             size="xs"
                             disabled={isSelectingLocal}
@@ -167,7 +167,7 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                             {isSelectingLocal ? "Saving…" : "Choose local image"}
                         </Button>
                         <Button
-                            type="button" size="xs"
+                            size="xs"
                             disabled={isSaving || !frame}
                             onClick={handleSaveThumbnail}
                             className="h-8 gap-1.5 rounded-lg bg-cyan-100 px-3 text-zinc-950 hover:bg-cyan-50 disabled:bg-cyan-100/35 disabled:text-zinc-950/55"

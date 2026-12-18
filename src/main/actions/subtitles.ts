@@ -6,17 +6,16 @@ import { spawn } from "node:child_process";
 import { copyFile } from "node:fs/promises";
 import { updateMovieFiles } from "./movie";
 import { eq } from "drizzle-orm";
-import fs from "node:fs";
 import { SUBTITLE_EXTENSIONS } from "../utils/constants";
 import { mediaHandlers } from "../utils/handlers";
 import { updateAnimeFiles } from "./anime";
 import { updateTvShowFiles } from "./tv";
 import { getSubtitleFile } from "../services/open-subtitles-service";
 import { getEpisode, updateEpisode } from "../database/services/episode-db-service";
-import { Episode, EpisodeGroup, Movie } from "../database/schema";
+import { Episode, Movie } from "../database/schema";
 import { getMovie, updateMovie } from "../database/services/movie-db-service";
 import { ohash } from "../services/metadata-service";
-import { getEpisodeGroup } from "../database/services/episode-group-db-service";
+import { ensureDirectory } from "../utils/common";
 
 const config = getConfig();
 
@@ -57,7 +56,7 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
     if (!destinationPath) return { success: false, message: "Failed to determine destination path for subtitle file" };
 
     try {
-        fs.mkdirSync(path.dirname(destinationPath), { recursive: true });
+        ensureDirectory(path.dirname(destinationPath));
         await copyFile(sourceFilePath, destinationPath);
     } catch (error) {
         console.error(`Failed to add subtitle file for media ID ${mediaId} of type ${type}:`, error);
@@ -155,7 +154,7 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
 
         const folder = movie.folder;
         const root = path.resolve(movie.root);
-        const filename = `${subtitleFileName}.srt`;
+        const filename = `${movie.title}.srt`;
 
         filePath = path.resolve(root, folder, filename);
     } else if (type === "episode") {
@@ -172,13 +171,8 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
         const folder = parentMedia.folder;
         const subtitleFolder = parentMedia.subtitleFolder || "Subs";
 
-        const season = episode.groupId ? getEpisodeGroup(eq(EpisodeGroup.id, episode.groupId))?.number : 0;
-
-        const filename = episode.type === "anime"
-            ? `${episode.number}.srt`
-            : episode.type === "tv"
-                ? `S${season}${episode.number}.srt`
-                : `${subtitleFileName}.srt`;
+        const episodeFilename = path.parse(episode.filename).name;
+        const filename = `${episodeFilename}.srt`;
 
         filePath = path.resolve(root, folder, subtitleFolder, filename);
     } else {
@@ -188,7 +182,7 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
     if (!filePath) return { success: false, message: "Media root path is missing." };
 
     try {
-        fs.mkdirSync(path.dirname(filePath), { recursive: true });
+        ensureDirectory(path.dirname(filePath));
         await copyFile(result.filename, filePath);
     }
     catch (error) {
