@@ -524,7 +524,7 @@ export default function TvDetailsPage() {
 
     const handleOpenSimilarTvShow = async (tmdbId: number, libraryId: number | null) => {
         if (libraryId) {
-            navigate(`/movies/${libraryId}`);
+            navigate(`/tv/${libraryId}`);
         } else {
             const result = await window.electron.openExternalLink(`https://www.themoviedb.org/tv/${tmdbId}`);
             if (!result.success) showToast({ title: "Could not open movie", message: result.message, type: "error" });

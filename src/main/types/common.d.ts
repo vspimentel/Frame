@@ -1,3 +1,9 @@
+
+import { Anime, AnimeUnlisted, Game, GameUnlisted, Movie, MovieUnlisted, TvShow, TvShowUnlisted } from "../database/schema";
+
+export type Media = Movie | Anime | TvShow | Game | MovieUnlisted | AnimeUnlisted | TvShowUnlisted | GameUnlisted;
+export type MediaListed = Movie | Anime | TvShow | Game;
+
 export type AppConfig = {
   tmdbApiKey: string;
   openSubtitlesApiKey: string;
@@ -66,7 +72,10 @@ export type SubtitleFile = {
   language: string;
 }
 
-
-import { TvShow } from "../database/schema/tv-show";
-
-export type MediaListed = Movie | Anime | TvShow;
+export type Entry = {
+  name: string;
+  size: number;
+  directory: boolean;
+  encrypted: boolean;
+  original: string
+};

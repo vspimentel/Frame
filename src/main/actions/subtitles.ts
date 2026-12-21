@@ -12,7 +12,7 @@ import { updateAnimeFiles } from "./anime";
 import { updateTvShowFiles } from "./tv";
 import { getSubtitleFile } from "../services/open-subtitles-service";
 import { getEpisode, updateEpisode } from "../database/services/episode-db-service";
-import { Episode, Movie } from "../database/schema";
+import { Anime, Episode, Movie, TvShow } from "../database/schema";
 import { getMovie, updateMovie } from "../database/services/movie-db-service";
 import { ohash } from "../services/metadata-service";
 import { ensureDirectory } from "../utils/common";
@@ -42,14 +42,16 @@ export async function addSubtitleFile(mediaId: number, type: string, sourcePath:
     if (type === "movie") {
         destinationPath = path.resolve(mediaFolderPath, path.basename(sourceFilePath));
     } else if (type === "anime") {
-        if (media.format === "MOVIE") {
+        const anime = media as Anime;
+        if (anime.format === "MOVIE") {
             destinationPath = path.resolve(mediaFolderPath, path.basename(sourceFilePath));
         } else {
-            const subtitleFolder = media.subtitleFolder || "Subs";
+            const subtitleFolder = anime.subtitleFolder || "Subs";
             destinationPath = path.resolve(mediaFolderPath, subtitleFolder, path.basename(sourceFilePath));
         }
     } else if (type === "tv") {
-        const subtitleFolder = media.subtitleFolder || "Subs";
+        const tvShow = media as TvShow;
+        const subtitleFolder = tvShow.subtitleFolder || "Subs";
         destinationPath = path.resolve(mediaFolderPath, subtitleFolder, path.basename(sourceFilePath));
     }
 
@@ -133,7 +135,7 @@ export async function testSubtitle(mediaId: number, type: string, subtitleFileId
     }
 }
 
-export async function saveSubtitleFile(mediaId: number, type: string, subtitleFileId: number, subtitleFileName: string): Promise<ResultResponse> {
+export async function saveSubtitleFile(mediaId: number, type: string, subtitleFileId: number): Promise<ResultResponse> {
     let result: SubtitleDownloadResult;
 
     try { result = await getSubtitleFile(subtitleFileId) }
@@ -163,7 +165,7 @@ export async function saveSubtitleFile(mediaId: number, type: string, subtitleFi
         if (!episode.filename) return { success: false, message: "Episode video file information is missing." };
 
         const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
-        const parentMedia = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed | undefined;
+        const parentMedia = handler.find((m) => eq(m.id, episode.mediaId)) as Anime | TvShow | undefined;
 
         if (!parentMedia || !parentMedia.root || !parentMedia.folder) return { success: false, message: "Parent media folder information is missing." };
 

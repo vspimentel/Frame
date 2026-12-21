@@ -27,9 +27,10 @@ import { searchMedia } from './services/anime/tmdb-multi-service';
 import { getFramePreview } from './services/metadata-service';
 import { addTvShowFolder, addTvShowManually, changeEpisodeFile, changeTvShow, changeTvShowImage, createTvShowEpisodeGroup, deleteEpisode, deleteEpisodeFile, markTvShowEpisodeWatched, playTvShowEpisode, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage, updateTvShowFiles } from './actions/tv';
 import { searchSubtitles } from './services/open-subtitles-service';
-import { getGames } from './services/games/game-service';
+import { copyGameFile, getGameDetails, getGameFiles, getGames } from './services/games/game-service';
+import { extractGameArchive, listGameArchive } from './services/games/archive-service';
 import { getTrendingGames, searchGames } from './services/games/igdb-service';
-import { addGameFolder, addGameManually, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage } from './actions/game';
+import { addGameFolder, addGameManually, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage, setGameTarget } from './actions/game';
 import { getGamesImages, searchSteamGridGames } from './services/games/steamgrid-service';
 
 async function createWindow() {
@@ -119,11 +120,15 @@ async function createWindow() {
   ipcMainHandle("getFramePreview", async (args) => await getFramePreview(args.mediaId, args.type, args.seconds, args.episodeId));
 
   // Game services
+  ipcMainHandle("setGameTarget", async (args) => await setGameTarget(args.gameId, args.file));
   ipcMainHandle("getGames", async (args) => await getGames(args.update));
+  ipcMainHandle("getGameDetails", async (args) => await getGameDetails(args.gameId));
   ipcMainHandle("searchGames", async (args) => await searchGames(args.query));
-  ipcMainHandle("getTrendingGames", async () => await getTrendingGames());
   ipcMainHandle("getGameImages", async (args) => await getGamesImages(args.type, args.steamId, args.steamGridId));
   ipcMainHandle("searchSteamGridGames", async (args) => await searchSteamGridGames(args.query));
+  ipcMainHandle("getTrendingGames", async () => await getTrendingGames());
+  ipcMainHandle("getGameFiles", async (args) => await getGameFiles(args.gameId, args.relativePath));
+  ipcMainHandle("listGameArchive", async (args) => await listGameArchive(args.gameId, args.archive, args.password, args.innerPath));
 
   // Subtitles services
   ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.mediaId, args.type, args.language));
@@ -199,12 +204,14 @@ async function createWindow() {
   ipcMainHandle("changeGameImage", async (args) => await changeGameImage(args.gameId, args.imagePath, args.type));
   ipcMainHandle("selectLocalGameImage", async (args) => await selectLocalGameImage(args.gameId, args.sourcePath, args.type));
   ipcMainHandle("changeSteamGridId", async (args) => await changeGameSteamGridId(args.gameId, args.steamGridId));
+  ipcMainHandle("extractGameArchive", async (args) => await extractGameArchive(args.gameId, args.archive, args.password, args.innerPath));
+  ipcMainHandle("copyGameFile", async (args) => await copyGameFile(args.gameId, args.source, args.destination));
 
   // Subtitles actions
   ipcMainHandle("calculateHash", async (args) => await calculateHash(args.mediaId, args.type));
   ipcMainHandle("addSubtitleFile", async (args) => await addSubtitleFile(args.mediaId, args.type, args.sourcePath));
   ipcMainHandle("testSubtitle", async (args) => await testSubtitle(args.mediaId, args.type, args.subtitleFileId));
-  ipcMainHandle("saveSubtitleFile", async (args) => await saveSubtitleFile(args.mediaId, args.type, args.subtitleFileId, args.subtitleFileName));
+  ipcMainHandle("saveSubtitleFile", async (args) => await saveSubtitleFile(args.mediaId, args.type, args.subtitleFileId));
 
   // Source actions
   ipcMainHandle("addTorrentFile", async (args) => await addTorrentFile(args.mediaId, args.type, args.sourcePath));

@@ -2,7 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { deleteGame, getGame, updateGame } from "../database/services/game-db-service";
 import { DownloadSource, ResultResponse } from "../types/common";
 import { Activity, Game } from "../database/schema";
-import { addGame, formatGameFolder, formatGameInfo, getGameInfo, getGameMetadata, updateActivities } from "../services/games/game-service";
+import { addGame, formatGameFolder, formatGameInfo, getGameInfo, getGameMetadata, readGameFiles, updateActivities } from "../services/games/game-service";
+import type { GameFile } from "../types/game";
 import path from "node:path";
 import { getActivities, updateActivity } from "../database/services/activity-db-service";
 import { saveGameUnlisted } from "../database/services/game-unlisted-db-service";
@@ -64,10 +65,37 @@ export async function updateGameFiles(gameId: number): Promise<ResultResponse> {
 
     const metadata = await getGameMetadata(folder);
 
-    try { updateGame(gameId, metadata); }
+    try {
+        updateGame(gameId, metadata);
+        await readGameFiles(game);
+    }
     catch (error) { return { success: false, message: `Failed to update game files: ${error instanceof Error ? error.message : "Unknown error"}` }; }
 
     return { success: true, message: "Game data updated successfully" };
+}
+
+export async function setGameTarget(gameId: number, file: GameFile): Promise<ResultResponse> {
+    try {
+        const game = getGame(eq(Game.id, gameId));
+
+        if (!game?.root || !game.folder) throw new Error("Game folder is missing.");
+
+        const root = path.resolve(game.root, game.folder);
+        const source = path.resolve(root, file.archivePath || file.path);
+        const relative = path.relative(root, source);
+
+        if ((!relative && !file.isDirectory) || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("Invalid target path.");
+
+        await stat(source);
+
+        const target = { ...file, ...(file.archivePath ? { archivePath: source } : { path: source }) };
+
+        updateGame(gameId, { target: JSON.stringify(target) })
+
+        return { success: true, message: "Target updated." };
+    } catch (error) {
+        return { success: false, message: error instanceof Error ? error.message : "Could not update target." };
+    }
 }
 
 export async function changeGame(gameId: number, igdbId: number): Promise<ResultResponse> {

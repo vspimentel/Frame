@@ -12,6 +12,9 @@ import { TvShow } from "../database/schema/tv-show";
 import { getTvShow, updateTvShow as updateTvShowDB } from "../database/services/tv-show-db-service";
 import { TvShowUnlisted } from "../database/schema/tv-show-unlisted";
 import { deleteTvShowUnlisted, getTvShowUnlisted, saveTvShowUnlisted } from "../database/services/tv-show-unlisted-db-service";
+import { Game, GameUnlisted } from "../database/schema";
+import { getGame, updateGame as updateGameDB } from "../database/services/game-db-service";
+import { deleteGameUnlisted, getGameUnlisted, saveGameUnlisted } from "../database/services/game-unlisted-db-service";
 
 type ResolvedMovie =
     | { source: "listed"; media: Movie }
@@ -24,6 +27,10 @@ type ResolvedAnime =
 type ResolvedTvShow =
     | { source: "listed"; media: TvShow }
     | { source: "unlisted"; media: TvShowUnlisted };
+
+type ResolvedGame =
+    | { source: "listed"; media: Game }
+    | { source: "unlisted"; media: GameUnlisted };
 
 function resolveMovie(mediaId: number, mediaApiId: number | null): ResolvedMovie | undefined {
     const listed = getMovie(and(
@@ -258,6 +265,89 @@ function onActivityDeletedTvShow(mediaId: number, mediaApiId: number | null) {
     }
 }
 
+
+
+
+
+
+function resolveGame(mediaId: number, mediaApiId: number | null): ResolvedGame | undefined {
+    const listed = getGame(and(
+        eq(Game.id, mediaId),
+        mediaApiId !== mediaId ? eq(Game.igdbId, mediaApiId!) : undefined
+    ));
+
+    if (listed) return { source: "listed", media: listed };
+
+    const unlisted = getGameUnlisted(and(
+        eq(GameUnlisted.id, mediaId),
+        mediaApiId ? eq(GameUnlisted.igdbId, mediaApiId) : undefined
+    ));
+
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return undefined;
+}
+
+function findOrCreateGame(igdbId: number, title: string, poster_path?: string | null): ResolvedGame {
+    const listed = getGame(eq(Game.igdbId, igdbId));
+    if (listed) return { source: "listed", media: listed };
+
+
+    const unlisted = getGameUnlisted(eq(GameUnlisted.igdbId, igdbId));
+    if (unlisted) return { source: "unlisted", media: unlisted };
+
+    return {
+        source: "unlisted",
+        media: saveGameUnlisted({
+            igdbId: igdbId,
+            title: title,
+            poster: poster_path,
+        }),
+    };
+}
+
+function findGame(where: (table: typeof Game | typeof GameUnlisted) => SQL | undefined) {
+    const game = getGame(where(Game));
+    if (!game) return getGameUnlisted(where(GameUnlisted));
+    return game;
+}
+
+function updateGame(mediaId: number, data: Partial<Game>) {
+    updateGameDB(mediaId, data);
+}
+
+function onReviewSavedGame(mediaId: number, mediaApiId: number | null, rating: number | null) {
+    const r = resolveGame(mediaId, mediaApiId);
+    if (r?.source === "listed") updateGameDB(r.media.id, { rating });
+}
+
+function onReviewDeletedGame(mediaId: number, mediaApiId: number | null) {
+    const r = resolveGame(mediaId, mediaApiId);
+    if (r?.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateGameDB(r.media.id, { rating: null })
+        } else {
+            updateGameDB(r.media.id, { rating: reviews[0].rating || null })
+        }
+    };
+}
+
+function onActivityDeletedGame(mediaId: number, mediaApiId: number | null) {
+    const r = resolveGame(mediaId, mediaApiId);
+    if (!r) return;
+    if (r.source === "listed") {
+        const reviews = getReviewsForMedia(mediaId, mediaApiId);
+        if (reviews.length === 0) {
+            updateGameDB(r.media.id, { rating: null })
+        } else {
+            updateGameDB(r.media.id, { rating: reviews[0].rating || null })
+        }
+    } else {
+        deleteGameUnlisted(r.media.id);
+    }
+}
+
 export const mediaHandlers = {
     movie: {
         find: findMovie,
@@ -286,4 +376,13 @@ export const mediaHandlers = {
         onReviewDeleted: onReviewDeletedTvShow,
         onActivityDeleted: onActivityDeletedTvShow,
     },
+    game: {
+        find: findGame,
+        resolve: resolveGame,
+        update: updateGame,
+        findOrCreate: findOrCreateGame,
+        onReviewSaved: onReviewSavedGame,
+        onReviewDeleted: onReviewDeletedGame,
+        onActivityDeleted: onActivityDeletedGame,
+    }
 } as const;

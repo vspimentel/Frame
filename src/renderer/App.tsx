@@ -14,6 +14,7 @@ import AnimeDetailsPage from "#pages/anime-details";
 import TvListPage from "#pages/tv-list";
 import TvDetailsPage from "#pages/tv-details";
 import GameListPage from "#pages/game-list";
+import GameDetailsPage from "#pages/game-details";
 
 
 const App = () => {
@@ -46,12 +47,12 @@ const App = () => {
                                 <Route path="/anime" element={<AnimeListPage />} />
                                 <Route path="/anime/:animeId" element={<AnimeDetailsPage />} />
                                 <Route path="/games" element={<GameListPage />} />
+                                <Route path="/games/:gameId" element={<GameDetailsPage />} />
                             </Routes>
                         </Suspense>
                     </div>
                 </div>
                 <Toaster />
-
                 {showHistoryModal && (
                     <HistoryModal
                         open={showHistoryModal}

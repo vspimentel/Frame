@@ -8,11 +8,17 @@ export type IGDBGameResult = {
     summary: string;
     platforms: IGDBPlatform[];
     involved_companies: IGDBCompany[];
+    url: string;
+    library_id: number;
 }
 
 export type IGDBImage = {
     id: number;
     image_id: string;
+    image_type?: {
+        id: number;
+        name: string;
+    };
 }
 
 export type IGDBExternalGame = {
@@ -60,3 +66,23 @@ type IGDBPopularity = {
     game_id: number;
     value: number;
 };
+
+type IGDBTimeToBeat = {
+    game_id: number;
+    hastily?: number;
+    normally?: number;
+    completely?: number;
+    count?: number;
+};
+
+
+export type IGDBExtras = {
+    similar_games?: IGDBGameResult[];
+    screenshots?: IGDBImage[];
+    rating?: number;
+    rating_count?: number;
+    aggregated_rating?: number;
+    aggregated_rating_count?: number;
+    total_rating?: number;
+    total_rating_count?: number;
+}

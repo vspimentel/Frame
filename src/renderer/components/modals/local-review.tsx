@@ -17,6 +17,9 @@ import { useUpdateLocalReview } from "#hooks/actions/history/useUpdateLocalRevie
 import { Activity, Review } from "#types/history";
 import { calculateRating, convertRating } from "#utils/details";
 import { Media } from "#types/common";
+import { Anime } from "#types/anime";
+import { TvShow } from "#types/tv";
+import { Game } from "#types/game";
 export default function LocalReviewModal({ open, onOpenChange, media, type, review, activity, reviewForId, onClose }: { open: boolean; onOpenChange: (open: boolean) => void; media: Media; type: string, review?: Review; activity?: Activity; reviewForId?: number; onClose: () => void }) {
     const { config } = useAppContext();
 
@@ -27,9 +30,10 @@ export default function LocalReviewModal({ open, onOpenChange, media, type, revi
     }
 
     const mediaApiIds = {
-        movie: media.tmdbId,
-        anime: media.anilistId,
-        tv: media.tmdbId,
+        movie: (media as Movie).tmdbId,
+        anime: (media as Anime).anilistId,
+        tv: (media as TvShow).tmdbId,
+        game: (media as Game).igdbId,
     }
 
     const [reviewForm, setReviewForm] = useState({

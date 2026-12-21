@@ -153,15 +153,12 @@ const AnimePosterSelectionModal = ({ open, anime, onOpenChange, onClose }: { ope
                                     TMDB images for{" "}
                                     <span className="text-white/70 pr-1">{tmdbMatch.tmdbTitle}</span>
                                     <span>·</span>
-                                    <Button
-
-                                        variant="ghost"
-                                        size="xs"
+                                    <span
                                         onClick={() => setOpenTMDBSelection(true)}
-                                        className="h-auto rounded-sm px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100"
+                                        className="cursor-pointer rounded-sm px-0 py-1 text-xs text-cyan-100/65 hover:text-cyan-100"
                                     >
                                         Choose another TMDB entry
-                                    </Button>
+                                    </span>
                                 </p>
                             )}
                         </div>

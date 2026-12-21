@@ -16,6 +16,7 @@ import { mediaHandlers } from "../utils/handlers";
 import { and, eq } from "drizzle-orm";
 import { Episode } from "../database/schema/episodes";
 import { getEpisode } from "../database/services/episode-db-service";
+import { Movie } from "../database/schema";
 
 const config = getConfig();
 
@@ -230,18 +231,18 @@ export async function getFramePreview(mediaId: number, type: string, seconds: nu
 
     const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
-    const media: MediaListed | null = handler.find((m) => eq(m.id, mediaId));
+    const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed;
 
     if (!media) throw new Error(`Media with ID ${mediaId} not found`);
 
-    if (!media.folder) return null;
+    if (!media.folder || !media.root) return null;
 
     const filename = episodeId
         ? getEpisode(and(
             eq(Episode.id, episodeId),
             eq(Episode.mediaId, mediaId)
         ))?.filename
-        : media.videoFile;
+        : (media as Movie).videoFile;
 
     if (!filename) throw new Error(`No video file found for media ID ${mediaId}${episodeId ? ` and episode ID ${episodeId}` : ""}`);
 
@@ -289,4 +290,52 @@ export async function saveFrame(filePath: string, type: string, seconds: number)
     ]);
 
     return pathToCacheURL(dest);
+}
+
+export function parseCompressedFileVol(filePath: string) {
+    const name = path.basename(filePath);
+    const directory = path.dirname(filePath);
+
+    const partRar = /^(.+)\.part(\d+)\.rar$/i.exec(name);
+
+    if (partRar) {
+        return {
+            name: `${partRar[1]}.rar`,
+            path: path.join(directory, name),
+            extension: "rar",
+            index: Number(partRar[2]),
+        };
+    }
+
+    const split = /^(.+\.(?:7z|zip))\.(\d{3,})$/i.exec(name);
+
+    if (split) {
+        return {
+            path: path.join(directory, split[1]),
+            extension: split[1].split(".").pop() || "",
+            index: Number(split[2]),
+        };
+    }
+
+    const oldRar = /^(.+)\.r(\d{2})$/i.exec(name);
+
+    if (oldRar) {
+        return {
+            path: path.join(directory, `${oldRar[1]}.rar`),
+            extension: "rar",
+            index: Number(oldRar[2]) + 2,
+        };
+    }
+
+    const splitZip = /^(.+)\.z(\d{2})$/i.exec(name);
+
+    if (splitZip) {
+        return {
+            path: path.join(directory, `${splitZip[1]}.zip`),
+            extension: "zip",
+            index: Number(splitZip[2]),
+        };
+    }
+
+    return null;
 }

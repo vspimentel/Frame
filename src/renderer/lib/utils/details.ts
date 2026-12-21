@@ -91,3 +91,4 @@ export function convertRating(rating: number, ratingSystem: string): number {
         return 0;
     }
 }
+

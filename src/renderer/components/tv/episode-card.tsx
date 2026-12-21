@@ -12,8 +12,10 @@ import { useChangeEpisodeFile } from "#hooks/actions/tv/useChangeEpisodeFile";
 import { useDeleteEpisode } from "#hooks/actions/tv/useDeleteEpisode";
 import SubtitlesSearchModal from "#components/modals/movies/subtitles-search";
 import { useCalculateHash } from "#hooks/actions/subtitles/useCalculateHash";
+import { Anime } from "#types/anime";
+import { TvShow } from "#types/tv";
 
-const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumbnailSelect, metadata, watched = false }: { episode: Episode; media: Media, type: string, playButton: React.ReactNode, progressOption?: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, watched?: boolean }) => {
+const EpisodeCard = ({ episode, media, type, playButton, progressOption, onThumbnailSelect, metadata, watched = false }: { episode: Episode; media: TvShow | Anime, type: string, playButton: React.ReactNode, progressOption?: React.ReactNode, onThumbnailSelect: () => void, metadata?: MediaMetadata, watched?: boolean }) => {
     const thumbnail = episode.thumbnail || media.backdrop;
     const duration = formatMinutes(episode.duration ?? 0);
     const episodeNumber = episode.number ?? 0;

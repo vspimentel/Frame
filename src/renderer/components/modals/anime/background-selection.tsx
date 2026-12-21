@@ -93,7 +93,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                     </div>
                     <div className="flex flex-wrap items-end justify-between gap-3 pr-8">
                         <div>
-                            <h2 className="text-xl font-light tracking-tight">Choose a poster</h2>
+                            <h2 className="text-xl font-light tracking-tight">Choose a background</h2>
                             <p className="mt-1.5 text-sm text-white/50">
                                 Browse artwork for <span className="text-white/80">{anime.title}</span>
                             </p>
@@ -102,15 +102,12 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                     TMDB images for{" "}
                                     <span className="text-white/70 pr-1">{tmdbMatch.tmdbTitle}</span>
                                     <span>·</span>{" "}
-                                    <Button
-
-                                        variant="ghost"
-                                        size="xs"
+                                    <span
                                         onClick={() => setOpenTMDBSelection(true)}
-                                        className="h-auto rounded-sm px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100"
+                                        className="cursor-pointer rounded-sm px-0 py-1 text-xs text-cyan-100/65 hover:text-cyan-100"
                                     >
                                         Choose another TMDB entry
-                                    </Button>
+                                    </span>
                                 </p>
                             )}
                         </div>

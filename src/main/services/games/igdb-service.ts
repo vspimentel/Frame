@@ -3,7 +3,8 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { app, safeStorage } from "electron";
 import { getConfig } from "../config-service";
-import { IGDBGameDetails, IGDBGameResult, IGDBGameSearch, IGDBPopularity } from "../../types/igdb";
+import { IGDBExtras, IGDBGameDetails, IGDBGameResult, IGDBGameSearch, IGDBPopularity, IGDBTimeToBeat } from "../../types/igdb";
+import { writeSafeCache } from "../cache-service";
 
 const queue = createRequestQueue({
     intervalMs: 0,
@@ -154,8 +155,12 @@ export async function getGameInfo(igdbId: number): Promise<IGDBGameDetails> {
 
     const results = await IGDBSerializedRequest<IGDBGameDetails[]>(
         url.toString(),
-        `where id = ${igdbId}; fields id,name,summary,first_release_date,cover.image_id,artworks.image_id,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name,involved_companies.company.name,involved_companies.developer;`
+        `where id = ${igdbId}; fields id,name,summary,first_release_date,cover.image_id,artworks.image_id,artworks.image_type.name,genres.name,platforms.name,external_games.uid,external_games.external_game_source.name,involved_companies.company.name,involved_companies.developer;`
     );
+
+
+    await writeSafeCache<IGDBGameDetails>("games", String(igdbId), results[0]);
+
 
     return results[0];
 }
@@ -180,4 +185,31 @@ export async function getTrendingGames(): Promise<IGDBGameResult[]> {
     );
 
     return results;
+}
+
+export async function getGameExtras(igdbId: number): Promise<IGDBExtras> {
+    const url = new URL("https://api.igdb.com/v4/games");
+
+    const results = await IGDBRequest<IGDBExtras[]>(
+        url.toString(),
+        `where id = ${igdbId}; fields similar_games.name,similar_games.cover.image_id,similar_games.first_release_date,similar_games.url,screenshots.image_id,rating,rating_count,aggregated_rating,aggregated_rating_count,total_rating,total_rating_count;`
+    );
+
+    if (results[0]) await writeSafeCache<IGDBExtras>("game-extras", String(igdbId), results[0]);
+
+
+    return results[0];
+}
+
+export async function getGameTimeToBeat(igdbId: number): Promise<IGDBTimeToBeat> {
+    const url = new URL("https://api.igdb.com/v4/game_time_to_beats");
+
+    const results = await IGDBRequest<IGDBTimeToBeat[]>(
+        url.toString(),
+        `where game_id = ${igdbId}; fields game_id,hastily,normally,completely,count;`
+    );
+
+    if (results.length === 0) await writeSafeCache<IGDBTimeToBeat>("game-time", String(igdbId), results[0]);
+
+    return results[0];
 }

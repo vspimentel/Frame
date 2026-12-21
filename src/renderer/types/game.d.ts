@@ -2,11 +2,12 @@ export type Game = {
     id: number;
     folder: string | null;
     root: string | null;
-    sources: string;
-    filesize: number;
+    sources: string | null;
+    filesize: number | null;
     lastPlayed: string | null;
-    platform: string | null;
     rating: number | null;
+    platform: string | null;
+    target: string | null;
     igdbId: number | null;
     steamId: number | null;
     steamGridId: number | null;
@@ -14,13 +15,13 @@ export type Game = {
     overview: string | null;
     releaseDate: string | null;
     poster: string | null;
-    originalPoster: string | null;
     posterFilename: string | null;
+    originalPoster: string | null;
     backdrop: string | null;
     originalBackdrop: string | null;
     backdropFilename: string | null;
     genres: string | null;
-    countries: string | null;
+    developers: string | null;
 }
 
 export type GameListPreferences = {
@@ -32,3 +33,16 @@ export type GameListPreferences = {
     platform: string,
     genre: string,
 }
+
+export type GameArchive = {
+    path: string;
+    innerPath?: string;
+    password?: string;
+    files: GameFile[];
+}
+
+export type GameArchivePasswordRequest = {
+    message: string;
+    retry: (password: string) => Promise<void>
+}
+

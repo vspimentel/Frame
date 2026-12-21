@@ -1460,196 +1460,168 @@ const AnimeDetailsPage = () => {
             >
                 <ArrowUp size={16} />
             </Button>
-            {
-                deleteAlertProps.open && (
-                    <ConfirmationAlert
-                        open={deleteAlertProps.open}
-                        onOpenChange={deleteAlertProps.onOpenChange}
-                        title="Delete review"
-                        description="This review will be permanently removed from this anime."
-                        actionLabel="Delete"
-                        destructive
-                        onAction={deleteAlertProps.onAction}
-                    />
-                )
-            }
-            {
-                continuePlayingAlertProps.open && (
-                    <ConfirmationAlert
-                        open={continuePlayingAlertProps.open}
-                        onOpenChange={continuePlayingAlertProps.onOpenChange}
-                        title="Continue watching?"
-                        description={`Do you want to continue watching this episode from where you left off? (${formatSeconds(playingEpisode?.lastPlaytime || 0)})`}
-                        actionLabel="Continue"
-                        onAction={continuePlayingAlertProps.onAction}
-                        secondaryAction={{
-                            label: "Restart",
-                            onSelect: continuePlayingAlertProps.onSecondaryAction
-                        }}
-                    />
-                )
-            }
-            {
-                trackingAlertProps.open && (
-                    <ConfirmationAlert
-                        open={trackingAlertProps.open}
-                        onOpenChange={(open) => { if (!open) trackingAlertProps.onOpenChange(false); }}
-                        title="Skipping ahead"
-                        description="You didn't finish the previous episodes. Do you want to mark them as watched or watch this episode without tracking?"
-                        actionLabel="Mark as watched"
-                        onAction={() => {
-                            trackingAlertProps.onAction()
-                        }}
-                        secondaryAction={{
-                            label: "Watch without tracking",
-                            onSelect: () => {
-                                trackingAlertProps.onSecondaryAction();
-                            }
-                        }}
-                    />
-                )
-            }
-            {
-                resetAlertProps.open && (
-                    <ConfirmationAlert
-                        open={resetAlertProps.open}
-                        onOpenChange={(open) => { if (!open) resetAlertProps.onOpenChange(false); }}
-                        title="Episode already finished"
-                        description="You already finished this episode. Do you want to reset the progress or watch this episode without tracking?"
-                        actionLabel="Reset progress"
-                        onAction={() => {
-                            resetAlertProps.onAction()
-                        }}
-                        secondaryAction={{
-                            label: "Watch without tracking",
-                            onSelect: () => {
-                                resetAlertProps.onSecondaryAction();
-                            }
-                        }}
-                    />
-                )
-            }
-            {
-                markWatchedAlertProps.open && (
-                    <ConfirmationAlert
-                        open={markWatchedAlertProps.open}
-                        onOpenChange={(open) => { if (!open) markWatchedAlertProps.onOpenChange(false); }}
-                        title="Marking episode as watched"
-                        description="You didn't finish the previous episodes. This will mark all previous episodes as watched."
-                        actionLabel="Mark as watched"
-                        onAction={() => {
-                            trackingAlertProps.onAction()
-                        }}
-                    />
-                )
-            }
-            {
-                resetProgressAlertProps.open && (
-                    <ConfirmationAlert
-                        open={resetProgressAlertProps.open}
-                        onOpenChange={(open) => { if (!open) resetProgressAlertProps.onOpenChange(false); }}
-                        title="Resetting episode progress"
-                        description="Do you want to reset the series progress to this episode?"
-                        actionLabel="Reset progress"
-                        onAction={() => {
-                            resetProgressAlertProps.onAction()
-                        }}
-                    />
-                )
-            }
-            {
-                confirmMarkEpisodeAlertProps.open && (
-                    <ConfirmationAlert
-                        open={confirmMarkEpisodeAlertProps.open}
-                        onOpenChange={(open) => { if (!open) confirmMarkEpisodeAlertProps.onOpenChange(false); }}
-                        title="Episode finished"
-                        description={watchWithoutTracking
-                            ? "Mark this episode as watched?"
-                            : username
-                                ? "Mark this episode as watched and update your AniList progress?"
-                                : "Mark this episode as watched and update your progress?"
+            {deleteAlertProps.open && (
+                <ConfirmationAlert
+                    open={deleteAlertProps.open}
+                    onOpenChange={deleteAlertProps.onOpenChange}
+                    title="Delete review"
+                    description="This review will be permanently removed from this anime."
+                    actionLabel="Delete"
+                    destructive
+                    onAction={deleteAlertProps.onAction}
+                />
+            )}
+            {continuePlayingAlertProps.open && (
+                <ConfirmationAlert
+                    open={continuePlayingAlertProps.open}
+                    onOpenChange={continuePlayingAlertProps.onOpenChange}
+                    title="Continue watching?"
+                    description={`Do you want to continue watching this episode from where you left off? (${formatSeconds(playingEpisode?.lastPlaytime || 0)})`}
+                    actionLabel="Continue"
+                    onAction={continuePlayingAlertProps.onAction}
+                    secondaryAction={{
+                        label: "Restart",
+                        onSelect: continuePlayingAlertProps.onSecondaryAction
+                    }}
+                />
+            )}
+            {trackingAlertProps.open && (
+                <ConfirmationAlert
+                    open={trackingAlertProps.open}
+                    onOpenChange={(open) => { if (!open) trackingAlertProps.onOpenChange(false); }}
+                    title="Skipping ahead"
+                    description="You didn't finish the previous episodes. Do you want to mark them as watched or watch this episode without tracking?"
+                    actionLabel="Mark as watched"
+                    onAction={() => {
+                        trackingAlertProps.onAction()
+                    }}
+                    secondaryAction={{
+                        label: "Watch without tracking",
+                        onSelect: () => {
+                            trackingAlertProps.onSecondaryAction();
                         }
-                        actionLabel="Confirm"
-                        onAction={confirmMarkEpisodeAlertProps.onAction}
-                    />
-                )
-            }
-            {
-                openPosterSelection && (
-                    <AnimePosterSelectionModal
-                        open={openPosterSelection}
-                        onOpenChange={setOpenPosterSelection}
-                        anime={anime}
-                        onClose={() => setOpenPosterSelection(false)}
-                    />
-                )
-            }
-            {
-                openEpisodeSourceSelection && (
-                    <AnimeEpisodeSourceSelectionModal
-                        open={openEpisodeSourceSelection}
-                        onOpenChange={setOpenEpisodeSourceSelection}
-                        anime={anime}
-                    />
-                )
-            }
-            {
-                openExtraSelection && (
-                    <AnimeExtrasSelectionModal
-                        open={openExtraSelection}
-                        onOpenChange={setOpenExtraSelection}
-                        anime={anime}
-                    />
-                )
-            }
-            {
-                openBackgroundSelection && (
-                    <AnimeBackgroundSelectionModal
-                        open={openBackgroundSelection}
-                        onOpenChange={setOpenBackgroundSelection}
-                        anime={anime}
-                        onClose={() => setOpenBackgroundSelection(false)}
-                    />
-                )
-            }
-            {
-                openSourcesList && (
-                    <SourcesListModal
-                        open={openSourcesList}
-                        onOpenChange={setOpenSourcesList}
-                        type="anime"
-                        media={anime}
-                    />
-                )
-            }
-            {
-                episodeForThumbnailSelection && (
-                    <ThumbnailSelectionModal
-                        open={!!episodeForThumbnailSelection}
-                        onOpenChange={(open) => { if (!open) setEpisodeForThumbnailSelection(null); }}
-                        type="anime"
-                        media={anime}
-                        episode={episodeForThumbnailSelection}
-                        onClose={() => setEpisodeForThumbnailSelection(null)}
-                    />
-                )
-            }
-            {
-                openLocalReview && (
-                    <LocalReviewModal
-                        open={openLocalReview}
-                        onOpenChange={setOpenLocalReview}
-                        media={anime}
-                        reviewForId={reviewAnilistId || undefined}
-                        type="anime"
-                        review={selectedReview}
-                        onClose={() => {
-                            setOpenLocalReview(false)
-                            setSelectedReview(undefined)
-                        }}
-                    />
-                )
-            }
+                    }}
+                />
+            )}
+            {resetAlertProps.open && (
+                <ConfirmationAlert
+                    open={resetAlertProps.open}
+                    onOpenChange={(open) => { if (!open) resetAlertProps.onOpenChange(false); }}
+                    title="Episode already finished"
+                    description="You already finished this episode. Do you want to reset the progress or watch this episode without tracking?"
+                    actionLabel="Reset progress"
+                    onAction={() => {
+                        resetAlertProps.onAction()
+                    }}
+                    secondaryAction={{
+                        label: "Watch without tracking",
+                        onSelect: () => {
+                            resetAlertProps.onSecondaryAction();
+                        }
+                    }}
+                />
+            )}
+            {markWatchedAlertProps.open && (
+                <ConfirmationAlert
+                    open={markWatchedAlertProps.open}
+                    onOpenChange={(open) => { if (!open) markWatchedAlertProps.onOpenChange(false); }}
+                    title="Marking episode as watched"
+                    description="You didn't finish the previous episodes. This will mark all previous episodes as watched."
+                    actionLabel="Mark as watched"
+                    onAction={() => {
+                        markWatchedAlertProps.onAction()
+                    }}
+                />
+            )}
+            {resetProgressAlertProps.open && (
+                <ConfirmationAlert
+                    open={resetProgressAlertProps.open}
+                    onOpenChange={(open) => { if (!open) resetProgressAlertProps.onOpenChange(false); }}
+                    title="Resetting episode progress"
+                    description="Do you want to reset the series progress to this episode?"
+                    actionLabel="Reset progress"
+                    onAction={() => {
+                        resetProgressAlertProps.onAction()
+                    }}
+                />
+            )}
+            {confirmMarkEpisodeAlertProps.open && (
+                <ConfirmationAlert
+                    open={confirmMarkEpisodeAlertProps.open}
+                    onOpenChange={(open) => { if (!open) confirmMarkEpisodeAlertProps.onOpenChange(false); }}
+                    title="Episode finished"
+                    description={watchWithoutTracking
+                        ? "Mark this episode as watched?"
+                        : username
+                            ? "Mark this episode as watched and update your AniList progress?"
+                            : "Mark this episode as watched and update your progress?"
+                    }
+                    actionLabel="Confirm"
+                    onAction={confirmMarkEpisodeAlertProps.onAction}
+                />
+            )}
+            {openPosterSelection && (
+                <AnimePosterSelectionModal
+                    open={openPosterSelection}
+                    onOpenChange={setOpenPosterSelection}
+                    anime={anime}
+                    onClose={() => setOpenPosterSelection(false)}
+                />
+            )}
+            {openEpisodeSourceSelection && (
+                <AnimeEpisodeSourceSelectionModal
+                    open={openEpisodeSourceSelection}
+                    onOpenChange={setOpenEpisodeSourceSelection}
+                    anime={anime}
+                />
+            )}
+            {openExtraSelection && (
+                <AnimeExtrasSelectionModal
+                    open={openExtraSelection}
+                    onOpenChange={setOpenExtraSelection}
+                    anime={anime}
+                />
+            )}
+            {openBackgroundSelection && (
+                <AnimeBackgroundSelectionModal
+                    open={openBackgroundSelection}
+                    onOpenChange={setOpenBackgroundSelection}
+                    anime={anime}
+                    onClose={() => setOpenBackgroundSelection(false)}
+                />
+            )}
+            {openSourcesList && (
+                <SourcesListModal
+                    open={openSourcesList}
+                    onOpenChange={setOpenSourcesList}
+                    type="anime"
+                    media={anime}
+                />
+            )}
+            {episodeForThumbnailSelection && (
+                <ThumbnailSelectionModal
+                    open={!!episodeForThumbnailSelection}
+                    onOpenChange={(open) => { if (!open) setEpisodeForThumbnailSelection(null); }}
+                    type="anime"
+                    media={anime}
+                    episode={episodeForThumbnailSelection}
+                    onClose={() => setEpisodeForThumbnailSelection(null)}
+                />
+            )}
+            {openLocalReview && (
+                <LocalReviewModal
+                    open={openLocalReview}
+                    onOpenChange={setOpenLocalReview}
+                    media={anime}
+                    reviewForId={reviewAnilistId || undefined}
+                    type="anime"
+                    review={selectedReview}
+                    onClose={() => {
+                        setOpenLocalReview(false)
+                        setSelectedReview(undefined)
+                    }}
+                />
+            )}
         </div >
     );
 }

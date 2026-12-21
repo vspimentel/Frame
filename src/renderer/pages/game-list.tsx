@@ -109,10 +109,9 @@ const GameListPage = () => {
 
         if (preferences.query) {
             const query = preferences.query.toLowerCase();
-            filtered = filtered.filter((movie) => {
-                const title = movie.title?.toLowerCase() ?? "";
-                const originalTitle = movie.originalTitle?.toLowerCase() ?? "";
-                return title.includes(query) || originalTitle.includes(query);
+            filtered = filtered.filter((game) => {
+                const title = game.title?.toLowerCase() ?? "";
+                return title.includes(query)
             });
         }
 

@@ -20,7 +20,7 @@ import LocalReviewModal from "./local-review";
 import { useDeleteActivity } from "#hooks/actions/history/useDeleteActivity";
 import { calculateRating } from "#utils/details";
 import { useAskAlert } from "#hooks/common/useAskAlert";
-import { Media } from "#types/common";
+import { Media, MediaListed } from "#types/common";
 
 function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity: Activity; onManageReview: (activity: Activity) => void; onDeleteActivity: (activity: Activity) => void }) {
     const { config } = useAppContext();
@@ -113,7 +113,7 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                         )}
                     </span>
                 </div>
-                <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title || activity.media.folder}>{activity.media.title || activity.media.folder}</h3>
+                <h3 className="mt-2 truncate text-sm font-medium text-white/90" title={activity.media.title || (activity.media as MediaListed).folder || "Unknown"}>{activity.media.title || (activity.media as MediaListed).folder || "Unknown"}</h3>
                 <p className="mt-1 text-[11px] text-white/45">{createDescription(activity)}</p>
                 {addEpisodeList && (
                     <ol className="mt-2 ml-0.5">
@@ -362,7 +362,7 @@ export default function HistoryModal({ open, onOpenChange }: { open: boolean; on
                     </Button>
                 </DialogFooter>
             </DialogContent>
-            {openLocalReview && (
+            {media && openLocalReview && (
                 <LocalReviewModal
                     open={openLocalReview}
                     onOpenChange={setOpenLocalReview}

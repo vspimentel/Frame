@@ -1,5 +1,4 @@
 import { integer, sqliteTable, text, real, unique } from "drizzle-orm/sqlite-core";
-import { platform } from "node:os";
 
 export const Game = sqliteTable("games", {
     id: integer("id").primaryKey({ autoIncrement: true }),
@@ -10,6 +9,7 @@ export const Game = sqliteTable("games", {
     lastPlayed: text("last_watched"),
     rating: real("rating").default(0),
     platform: text("platform"),
+    target: text("target"),
     igdbId: integer("igdb_id"),
     steamId: integer("steam_id"),
     steamGridId: integer("steam_grid_id"),

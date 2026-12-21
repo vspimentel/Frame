@@ -144,14 +144,12 @@ const GamePosterSelectionModal = ({ open, game, onOpenChange, onClose }: { open:
                             <p className="mt-1.5 text-sm text-white/50">
                                 Browse artwork for <span className="text-white/80">{game.title}</span>
                             </p>
-                            <Button
-                                variant="ghost"
-                                size="xs"
+                            <div
                                 onClick={() => setOpenSteamGridSelection(true)}
-                                className="h-auto rounded-sm px-1 py-0 text-xs text-cyan-100/65 hover:bg-white/5 hover:text-cyan-100"
+                                className="cursor-pointer w-fit rounded-sm py-1 px-0 text-xs text-cyan-100/65 hover:text-cyan-100"
                             >
                                 Choose another SteamGrid entry
-                            </Button>
+                            </div>
                         </div>
                     </div>
                 </DialogHeader>

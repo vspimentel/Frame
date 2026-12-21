@@ -29,6 +29,7 @@ import { updateReview } from "../database/services/review-db-service";
 import { GroupData, LocalEpisode, SourceLocalData } from "../types/episodes";
 import { TvShowFolder } from "../types/tv";
 import { hasBackup } from "./sources";
+import { Movie } from "../database/schema";
 
 const MERGE_TIME = 3600 * 12;
 
@@ -67,16 +68,18 @@ export async function selectLocalThumbnail(mediaId: number, type: string, source
 export async function saveThumbnail(mediaId: number, type: string, seconds: number, episodeId?: number): Promise<ResultResponse> {
     const handler = mediaHandlers[type as keyof typeof mediaHandlers];
 
-    const media: MediaListed | null = handler.find((m) => eq(m.id, mediaId));
+    const media = handler.find((m) => eq(m.id, mediaId)) as MediaListed;
 
-    if (!media || !media.folder) return { success: false, message: "Media not found" };
+    if (!media || !media.folder || !media.root) return { success: false, message: "Media not found" };
 
     const filename = episodeId
         ? getEpisode(and(
             eq(Episode.id, episodeId),
             eq(Episode.mediaId, mediaId)
         ))?.filename
-        : media.videoFile;
+        : (media as Movie).videoFile;
+
+    if (!filename) return { success: false, message: "No video file found for this media" };
 
     const filePath = path.join(media.root, media.folder, filename);
 
@@ -99,9 +102,9 @@ export async function changeEpisodeFile(episodeId: number, sourcePath: string): 
 
     const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
 
-    const media: MediaListed | null = handler.find((m) => eq(m.id, episode.mediaId));
+    const media = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed;
 
-    if (!media || !media.folder) return { success: false, message: "Media not found" };
+    if (!media || !media.folder || !media.root) return { success: false, message: "Media not found" };
 
     const root = path.resolve(media.root, media.folder);
     const fileDir = path.dirname(path.resolve(sourcePath));
@@ -125,8 +128,7 @@ export async function changeEpisodeFile(episodeId: number, sourcePath: string): 
             ohash: metadata.ohash,
             lastPlaytime: null,
         });
-    }
-    catch (e) {
+    } catch (e) {
         return { success: false, message: "Failed to update episode file" };
     }
 
@@ -140,9 +142,9 @@ export async function deleteEpisodeFile(episodeId: number): Promise<ResultRespon
 
     const handler = mediaHandlers[episode.type as keyof typeof mediaHandlers];
 
-    const media: MediaListed | null = handler.find((m) => eq(m.id, episode.mediaId));
+    const media = handler.find((m) => eq(m.id, episode.mediaId)) as MediaListed;
 
-    if (!media || !media.folder) return { success: false, message: "Media not found" };
+    if (!media || !media.folder || !media.root) return { success: false, message: "Media not found" };
 
     try {
         updateEpisode(episodeId, {
@@ -155,8 +157,7 @@ export async function deleteEpisodeFile(episodeId: number): Promise<ResultRespon
             ohash: null,
             lastPlaytime: null,
         });
-    }
-    catch (e) {
+    } catch (e) {
         return { success: false, message: "Failed to delete episode file" };
     }
 

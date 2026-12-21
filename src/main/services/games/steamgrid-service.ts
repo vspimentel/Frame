@@ -41,12 +41,16 @@ export async function getGamesImages(type: string, steamId?: number, steamGridId
         url = new URL(`https://www.steamgriddb.com/api/v2/${type}/game/${steamGridId}`);
     };
 
-    url.searchParams.append("dimensions", "600x900");
+    if (type === "grids") {
+        url.searchParams.append("dimensions", "600x900");
+    } else if (type === "heroes") {
+        url.searchParams.append("dimensions", "3840x1240,1920x620");
+    }
     url.searchParams.append("types", "static");
 
     const images = await SteamGridRequest<SteamGridImages>(String(url));
 
-    await writeSafeCache<SteamGridImages>("games-images", String(steamId || steamGridId), images);
+    await writeSafeCache<SteamGridImages>("games-images", `${String(steamId || steamGridId)}-${type}`, images);
 
     return images.data;
 }

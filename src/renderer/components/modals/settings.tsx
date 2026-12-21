@@ -129,6 +129,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
         anilistKey: currentConfig?.anilistKey ?? "",
         igdbClientId: currentConfig?.igdbClientId ?? "",
         igdbClientSecret: currentConfig?.igdbClientSecret ?? "",
+        steamGridKey: currentConfig?.steamGridKey ?? "",
         moviesFolder: currentConfig?.moviesFolder ?? "",
         tvShowsFolder: currentConfig?.tvShowsFolder ?? "",
         animeFolder: currentConfig?.animeFolder ?? "",

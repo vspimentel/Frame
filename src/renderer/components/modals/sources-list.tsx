@@ -5,15 +5,13 @@ import { ArchiveArrowUp, ArrowDownToLine, ExternalLink, FilePlus2, FileText, Fol
 import { ChangeEvent, useRef, useState } from "react";
 import { useAddTorrentFile } from "#hooks/actions/sources/useAddTorrentFile";
 import { showToast } from "#utils/common";
-import { Movie } from "#types/movies";
 import { useAddDownloadLink } from "#hooks/actions/sources/useAddDownloadLink";
 import { useDeleteSource } from "#hooks/actions/sources/useDeleteSource";
-import { Anime } from "#types/anime";
-import { TvShow } from "#types/tv";
 import { DownloadSource } from "../../../main/types/common";
 import { useBackupSources } from "#hooks/actions/sources/useBackupSources";
+import { MediaListed } from "#types/common";
 
-const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; onOpenChange: (open: boolean) => void; media: Movie | Anime | TvShow; type: string }) => {
+const SourcesListModal = ({ open, onOpenChange, media, type }: { open: boolean; onOpenChange: (open: boolean) => void; media: MediaListed; type: string }) => {
     const sources = JSON.parse(media.sources || "[]") as DownloadSource[];
 
     const torrentInputRef = useRef<HTMLInputElement>(null);

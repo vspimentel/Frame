@@ -9,8 +9,9 @@ import { Episode, MediaListed } from "#types/common";
 import { useGetFramePreview } from "#hooks/services/tv/useGetFramePreview";
 import { useSaveThumbnail } from "#hooks/actions/tv/useSaveThumbnail";
 import { useSelectLocalThumbnail } from "#hooks/actions/tv/useSelectLocalThumbnail";
+import { Movie } from "#types/movies";
 
-const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onClose }: { open: boolean; media: MediaListed, episode?: Episode, type: string, onOpenChange: (open: boolean) => void; onClose: () => void; }) => {
+const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onClose }: { open: boolean; media: Episode | Movie, episode?: Episode, type: string, onOpenChange: (open: boolean) => void; onClose: () => void; }) => {
     const duration = episode ? episode.duration : media.duration;
 
     const [seconds, setSeconds] = useState<[number]>([0]);
@@ -76,7 +77,7 @@ const ThumbnailSelectionModal = ({ open, media, episode, type, onOpenChange, onC
                     <div className="group relative aspect-video overflow-hidden rounded-xl border border-white/10 bg-black/40 shadow-xl shadow-black/30 ring-1 ring-inset ring-white/5">
                         {frame
                             ? <img src={frame} className="h-full w-full object-cover" />
-                            : !media.folder
+                            : !(media as Movie).folder || !(media as Episode).filename
                                 ? (
                                     <div className="absolute inset-0 flex items-center justify-center bg-black/55 px-6 text-center text-xs text-rose-100/70">
                                         No video file found for this media.

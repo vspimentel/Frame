@@ -52,10 +52,14 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Game services
   getGames: (update?: boolean) => ipcInvoke("getGames", { update }),
+  getGameDetails: (gameId: number) => ipcInvoke("getGameDetails", { gameId }),
   searchGames: (query: string) => ipcInvoke("searchGames", { query }),
   getGameImages: (type: string, steamId?: number, steamGridId?: number) => ipcInvoke("getGameImages", { type, steamId, steamGridId }),
   searchSteamGridGames: (query: string) => ipcInvoke("searchSteamGridGames", { query }),
   getTrendingGames: () => ipcInvoke("getTrendingGames"),
+  getGameFiles: (gameId: number, relativePath?: string) => ipcInvoke("getGameFiles", { gameId, relativePath }),
+  setGameTarget: (gameId: number, file: import("../main/types/game").GameFile) => ipcInvoke("setGameTarget", { gameId, file }),
+  listGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => ipcInvoke("listGameArchive", { gameId, archive, password, innerPath }),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -131,6 +135,8 @@ contextBridge.exposeInMainWorld("electron", {
   changeGameImage: (gameId: number, imagePath: string, type: string) => ipcInvoke("changeGameImage", { gameId, imagePath, type }),
   selectLocalGameImage: (gameId: number, image: File, type: string) => ipcInvoke("selectLocalGameImage", { gameId, sourcePath: webUtils.getPathForFile(image), type }),
   changeSteamGridId: (gameId: number, steamGridId: number) => ipcInvoke("changeSteamGridId", { gameId, steamGridId }),
+  extractGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => ipcInvoke("extractGameArchive", { gameId, archive, password, innerPath }),
+  copyGameFile: (gameId: number, source: string, destination: string) => ipcInvoke("copyGameFile", { gameId, source, destination }),
 
   // Subtitles actions
   calculateHash: (mediaId: number, type: string) => ipcInvoke("calculateHash", { mediaId, type }),

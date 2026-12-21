@@ -12,7 +12,11 @@ import type { AnilistImportResult, AnilistMedia } from "./main/types/anilist";
 import type { TvShow } from "#types/tv";
 import type { TvShowDetails } from "./main/types/tv";
 import type { IGDBGameResult } from "./main/types/igdb";
-import { SteamGridImage, SteamGridResult } from "./main/types/steamgrid";
+import type { SteamGridImage, SteamGridResult } from "./main/types/steamgrid";
+import type { GameArchiveActionResult, GameArchiveResult, GameDetails, GameFile } from "./main/types/game";
+import type { PlaybackResult } from "./main/types/playback";
+import type { Review } from "./main/types/review";
+import type { Game } from "#types/game";
 
 declare module "*.css";
 
@@ -72,10 +76,14 @@ declare global {
 
     // Game services
     getGames: { update?: boolean };
+    getGameDetails: { gameId: number };
     searchGames: { query: string };
     getGameImages: { type: string, steamId?: number, steamGridId?: number };
     searchSteamGridGames: { query: string };
     getTrendingGames: void;
+    getGameFiles: { gameId: number, relativePath?: string };
+    setGameTarget: { gameId: number; file: GameFile };
+    listGameArchive: { gameId: number; archive: string; innerPath?: string; password?: string };
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -151,6 +159,8 @@ declare global {
     changeGameImage: { gameId: number; imagePath: string; type: string };
     selectLocalGameImage: { gameId: number; sourcePath: string; type: string };
     changeSteamGridId: { gameId: number; steamGridId: number };
+    extractGameArchive: { gameId: number; archive: string; innerPath?: string; password?: string };
+    copyGameFile: { gameId: number; source: string; destination: string; };
 
     // Subtitles actions
     calculateHash: { mediaId: number; type: string };
@@ -232,10 +242,14 @@ declare global {
 
     // Game services
     getGames: Game[];
+    getGameDetails: GameDetails | undefined;
     searchGames: IGDBGameResult[];
     getGameImages: SteamGridImage[];
     searchSteamGridGames: SteamGridResult[];
     getTrendingGames: IGDBGameResult[];
+    getGameFiles: GameFile[];
+    setGameTarget: ResultResponse;
+    listGameArchive: GameArchiveResult;
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -311,6 +325,8 @@ declare global {
     changeGameImage: ResultResponse;
     selectLocalGameImage: ResultResponse;
     changeSteamGridId: ResultResponse;
+    extractGameArchive: GameArchiveResult;
+    copyGameFile: ResultResponse;
 
     // Subtitles actions
     calculateHash: ResultResponse;
@@ -392,10 +408,14 @@ declare global {
 
     // Game services
     getGames: (update?: boolean) => Promise<Game[]>;
+    getGameDetails: (gameId: number) => Promise<GameDetails | undefined>;
     searchGames: (query: string) => Promise<IGDBGameResult[]>;
     getGameImages: (type: string, steamId?: number, steamGridId?: number) => Promise<SteamGridImage[]>;
     searchSteamGridGames: (query: string) => Promise<SteamGridResult[]>;
     getTrendingGames: () => Promise<IGDBGameResult[]>;
+    getGameFiles: (gameId: number, relativePath?: string) => Promise<GameFile[]>;
+    setGameTarget: (gameId: number, file: GameFile) => Promise<ResultResponse>;
+    listGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => Promise<GameArchiveResult>;
 
 
     // Options services
@@ -472,6 +492,8 @@ declare global {
     changeGameImage: (gameId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     selectLocalGameImage: (gameId: number, image: File, type: string) => Promise<ResultResponse>;
     changeSteamGridId: (gameId: number, steamGridId: number) => Promise<ResultResponse>;
+    extractGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => Promise<GameArchiveResult>;
+    copyGameFile: (gameId: number, source: string, destination: string) => Promise<ResultResponse>;
 
     // Subtitles actions
     calculateHash: (mediaId: number, type: string) => Promise<ResultResponse>;

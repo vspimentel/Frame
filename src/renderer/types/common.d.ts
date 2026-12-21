@@ -1,6 +1,10 @@
+import { AnimeUnlisted, GameUnlisted, MovieUnlisted, TvShowUnlisted } from "../../main/database/schema";
 import { AnimeEpisode } from "./anime";
-import { Movie, MovieExtra } from "./movies";
+import { Movie } from "./movies";
 import { TvShow } from "./tv";
+import { Game } from "./game";
+import { Anime } from "./anime";
+import { Review } from "./review";
 
 export type AppConfig = {
     tmdbApiKey: string;
@@ -68,11 +72,15 @@ export type Media =
     | Anime
     | AnimeUnlisted
     | TvShow
+    | TvShowUnlisted
+    | Game
+    | GameUnlisted;
 
 export type MediaListed =
     | Movie
     | Anime
     | TvShow
+    | Game;
 
 export type Episode = {
     id: number;
@@ -98,3 +106,5 @@ export type Episode = {
     thumbnail: string | null,
     groupId: number | null,
 }
+
+
