@@ -209,7 +209,7 @@ export async function getGameTimeToBeat(igdbId: number): Promise<IGDBTimeToBeat>
         `where game_id = ${igdbId}; fields game_id,hastily,normally,completely,count;`
     );
 
-    if (results.length === 0) await writeSafeCache<IGDBTimeToBeat>("game-time", String(igdbId), results[0]);
+    if (results[0]) await writeSafeCache<IGDBTimeToBeat>("game-time", String(igdbId), results[0]);
 
     return results[0];
 }

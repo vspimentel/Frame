@@ -1,9 +1,10 @@
 import path from "node:path";
 import fs from "fs";
 import { getConfig } from "../services/config-service";
-import { ResultResponse } from "../types/common";
+import { ResultResponse, UsbDrive } from "../types/common";
 import { app, BrowserWindow, dialog, shell, webUtils } from "electron";
 import { VIDEO_EXTENSIONS } from "../utils/constants";
+import * as drivelist from 'drivelist';
 
 const knownRoots: Record<string, string> = {
     "appData": path.join(app.getPath("userData")),
@@ -22,6 +23,8 @@ export async function openLocalFile(library: string, folder: string, file: strin
     else if (library === "anime") libraryFolder = ANIME_FOLDER;
     else if (library === "games") libraryFolder = GAMES_FOLDER;
     else return { success: false, message: "Invalid library type" };
+
+    console.log(libraryFolder, folder, file);
 
     let filePath = path.resolve((root || libraryFolder), folder, file);
     if (root && knownRoots[root]) filePath = path.resolve(knownRoots[root], folder, file);
@@ -111,4 +114,16 @@ export async function selectDirectory(parent: BrowserWindow, validateFor?: strin
     if (validateFor) validated = validators[validateFor](result.filePaths[0]);
 
     return result.canceled || !validated ? "" : result.filePaths[0];
+}
+
+export async function listUsbDrives(): Promise<UsbDrive[]> {
+    const drives = await drivelist.list();
+
+    return drives
+        .filter((drive) => (drive.isUSB || drive.isUAS || drive.isRemovable) && !drive.isSystem && !drive.isVirtual)
+        .flatMap((drive) => drive.mountpoints.map((mount) => ({
+            path: /^[a-z]:$/i.test(mount.path) ? `${mount.path}\\` : mount.path,
+            label: mount.label || drive.description,
+            size: drive.size
+        })));
 }

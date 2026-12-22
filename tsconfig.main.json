@@ -10,5 +10,5 @@
     "composite": true,
     "tsBuildInfoFile": "./dist/tsbuildinfo"
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/global.d.ts"]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/global.d.ts"],
 }

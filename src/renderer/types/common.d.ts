@@ -39,6 +39,11 @@ export type AppConfig = {
     gamePreferences: {
         reviewWith: string;
         ratingSystem: string;
+        ps4Address: string;
+        ps3Address: string;
+        ps2EmuPath: string;
+        ps2IsoFolder: string;
+        installedGamesFolder: string;
     };
 };
 

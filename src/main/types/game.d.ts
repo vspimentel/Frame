@@ -37,5 +37,25 @@ export type GameArchiveResult = {
     message?: string;
     files?: GameFile[];
     path?: string;
+    jobId?: string;
+}
+
+export type GameArchiveEvent = {
+    jobId: string;
+    archive: string,
+    kind?: string;
+} & (
+        | { type: "progress"; percent: number }
+        | { type: "done"; path: string }
+        | { type: "error"; message: string; needsPassword: boolean }
+        | { type: "cancelled" }
+    );
+
+export interface GameArchiveEntry {
+    name: string;
+    original: string;
+    size: number;
+    directory: boolean;
+    encrypted: boolean;
 }
 

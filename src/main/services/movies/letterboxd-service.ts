@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, IpcMainEvent, session } from "electron";
+import { app, BrowserWindow, session } from "electron";
 import path from "node:path";
 import AdmZip from "adm-zip";
 import fs from "node:fs/promises";

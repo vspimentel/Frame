@@ -1,4 +1,4 @@
-import type { ResultResponse } from "./main/types/common";
+import type { ResultResponse, UsbDrive } from "./main/types/common";
 import type { LetterboxdImportResult } from "./main/types/letterboxd";
 import type { MovieDetails } from "./main/types/movies";
 import type { OpenSubtitlesSearchResult } from "./main/types/open-subtitles";
@@ -13,7 +13,7 @@ import type { TvShow } from "#types/tv";
 import type { TvShowDetails } from "./main/types/tv";
 import type { IGDBGameResult } from "./main/types/igdb";
 import type { SteamGridImage, SteamGridResult } from "./main/types/steamgrid";
-import type { GameArchiveActionResult, GameArchiveResult, GameDetails, GameFile } from "./main/types/game";
+import type { GameArchiveActionResult, GameArchiveEvent, GameArchiveResult, GameDetails, GameFile } from "./main/types/game";
 import type { PlaybackResult } from "./main/types/playback";
 import type { Review } from "./main/types/review";
 import type { Game } from "#types/game";
@@ -41,6 +41,7 @@ declare global {
     getFilePath: { sourcePath: string };
     selectDirectory: { validateFor?: string };
     getMediaCounts: void;
+    listUsbDrives: void;
 
     // Movie services
     getMovies: { update?: boolean };
@@ -159,8 +160,10 @@ declare global {
     changeGameImage: { gameId: number; imagePath: string; type: string };
     selectLocalGameImage: { gameId: number; sourcePath: string; type: string };
     changeSteamGridId: { gameId: number; steamGridId: number };
-    extractGameArchive: { gameId: number; archive: string; innerPath?: string; password?: string };
-    copyGameFile: { gameId: number; source: string; destination: string; };
+    startCopyGameFile: { gameId: number; source: string; destination: string };
+    extractGameArchive: { gameId: number; archive: string; password?: string; innerPath?: string };
+    cancelExtraction: { jobId: string };
+    cancelCopy: { jobId: string };
 
     // Subtitles actions
     calculateHash: { mediaId: number; type: string };
@@ -189,6 +192,9 @@ declare global {
 
     // TV Shows events
     tvShowEpisodeClosed: {};
+
+    // Game events
+    gameArchiveEvent: {}
   };
 
   type EventPayloadMapping = {
@@ -207,6 +213,7 @@ declare global {
     getFilePath: string;
     selectDirectory: string;
     getMediaCounts: MediaCounts;
+    listUsbDrives: UsbDrive[];
 
     // Movie services
     getMovies: Movie[];
@@ -325,8 +332,10 @@ declare global {
     changeGameImage: ResultResponse;
     selectLocalGameImage: ResultResponse;
     changeSteamGridId: ResultResponse;
+    startCopyGameFile: GameArchiveResult;
     extractGameArchive: GameArchiveResult;
-    copyGameFile: ResultResponse;
+    cancelExtraction: ResultResponse;
+    cancelCopy: ResultResponse;
 
     // Subtitles actions
     calculateHash: ResultResponse;
@@ -355,6 +364,9 @@ declare global {
 
     // TV Shows events
     tvShowEpisodeClosed: PlaybackResult;
+
+    // Game events
+    gameArchiveEvent: GameArchiveEvent;
   };
 
   interface ElectronApi {
@@ -373,6 +385,7 @@ declare global {
     getFilePath: (file: File) => Promise<string>;
     selectDirectory: (validateFor?: string) => Promise<string>;
     getMediaCounts: () => Promise<MediaCounts>;
+    listUsbDrives: () => Promise<UsbDrive[]>;
 
     // Movie services
     getMovieDetails: (movieId: number) => Promise<MovieDetails | undefined>;
@@ -492,8 +505,10 @@ declare global {
     changeGameImage: (gameId: number, imagePath: string, type: string) => Promise<ResultResponse>;
     selectLocalGameImage: (gameId: number, image: File, type: string) => Promise<ResultResponse>;
     changeSteamGridId: (gameId: number, steamGridId: number) => Promise<ResultResponse>;
-    extractGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => Promise<GameArchiveResult>;
-    copyGameFile: (gameId: number, source: string, destination: string) => Promise<ResultResponse>;
+    startCopyGameFile: (gameId: number, source: string, destination: string) => Promise<GameArchiveResult>;
+    extractGameArchive: (gameId: number, archive: string, password?: string, innerPath?: string) => Promise<GameArchiveResult>;
+    cancelExtraction: (jobId: string) => Promise<ResultResponse>;
+    cancelCopy: (jobId: string) => Promise<ResultResponse>;
 
     // Subtitles actions
     calculateHash: (mediaId: number, type: string) => Promise<ResultResponse>;
@@ -522,6 +537,10 @@ declare global {
 
     // TV Shows events
     tvShowEpisodeClosed: (callback: (payload: PlaybackResult) => void) => UnsubscribeFunction;
+
+    // Game events
+    gameArchiveEvent: (callback: (payload: GameArchiveEvent) => void) => UnsubscribeFunction;
+
   }
 
   interface Window {

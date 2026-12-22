@@ -38,6 +38,11 @@ const defaultConfig: AppConfig = {
   gamePreferences: {
     reviewWith: "local",
     ratingSystem: "over5",
+    ps4Address: "",
+    ps3Address: "",
+    ps2EmuPath: "",
+    ps2IsoFolder: "",
+    installedGamesFolder: "",
   },
 }
 
@@ -88,6 +93,11 @@ export function getConfig(): AppConfig {
     gamePreferences: {
       reviewWith: config.gamePreferences?.reviewWith ?? "local",
       ratingSystem: config.gamePreferences?.ratingSystem ?? "over5",
+      ps4Address: config.gamePreferences?.ps4Address ?? "",
+      ps3Address: config.gamePreferences?.ps3Address ?? "",
+      ps2EmuPath: config.gamePreferences?.ps2EmuPath ?? "",
+      ps2IsoFolder: config.gamePreferences?.ps2IsoFolder ?? "",
+      installedGamesFolder: config.gamePreferences?.installedGamesFolder ?? "",
     },
   };
 }
@@ -142,6 +152,11 @@ export function setConfig(newConfig: string): ResultResponse {
     gamePreferences: {
       reviewWith: parsedConfig.gamePreferences?.reviewWith ?? config.gamePreferences?.reviewWith ?? "local",
       ratingSystem: parsedConfig.gamePreferences?.ratingSystem ?? config.gamePreferences?.ratingSystem ?? "over5",
+      ps4Address: parsedConfig.gamePreferences?.ps4Address ?? config.gamePreferences?.ps4Address ?? "",
+      ps3Address: parsedConfig.gamePreferences?.ps3Address ?? config.gamePreferences?.ps3Address ?? "",
+      ps2EmuPath: parsedConfig.gamePreferences?.ps2EmuPath ?? config.gamePreferences?.ps2EmuPath ?? "",
+      ps2IsoFolder: parsedConfig.gamePreferences?.ps2IsoFolder ?? config.gamePreferences?.ps2IsoFolder ?? "",
+      installedGamesFolder: parsedConfig.gamePreferences?.installedGamesFolder ?? config.gamePreferences?.installedGamesFolder ?? "",
     },
   };
 

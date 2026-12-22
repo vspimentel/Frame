@@ -27,5 +27,11 @@
     "node_modules/ffmpeg-static/**",
     "node_modules/ffprobe-static/**",
     "node_modules/@yjdyamv/rar-rs/*.node"
+  ],
+  "extraResources": [
+    {
+      "from": "resources/7zip",
+      "to": "7zip"
+    }
   ]
 }

@@ -37,6 +37,11 @@ export type AppConfig = {
   gamePreferences: {
     reviewWith: string;
     ratingSystem: string;
+    ps4Address: string;
+    ps3Address: string;
+    ps2EmuPath: string;
+    ps2IsoFolder: string;
+    installedGamesFolder: string;
   };
 };
 
@@ -78,4 +83,11 @@ export type Entry = {
   directory: boolean;
   encrypted: boolean;
   original: string
+};
+
+
+export type UsbDrive = {
+  path: string;
+  label: string;
+  size: number | null
 };

@@ -9,12 +9,11 @@ import { useAskAlert } from "#hooks/common/useAskAlert";
 import DOMPurify from "dompurify";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
-import { ArrowLeft, ArrowUp, BuildingComplex, CalendarDays, ExternalLink, File, FilePlus2, FileText, Film, FolderOpen, Gamepad2, Image, Images, Link2, LoaderCircle, Pencil, Play, Star, Trash2, Clock, History, Timer, ChartNoAxesColumn, MessageSquare, LucideIcon, Disc3, Usb, Box, Crosshair, Monitor, Archive, HardDrive, RefreshCcw, FileArchive, Folder, Command } from "lucide-react";
+import { ArrowLeft, ArrowUp, BuildingComplex, CalendarDays, ExternalLink, File, FilePlus2, FileText, Film, FolderOpen, Gamepad2, Image, Images, Link2, LoaderCircle, Pencil, Play, Star, Trash2, Clock, History, Timer, ChartNoAxesColumn, MessageSquare, Box, Monitor, HardDrive, RefreshCcw, Command } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { calculateRating } from "#utils/details";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import SourcesListModal from "#components/modals/sources-list";
 import LocalReviewModal from "#components/modals/local-review";
 import GamePosterSelectionModal from "#components/modals/games/poster-selection";
@@ -22,8 +21,6 @@ import { useGetGameDetails } from "#hooks/services/games/useGetGameDetails";
 import GameBackgroundSelectionModal from "#components/modals/games/background-selection";
 import prettyBytes from "pretty-bytes";
 import { Review } from "#types/history";
-import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover";
-import { Field, FieldLabel } from "#components/ui/field";
 import { useGetGameFiles } from "#hooks/services/games/useGetGameFiles";
 import GameFileCard from "#components/game/game-file-card";
 import ArchivePasswordModal from "#components/modals/games/archive-password";
@@ -32,12 +29,7 @@ import { Download } from "lucide-react";
 import { getActions, getGameFileKind } from "#utils/game-file";
 import { GameArchive, GameArchivePasswordRequest } from "#types/game";
 import { useQueryClient } from "@tanstack/react-query";
-
-const platformTypes: Record<string, string[]> = {
-    PC: ["Executable", "Disc image", "Installer", "Game files"],
-    PS3: ["PKG", "Game files"], PS4: ["PKG"],
-    "PS1 / emulator": ["Disc image"], "PS2 / emulator": ["Disc image"],
-};
+import { copyAndWait, extractAndWait } from "#utils/archive";
 
 export default function GameDetailsPage() {
     const { config } = useAppContext();
@@ -203,33 +195,21 @@ export default function GameDetailsPage() {
     };
 
     const extractArchive = async (archive: string, password?: string): Promise<void> => {
+        console.log(archive)
         if (!game || !game.folder || !game.root) return;
         try {
-            const result = await window.electron.extractGameArchive(Number(gameId), archive, password);
+            const result = await window.electron.extractGameArchive(Number(gameId), archive, "", password);
 
             if (result.status === "password") {
                 setPasswordRequest({ message: result.message!, retry: (value) => extractArchive(archive, value) });
             } else if (result.status === "error") {
-                showToast({
-                    title: "File action failed",
-                    message: result.message,
-                    type: "error"
-                });
+                showToast({ title: "File action failed", message: result.message, type: "error" });
             } else {
-                showToast({
-                    title: "Archive extracted",
-                    message: "Archive extracted successfully.",
-                    type: "success"
-                });
-                setCurrentArchive(null);
-                refetchFiles();
+                showToast({ title: "Extraction started", message: "You can keep using the app.", type: "success" });
+                setCurrentArchive((current) => current?.path === archive ? null : current);
             }
         } catch (error) {
-            showToast({
-                title: "File action failed",
-                message: error instanceof Error ? error.message : "Could not extract archive.",
-                type: "error"
-            });
+            showToast({ title: "File action failed", message: error instanceof Error ? error.message : "Could not extract archive.", type: "error" });
         }
     };
 
@@ -238,15 +218,18 @@ export default function GameDetailsPage() {
         try {
             const folder = destination || await window.electron.selectDirectory();
             if (!folder) return;
-            const result = await window.electron.extractGameArchive(Number(gameId), file.archivePath, password, file.path);
+            const result = await extractAndWait(Number(gameId), file.archivePath, password, file.path);
             if (result.status === "password") {
                 setPasswordRequest({ message: result.message || "Password required.", retry: (value) => extractEntry(file, folder, value) });
                 return;
             }
             if (result.status !== "ok" || !result.path) throw new Error(result.message || "Could not extract entry.");
-            const copied = await window.electron.copyGameFile(Number(gameId), result.path, folder);
-            if (!copied.success) throw new Error(copied.message || "Could not copy extracted entry.");
-            showToast({ title: "Entry extracted", message: folder, type: "success" });
+            const copied = await copyAndWait(Number(gameId), result.path, folder);
+            if (copied.status !== "ok") {
+                showToast({ title: "Could not copy target", message: copied.message, type: "error" });
+            } else {
+                showToast({ title: "Target copied", message: "Target copied successfully.", type: "success" });
+            }
         } catch (error) {
             showToast({ title: "Extraction failed", message: error instanceof Error ? error.message : "Could not extract entry.", type: "error" });
         }
@@ -305,9 +288,10 @@ export default function GameDetailsPage() {
             return parsed && typeof parsed.path === "string" ? parsed : null;
         } catch { return null; }
     }, [game?.target]);
+
+
     const platform = (game?.platform || "PC").toLowerCase();
-    const actions = fileTarget?.archivePath ? [[Download, "Extract entry"] as [LucideIcon, string]]
-        : getActions(platform, fileTarget ? getGameFileKind(fileTarget) : null);
+    const actions = fileTarget ? getActions(platform, getGameFileKind(fileTarget)) : [];
 
     const selectTarget = async (file: GameFile) => {
         if (!gameId) return;
@@ -324,7 +308,7 @@ export default function GameDetailsPage() {
         try {
             let source = target.path;
             if (target.archivePath) {
-                const result = await window.electron.extractGameArchive(Number(gameId), target.archivePath, password, target.path);
+                const result = await extractAndWait(Number(gameId), target.archivePath, password, target.path);
 
                 if (result.status === "password") {
                     setPasswordRequest({ message: result.message!, retry: (value) => copyTarget(target, destination, value) });
@@ -342,9 +326,9 @@ export default function GameDetailsPage() {
                 source = result.path!;
             }
 
-            const result = await window.electron.copyGameFile(Number(gameId), source, destination);
+            const result = await copyAndWait(Number(gameId), source, destination);
 
-            if (!result.success) {
+            if (result.status === "error") {
                 showToast({
                     title: "Could not copy target",
                     message: result.message,
@@ -367,25 +351,42 @@ export default function GameDetailsPage() {
     };
 
     const runTargetAction = async (label: string) => {
-        if (!fileTarget || !game) return;
+        if (!fileTarget || !game || !game.folder || !game.root) return;
         try {
-            if (fileTarget.archivePath) {
-                await extractEntry(fileTarget, undefined, fileTarget.archivePath === currentArchive?.path ? currentArchive.password : undefined);
-            } else if (label.startsWith("Extract")) {
-                await extractArchive(fileTarget.path);
+            if (label === "Open location") {
+                const location = fileTarget.path.replace(/[^\\/]+$/, "");
+                await window.electron.openFolder("games", location);
+            } else if (label === "Open archive") {
+                await window.electron.openLocalFile("games", game.folder, fileTarget.archivePath!);
+            } else if (label === "Open folder") {
+                await window.electron.openFolder("games", fileTarget.path);
+            } else if (label === "Extract entry") {
+                await extractEntry(fileTarget, undefined, currentArchive?.password);
+            } else if (label === "Extract archive") {
+                await extractArchive(fileTarget.path, currentArchive?.password);
+            } else if (label === "Mount disc image" || label === "Run executable") {
+                await window.electron.openLocalFile("games", game.folder, fileTarget.path);
             } else if (label.startsWith("Copy")) {
-                const destination = await window.electron.selectDirectory();
-                if (destination) await copyTarget(fileTarget, destination);
-            } else {
-                const source = label === "Open location" || (label === "Open folder" && !fileTarget.isDirectory)
-                    ? fileTarget.path.replace(/[\\/][^\\/]+$/, "") : fileTarget.path;
-                const result = await window.electron.openLocalFile("games", game.folder || "", source, game.root || undefined);
-                if (!result.success) showToast({ title: "File action failed", message: result.message, type: "error" });
+                let destination: string | undefined;
+                if (label.endsWith("games folder")) {
+                    destination = config.gamePreferences.installedGamesFolder;
+                } else if (label.endsWith("emulator folder")) {
+                    destination = game.platform! === "ps2" ? config.gamePreferences.ps2IsoFolder : undefined;
+                } else if (label.endsWith("USB")) {
+                    const drives = await window.electron.listUsbDrives();
+                    if (!drives.length) { showToast({ title: "No USB drive found", message: "Connect a USB drive and try again.", type: "error" }); return; }
+                    destination = drives.length === 1 ? drives[0].path : await window.electron.selectDirectory();
+                } else {
+                    destination = await window.electron.selectDirectory();
+                }
+                if (!destination) return;
+                await copyTarget(fileTarget, destination);
             }
         } catch (error) {
             showToast({ title: "File action failed", message: error instanceof Error ? error.message : "Could not complete action.", type: "error" });
         }
     };
+
     const [openSourcesList, setOpenSourcesList] = useState(false);
 
     const navigate = useNavigate();

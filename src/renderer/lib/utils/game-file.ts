@@ -2,6 +2,8 @@ import { Box, BoxIcon, Copy, Disc3, File, FileArchive, FolderOpen, LucideIcon, M
 import type { GameFile } from "../../../main/types/game";
 
 export function getGameFileKind(file: GameFile): string {
+    console.log(file);
+    if (file.archivePath) return "archived";
     if (file.isDirectory) return "directory";
     const name = file.name.toLowerCase();
     if (/\.(zip|rar)$/.test(name)) return "archive";
@@ -48,6 +50,8 @@ export const actionLabels: Record<string, string> = {
 }
 
 export function getActions(platform: string, targetKind: string | null): [LucideIcon, string][] {
+    if (targetKind === "archived") return [[FileArchive, "Extract entry"], [FolderOpen, "Open archive"]];
+
     if (targetKind === "executable") {
         if (platform === "pc") return [[Play, "Run executable"], [FolderOpen, "Open location"]];
     }
@@ -62,12 +66,12 @@ export function getActions(platform: string, targetKind: string | null): [Lucide
     }
 
     if (targetKind === "directory") {
-        if (platform === "pc") return [[Copy, "Copy to Program Files"], [FolderOpen, "Open folder"]];
+        if (platform === "pc") return [[Copy, "Copy to games folder"], [FolderOpen, "Open folder"]];
     }
 
     if (targetKind === "archive") {
-        return [[FileArchive, "Extract archive"], [FolderOpen, "Open folder"]];
+        return [[FileArchive, "Extract archive"], [FolderOpen, "Open location"]];
     }
 
-    return targetKind ? [[FolderOpen, "Open location"]] : [];
+    return targetKind === "directory" ? [[FolderOpen, "Open folder"]] : [[FolderOpen, "Open location"]];
 }

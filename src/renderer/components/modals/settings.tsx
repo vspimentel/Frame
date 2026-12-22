@@ -7,7 +7,7 @@ import { useLetterboxdImport } from "#hooks/services/config/useLetterboxdImport"
 import { useLetterboxdSession } from "#hooks/services/config/useLetterboxdSession";
 import { getLanguageName, showToast } from "#utils/common";
 import { Field, FieldLabel } from "#components/ui/field";
-import { Clapperboard, Folder, Gamepad2, Images, KeyRound, Link2, LogIn, Plus, RefreshCw, Settings2, Sparkles, Star, Tv, Video, X } from "lucide-react";
+import { Clapperboard, Folder, Gamepad2, Images, KeyRound, Link2, LogIn, Network, Plus, RefreshCw, Settings2, Sparkles, Star, Tv, Video, X } from "lucide-react";
 import { ChangeEvent, useRef, useState } from "react";
 import { COMMON_LANGUAGES } from "#utils/constants";
 import { useGetConfig } from "#hooks/services/config/useGetConfig";
@@ -15,6 +15,41 @@ import { AppConfig } from "#types/common";
 import { useSetConfig } from "#hooks/services/config/useSetConfig";
 import { useAnilistSession } from "#hooks/services/config/useAnilistSession";
 import { useAnilistImport } from "#hooks/services/config/useAnilistImport";
+
+function ConsoleAddressField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+    const separator = value.lastIndexOf(":");
+    const ip = separator < 0 ? value : value.slice(0, separator);
+    const port = separator < 0 ? "" : value.slice(separator + 1);
+
+    return (
+        <Field>
+            <FieldLabel>{label}</FieldLabel>
+            <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">
+                    <Network size={14} />
+                </InputGroupAddon>
+                <InputGroupInput
+                    placeholder="IP address"
+                    value={ip}
+                    className="min-w-0 flex-1 text-xs text-white/75 placeholder:text-white/35"
+                    onChange={(event) => onChange(event.target.value + (port ? `:${port}` : ""))}
+                />
+                <InputGroupAddon align="inline-end" className="gap-2 pr-2 text-white/35" onClick={(event) => event.stopPropagation()}>
+                    <span className="h-4 w-px bg-white/15" />
+                    <InputGroupInput
+                        placeholder="Port"
+                        value={port}
+                        className="w-12 flex-none px-0 text-xs text-white/75 placeholder:text-white/35"
+                        onChange={(event) => {
+                            const nextPort = event.target.value.replace(/\D/g, "").slice(0, 5);
+                            onChange(nextPort ? `${ip}:${nextPort}` : ip);
+                        }}
+                    />
+                </InputGroupAddon>
+            </InputGroup>
+        </Field>
+    );
+}
 
 const LanguagePreference = ({ title, languages, onChange }: { title: string; languages: string[]; onChange: (languages: string[]) => void }) => {
     const [selectedLanguage, setSelectedLanguage] = useState<string | null>(null);
@@ -156,10 +191,16 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
         gamePreferences: {
             reviewWith: "local",
             ratingSystem: currentConfig?.gamePreferences?.ratingSystem ?? "over5",
+            ps4Address: currentConfig?.gamePreferences?.ps4Address ?? "",
+            ps3Address: currentConfig?.gamePreferences?.ps3Address ?? "",
+            ps2EmuPath: currentConfig?.gamePreferences?.ps2EmuPath ?? "",
+            ps2IsoFolder: currentConfig?.gamePreferences?.ps2IsoFolder ?? "",
+            installedGamesFolder: currentConfig?.gamePreferences?.installedGamesFolder ?? "",
         }
     });
 
     const browseVLCPathRef = useRef<HTMLInputElement>(null);
+    const browsePS2EmuPathRef = useRef<HTMLInputElement>(null);
 
     const reviewMovieWithItems: SelectItem[] = [
         { value: "letterboxd", label: "Letterboxd" },
@@ -433,7 +474,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
 
                                     <section className="space-y-3">
                                         <div>
-                                            <h3 id="settings-preferences-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
                                                 Preferences
                                             </h3>
                                             <p className="mt-1 text-[11px] text-white/40">
@@ -571,28 +612,102 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                         </div>
                                         <div className="grid gap-3 sm:grid-cols-2">
                                             <Field>
-                                                <FieldLabel>TV shows folder</FieldLabel>
+                                                <FieldLabel>
+                                                    TV shows folder
+                                                    <span className="ml-1 text-red-500">*</span>
+                                                </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
-                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><Folder size={14} /></InputGroupAddon>
-                                                    <InputGroupInput placeholder="TV shows folder" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.tvShowsFolder} onChange={(event) => setConfig({ ...config, tvShowsFolder: event.target.value })} />
-                                                    <InputGroupAddon align="inline-end"><InputGroupButton variant="ghost" size="xs" onClick={async () => { const folder = await window.electron.selectDirectory(); if (folder) setConfig({ ...config, tvShowsFolder: folder }); }} className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white">Browse</InputGroupButton></InputGroupAddon>
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">
+                                                        <Folder size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="TV shows folder"
+                                                        className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs"
+                                                        value={config.tvShowsFolder}
+                                                        onChange={(event) => setConfig({ ...config, tvShowsFolder: event.target.value })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={async () => {
+                                                                const folder = await window.electron.selectDirectory();
+                                                                if (folder) setConfig({ ...config, tvShowsFolder: folder });
+                                                            }}
+                                                            className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
                                                 </InputGroup>
                                             </Field>
                                             <Field>
-                                                <FieldLabel>VLC executable path</FieldLabel>
+                                                <FieldLabel>
+                                                    VLC executable path
+                                                </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
-                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><Video size={14} /></InputGroupAddon>
-                                                    <InputGroupInput placeholder="VLC executable path" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.VLCPath} onChange={(event) => setConfig({ ...config, VLCPath: event.target.value })} />
-                                                    <InputGroupAddon align="inline-end"><input type="file" accept=".exe,.app,.sh,.bin" ref={browseVLCPathRef} className="hidden" onChange={async (event: ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (file) setConfig({ ...config, VLCPath: await window.electron.getFilePath(file) }); }} /><InputGroupButton variant="ghost" size="xs" onClick={() => browseVLCPathRef.current?.click()} className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white">Browse</InputGroupButton></InputGroupAddon>
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">
+                                                        <Video size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="VLC executable path"
+                                                        className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs"
+                                                        value={config.VLCPath}
+                                                        onChange={(event) => setConfig({ ...config, VLCPath: event.target.value })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <input
+                                                            type="file"
+                                                            accept=".exe,.app,.sh,.bin"
+                                                            ref={browseVLCPathRef}
+                                                            className="hidden"
+                                                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                                                const file = event.target.files?.[0];
+                                                                if (file) setConfig({ ...config, VLCPath: await window.electron.getFilePath(file) });
+                                                            }}
+                                                        />
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={() => browseVLCPathRef.current?.click()}
+                                                            className="mr-0.5 h-7 cursor-pointer rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
                                                 </InputGroup>
                                             </Field>
                                             <Field>
-                                                <FieldLabel>TMDB API key</FieldLabel>
-                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0"><InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><KeyRound size={14} /></InputGroupAddon><InputGroupInput type="password" placeholder="TMDB API key" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.tmdbApiKey} onChange={(event) => setConfig({ ...config, tmdbApiKey: event.target.value })} /></InputGroup>
+                                                <FieldLabel>
+                                                    TMDB API key
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="TMDB API key"
+                                                        className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs"
+                                                        value={config.tmdbApiKey}
+                                                        onChange={(event) => setConfig({ ...config, tmdbApiKey: event.target.value })}
+                                                    />
+                                                </InputGroup>
                                             </Field>
                                             <Field>
-                                                <FieldLabel>OpenSubtitles API key</FieldLabel>
-                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0"><InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35"><KeyRound size={14} /></InputGroupAddon><InputGroupInput type="password" placeholder="OpenSubtitles API key" className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs" value={config.openSubtitlesApiKey} onChange={(event) => setConfig({ ...config, openSubtitlesApiKey: event.target.value })} /></InputGroup>
+                                                <FieldLabel>
+                                                    OpenSubtitles API key
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="OpenSubtitles API key"
+                                                        className="min-w-0 text-white/75 placeholder:text-white/35 md:text-xs"
+                                                        value={config.openSubtitlesApiKey}
+                                                        onChange={(event) => setConfig({ ...config, openSubtitlesApiKey: event.target.value })}
+                                                    />
+                                                </InputGroup>
                                             </Field>
                                         </div>
                                     </section>
@@ -609,8 +724,12 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                     onValueChange={() => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, reviewWith: "local" } })}
                                                     items={reviewTvWithItems}
                                                 >
-                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75"><SelectValue /></SelectTrigger>
-                                                    <SelectContent>{reviewTvWithItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {reviewTvWithItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                                    </SelectContent>
                                                 </Select>
                                             </Field>
                                             <Field>
@@ -620,8 +739,12 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                                     onValueChange={(value) => setConfig({ ...config, tvPreferences: { ...config.tvPreferences, ratingSystem: value! } })}
                                                     items={ratingSystemItems}
                                                 >
-                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75"><SelectValue /></SelectTrigger>
-                                                    <SelectContent>{ratingSystemItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+                                                    <SelectTrigger className="h-9 w-full rounded-xl border-white/10 bg-white/4 px-3 text-xs text-white/75">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {ratingSystemItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                                                    </SelectContent>
                                                 </Select>
                                             </Field>
                                             <LanguagePreference
@@ -756,7 +879,7 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
 
                                     <section className="space-y-3">
                                         <div>
-                                            <h3 id="settings-preferences-heading" className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
                                                 Preferences
                                             </h3>
                                             <p className="mt-1 text-[11px] text-white/40">
@@ -881,6 +1004,214 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
 
                                                 </Button>
                                             </div>
+                                        </div>
+                                    </section>
+                                </div>
+                            }
+                            {tab.id === "games" &&
+                                <div className="space-y-6">
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                                Storage & API keys
+                                            </h3>
+                                            <p className="mt-1 text-[11px] text-white/40">
+                                                Library locations service credentials.
+                                            </p>
+                                        </div>
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <Field>
+                                                <FieldLabel>
+                                                    Game folder
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Folder size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="Game folder"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.gamesFolder}
+                                                        onChange={(e) => setConfig({ ...config, gamesFolder: e.target.value })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={async () => {
+                                                                const folder = await window.electron.selectDirectory();
+                                                                setConfig({ ...config, gamesFolder: folder });
+                                                            }}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    Steam Grid API key
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="Steam Grid API key"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.steamGridKey}
+                                                        onChange={(e) => setConfig({ ...config, steamGridKey: e.target.value })}
+                                                    />
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    IGDB Client ID
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="IGDB Client ID"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.igdbClientId}
+                                                        onChange={(e) => setConfig({ ...config, igdbClientId: e.target.value })}
+                                                    />
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    IGDB Client Secret
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <KeyRound size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        type="password"
+                                                        placeholder="IGDB Client Secret"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.igdbClientSecret}
+                                                        onChange={(e) => setConfig({ ...config, igdbClientSecret: e.target.value })}
+                                                    />
+                                                </InputGroup>
+                                            </Field>
+                                        </div>
+                                    </section>
+                                    <div className="h-px bg-white/8" />
+                                    <section className="space-y-3">
+                                        <div>
+                                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/45">
+                                                Folders and addresses
+                                            </h3>
+                                            <p className="mt-1 text-[11px] text-white/40">
+                                                Choose game folders, emulator paths and console addresses
+                                            </p>
+                                        </div>
+                                        <div className="grid gap-3 grid-cols-2 items-end">
+                                            <ConsoleAddressField
+                                                label="PS4 address" value={config.gamePreferences.ps4Address}
+                                                onChange={(ps4Address) => setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps4Address } })}
+                                            />
+                                            <ConsoleAddressField
+                                                label="PS3 address" value={config.gamePreferences.ps3Address}
+                                                onChange={(ps3Address) => setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps3Address } })}
+                                            />
+                                            <Field>
+                                                <FieldLabel>
+                                                    PSCSX2 emulator path
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Gamepad2 size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="PSCSX2 emulator path"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.gamePreferences.ps2EmuPath}
+                                                        onChange={(e) => setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps2EmuPath: e.target.value } })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <input
+                                                            type="file"
+                                                            accept=".exe,.app,.sh,.bin"
+                                                            ref={browsePS2EmuPathRef}
+                                                            className="hidden"
+                                                            onChange={async (event: ChangeEvent<HTMLInputElement>) => {
+                                                                const file = event.target.files?.[0];
+                                                                if (file) setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps2EmuPath: await window.electron.getFilePath(file) } });
+                                                            }}
+                                                        />
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={() => browsePS2EmuPathRef.current?.click()}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    PS2 ISO folder
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Folder size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="PS2 ISO folder"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.gamePreferences.ps2IsoFolder}
+                                                        onChange={(e) => setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps2IsoFolder: e.target.value } })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={async () => {
+                                                                const folder = await window.electron.selectDirectory();
+                                                                setConfig({ ...config, gamePreferences: { ...config.gamePreferences, ps2IsoFolder: folder } });
+                                                            }}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+                                            <Field>
+                                                <FieldLabel>
+                                                    Installed games folder
+                                                </FieldLabel>
+                                                <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
+                                                    <InputGroupAddon align="inline-start" className="text-white/35 pl-3 pr-1">
+                                                        <Folder size={14} />
+                                                    </InputGroupAddon>
+                                                    <InputGroupInput
+                                                        placeholder="Installed games folder"
+                                                        className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
+                                                        value={config.gamePreferences.installedGamesFolder}
+                                                        onChange={(e) => setConfig({ ...config, gamePreferences: { ...config.gamePreferences, installedGamesFolder: e.target.value } })}
+                                                    />
+                                                    <InputGroupAddon align="inline-end">
+                                                        <InputGroupButton
+                                                            variant="ghost" size="xs"
+                                                            onClick={async () => {
+                                                                const folder = await window.electron.selectDirectory();
+                                                                setConfig({ ...config, gamePreferences: { ...config.gamePreferences, installedGamesFolder: folder } });
+                                                            }}
+                                                            className="cursor-pointer mr-0.5 h-7 rounded-lg px-2 text-[11px] text-white/50 hover:bg-white/10 hover:text-white"
+                                                        >
+                                                            Browse
+                                                        </InputGroupButton>
+                                                    </InputGroupAddon>
+                                                </InputGroup>
+                                            </Field>
+
                                         </div>
                                     </section>
                                 </div>

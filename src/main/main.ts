@@ -1,7 +1,7 @@
 import './setup'
 import path from "path";
 import { app, protocol, net, BrowserWindow } from "electron";
-import { ipcMainHandle } from "./utils/electron";
+import { ipcMainHandle, ipcWebContentsSend } from "./utils/electron";
 import { getMovieDetails, getMovieImages, getMovieLocalFiles, getMovies } from "./services/movies/movies-service";
 import { pathToFileURL } from "url";
 import { initializeDatabase } from "./database";
@@ -12,7 +12,7 @@ import { importDataFromLetterboxd, isLoggedInToLetterboxd, loginToLetterboxd, lo
 import { getConfig, setConfig } from './services/config-service';
 import { addSubtitleFile, calculateHash, saveSubtitleFile, testSubtitle } from './actions/subtitles';
 import { addDownloadLink, addTorrentFile, backupSources, deleteSource } from './actions/sources';
-import { openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
+import { listUsbDrives, openExternalLink, openFolder, openLocalFile, selectDirectory } from './actions/general';
 import { getActivities } from './services/history-service';
 import { deleteActivity, deleteLocalReview, makeLocalReview, updateLocalReview } from './actions/history';
 import { getMediaCounts } from './services/general-service';
@@ -27,11 +27,12 @@ import { searchMedia } from './services/anime/tmdb-multi-service';
 import { getFramePreview } from './services/metadata-service';
 import { addTvShowFolder, addTvShowManually, changeEpisodeFile, changeTvShow, changeTvShowImage, createTvShowEpisodeGroup, deleteEpisode, deleteEpisodeFile, markTvShowEpisodeWatched, playTvShowEpisode, removeTvShowEntry, resetTvShowProgress, saveThumbnail, selectLocalThumbnail, selectLocalTvShowImage, updateTvShowFiles } from './actions/tv';
 import { searchSubtitles } from './services/open-subtitles-service';
-import { copyGameFile, getGameDetails, getGameFiles, getGames } from './services/games/game-service';
-import { extractGameArchive, listGameArchive } from './services/games/archive-service';
+import { getGameDetails, getGameFiles, getGames } from './services/games/game-service';
+import { cancelExtraction, extractGameArchive, listGameArchive, stopAllExtractions } from './services/games/archive-service';
 import { getTrendingGames, searchGames } from './services/games/igdb-service';
-import { addGameFolder, addGameManually, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage, setGameTarget } from './actions/game';
+import { addGameFolder, addGameManually, cancelCopy, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage, setGameTarget, startCopyGameFile, stopAllCopies } from './actions/game';
 import { getGamesImages, searchSteamGridGames } from './services/games/steamgrid-service';
+import { GameArchiveEvent } from './types/game';
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -60,6 +61,8 @@ async function createWindow() {
     await win.loadFile(path.join(__dirname, "../../dist-renderer/index.html"));
   }
 
+  const sendArchiveEvent = (data: GameArchiveEvent) => { ipcWebContentsSend("gameArchiveEvent", win.webContents, data) };
+
   // Window controls
   ipcMainHandle("windowMinimize", () => {
     win.minimize();
@@ -86,6 +89,7 @@ async function createWindow() {
   ipcMainHandle("getFilePath", async (args) => path.resolve(args.sourcePath));
   ipcMainHandle("selectDirectory", async (args) => await selectDirectory(win, args.validateFor));
   ipcMainHandle("getMediaCounts", async () => await getMediaCounts());
+  ipcMainHandle("listUsbDrives", async () => await listUsbDrives());
 
   // Movie services
   ipcMainHandle("getMovies", async (args) => await getMovies(args.update));
@@ -204,8 +208,10 @@ async function createWindow() {
   ipcMainHandle("changeGameImage", async (args) => await changeGameImage(args.gameId, args.imagePath, args.type));
   ipcMainHandle("selectLocalGameImage", async (args) => await selectLocalGameImage(args.gameId, args.sourcePath, args.type));
   ipcMainHandle("changeSteamGridId", async (args) => await changeGameSteamGridId(args.gameId, args.steamGridId));
-  ipcMainHandle("extractGameArchive", async (args) => await extractGameArchive(args.gameId, args.archive, args.password, args.innerPath));
-  ipcMainHandle("copyGameFile", async (args) => await copyGameFile(args.gameId, args.source, args.destination));
+  ipcMainHandle("startCopyGameFile", async (args) => await startCopyGameFile(args.gameId, args.source, args.destination, sendArchiveEvent));
+  ipcMainHandle("extractGameArchive", async (args) => await extractGameArchive(args.gameId, args.archive, args.password, args.innerPath, sendArchiveEvent));
+  ipcMainHandle("cancelExtraction", async (args) => await cancelExtraction(args.jobId));
+  ipcMainHandle("cancelCopy", async (args) => await cancelCopy(args.jobId));
 
   // Subtitles actions
   ipcMainHandle("calculateHash", async (args) => await calculateHash(args.mediaId, args.type));
@@ -265,4 +271,9 @@ app.whenReady().then(async () => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  stopAllExtractions();
+  stopAllCopies();
 });

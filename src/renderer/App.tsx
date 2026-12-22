@@ -15,6 +15,7 @@ import TvListPage from "#pages/tv-list";
 import TvDetailsPage from "#pages/tv-details";
 import GameListPage from "#pages/game-list";
 import GameDetailsPage from "#pages/game-details";
+import { ExtractionCenter } from "#components/layout/extraction-center";
 
 
 const App = () => {
@@ -52,6 +53,7 @@ const App = () => {
                         </Suspense>
                     </div>
                 </div>
+                <ExtractionCenter />
                 <Toaster />
                 {showHistoryModal && (
                     <HistoryModal
@@ -61,7 +63,7 @@ const App = () => {
                 )}
                 {showSettingsModal && (
                     <SettingsModal
-                        tab={route === "anime" || route === "tv" ? route : "movies"}
+                        tab={route === "anime" || route === "tv" || route === "games" ? route : "movies"}
                         open={showSettingsModal}
                         onOpenChange={setShowSettingsModal}
                         onClose={() => setShowSettingsModal(false)}

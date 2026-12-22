@@ -15,7 +15,7 @@ import { getImage, getImageDimensions } from "../../utils/common";
 import { getActivities, updateActivity } from "../../database/services/activity-db-service";
 import { deleteGameUnlisted, getGameUnlisted } from "../../database/services/game-unlisted-db-service";
 import { getReview, getReviewsForMedia, updateReview } from "../../database/services/review-db-service";
-import { DownloadSource, ResultResponse } from "../../types/common";
+import { DownloadSource } from "../../types/common";
 import { parseCompressedFileVol } from "../metadata-service";
 
 export async function getGames(update?: boolean): Promise<Game[]> {
@@ -481,28 +481,4 @@ export function getGamePath(gameId: number, filePath: string): string {
     const target = path.resolve(root, filePath);
 
     return target;
-}
-
-export async function copyGameFile(gameId: number, source: string, destination: string): Promise<ResultResponse> {
-    try {
-        let from = getGamePath(gameId, source);
-        const target = path.join(destination, path.basename(from));
-        const relative = path.relative(from, target);
-
-        if (!relative || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) throw new Error("Cannot copy into the source folder.");
-
-        if (!(await fs.stat(destination)).isDirectory()) throw new Error("Choose an existing destination folder.");
-
-        try {
-            await fs.lstat(target); throw new Error("An item with this name already exists at the destination.");
-        } catch (error) {
-            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-        }
-
-        await fs.cp(from, target, { recursive: true, force: false, errorOnExist: true });
-
-        return { success: true, message: "Target copied successfully." };
-    } catch (error) {
-        return { success: false, message: error instanceof Error ? error.message : "Could not copy the target." };
-    }
 }

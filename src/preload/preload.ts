@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { PlaybackResult } from "../main/types/common";
+import { GameArchiveEvent } from "../main/types/game";
 
 contextBridge.exposeInMainWorld("electron", {
   // Window actions
@@ -17,6 +18,7 @@ contextBridge.exposeInMainWorld("electron", {
   getFilePath: (file: File) => ipcInvoke("getFilePath", { sourcePath: webUtils.getPathForFile(file) }),
   selectDirectory: (validateFor?: string) => ipcInvoke("selectDirectory", { validateFor }),
   getMediaCounts: () => ipcInvoke("getMediaCounts"),
+  listUsbDrives: () => ipcInvoke("listUsbDrives"),
 
   // Movie services
   getMovies: (update?: boolean) => ipcInvoke("getMovies", { update }),
@@ -136,7 +138,9 @@ contextBridge.exposeInMainWorld("electron", {
   selectLocalGameImage: (gameId: number, image: File, type: string) => ipcInvoke("selectLocalGameImage", { gameId, sourcePath: webUtils.getPathForFile(image), type }),
   changeSteamGridId: (gameId: number, steamGridId: number) => ipcInvoke("changeSteamGridId", { gameId, steamGridId }),
   extractGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => ipcInvoke("extractGameArchive", { gameId, archive, password, innerPath }),
-  copyGameFile: (gameId: number, source: string, destination: string) => ipcInvoke("copyGameFile", { gameId, source, destination }),
+  startCopyGameFile: (gameId: number, source: string, destination: string) => ipcInvoke("startCopyGameFile", { gameId, source, destination }),
+  cancelExtraction: (jobId: string) => ipcInvoke("cancelExtraction", { jobId }),
+  cancelCopy: (jobId: string) => ipcInvoke("cancelCopy", { jobId }),
 
   // Subtitles actions
   calculateHash: (mediaId: number, type: string) => ipcInvoke("calculateHash", { mediaId, type }),
@@ -161,10 +165,14 @@ contextBridge.exposeInMainWorld("electron", {
   movieExtraClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("movieExtraClosed", (payload: PlaybackResult) => callback(payload)),
 
   // Anime events
-  animeEpisodeClosed: (callback: (payload: PlaybackResult & { animeId: number; episodeId: number }) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult & { animeId: number; episodeId: number }) => callback(payload)),
+  animeEpisodeClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("animeEpisodeClosed", (payload: PlaybackResult) => callback(payload)),
 
   // TV Shows events
   tvShowEpisodeClosed: (callback: (payload: PlaybackResult) => void) => ipcOn("tvShowEpisodeClosed", (payload: PlaybackResult) => callback(payload)),
+
+  // Game events
+  gameArchiveEvent: (callback: (payload: GameArchiveEvent) => void) => ipcOn("gameArchiveEvent", (payload: GameArchiveEvent) => callback(payload)),
+
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

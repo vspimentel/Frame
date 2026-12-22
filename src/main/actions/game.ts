@@ -2,17 +2,21 @@ import { and, eq } from "drizzle-orm";
 import { deleteGame, getGame, updateGame } from "../database/services/game-db-service";
 import { DownloadSource, ResultResponse } from "../types/common";
 import { Activity, Game } from "../database/schema";
-import { addGame, formatGameFolder, formatGameInfo, getGameInfo, getGameMetadata, readGameFiles, updateActivities } from "../services/games/game-service";
-import type { GameFile } from "../types/game";
+import { addGame, formatGameFolder, formatGameInfo, getGameInfo, getGameMetadata, getGamePath, readGameFiles, updateActivities } from "../services/games/game-service";
+import type { GameArchiveEvent, GameArchiveResult, GameFile } from "../types/game";
 import path from "node:path";
 import { getActivities, updateActivity } from "../database/services/activity-db-service";
 import { saveGameUnlisted } from "../database/services/game-unlisted-db-service";
 import { updateReview } from "../database/services/review-db-service";
-import { copyFile, stat } from "node:fs/promises";
+import fs from "node:fs/promises";
+import { createReadStream, createWriteStream, rmSync } from "node:fs";
 import { hasBackup } from "./sources";
 import { ensureDirectory, getImage, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
 import { cacheRoot } from "../services/cache-service";
+import { pipeline } from "node:stream/promises";
+import { randomUUID } from "node:crypto";
+import { Transform } from "node:stream";
 
 export async function addGameFolder(gameId: number, folderPath: string): Promise<ResultResponse> {
     const folder = path.basename(folderPath);
@@ -47,7 +51,7 @@ export async function updateGameFiles(gameId: number): Promise<ResultResponse> {
 
     try {
         if (!game.folder || !game.root) return { success: false, message: "Game folder or root is not set" };
-        await stat(path.join(game.root, game.folder));
+        await fs.stat(path.join(game.root, game.folder));
     } catch (error) {
         const sources = JSON.parse(game.sources || "[]") as DownloadSource[];
         sources.filter(async (source) => source.type === 'link' || (source.type === "torrent" && !(await hasBackup(source.source))));
@@ -86,7 +90,7 @@ export async function setGameTarget(gameId: number, file: GameFile): Promise<Res
 
         if ((!relative && !file.isDirectory) || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("Invalid target path.");
 
-        await stat(source);
+        await fs.stat(source);
 
         const target = { ...file, ...(file.archivePath ? { archivePath: source } : { path: source }) };
 
@@ -224,10 +228,109 @@ export async function selectLocalGameImage(gameId: number, sourcePath: string, t
 
     try {
         await ensureDirectory(directory);
-        await copyFile(sourceFilePath, destination);
+        await fs.copyFile(sourceFilePath, destination);
         updateGame(gameId, { [type]: pathToCacheURL(destination), [`${type}Filename`]: filename });
         return { success: true, message: `Game ${type} updated successfully` };
     } catch (error) {
         return { success: false, message: `Failed to update game ${type}: ${error instanceof Error ? error.message : "Unknown error"}` };
+    }
+}
+
+type Notify = (event: GameArchiveEvent) => void;
+
+const copies = new Map<string, { controller: AbortController; target: string }>();
+
+async function measure(from: string): Promise<number> {
+    const stat = await fs.lstat(from);
+    if (stat.isSymbolicLink()) throw new Error("Links cannot be copied.");
+    if (!stat.isDirectory()) return stat.size;
+
+    let total = 0;
+    for (const name of await fs.readdir(from)) total += await measure(path.join(from, name));
+    return total;
+}
+
+async function copyItem(from: string, to: string, signal: AbortSignal, onBytes: (bytes: number) => void): Promise<void> {
+    const stat = await fs.lstat(from);
+    if (stat.isSymbolicLink()) throw new Error("Links cannot be copied.");
+
+    if (stat.isDirectory()) {
+        await fs.mkdir(to);
+        for (const name of await fs.readdir(from)) await copyItem(path.join(from, name), path.join(to, name), signal, onBytes);
+        return;
+    }
+
+    const counter = new Transform({
+        transform(chunk, _encoding, callback) {
+            onBytes(chunk.length);
+            callback(null, chunk);
+        }
+    });
+
+    await pipeline(createReadStream(from), counter, createWriteStream(to, { flags: "wx" }), { signal });
+}
+
+export async function startCopyGameFile(gameId: number, source: string, destination: string, notify: Notify): Promise<GameArchiveResult> {
+    try {
+        const from = getGamePath(gameId, source);
+        const target = path.join(destination, path.basename(from));
+        const relative = path.relative(from, target);
+
+        if (!relative || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))) throw new Error("Cannot copy into the source folder.");
+
+        if (!(await fs.stat(destination)).isDirectory()) throw new Error("Choose an existing destination folder.");
+
+        try {
+            await fs.lstat(target);
+            throw new Error("An item with this name already exists at the destination.");
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+        }
+
+        const total = await measure(from);
+        const jobId = randomUUID();
+        const archive = path.basename(from);
+        const controller = new AbortController();
+        copies.set(jobId, { controller, target });
+
+        let copied = 0;
+        let last = -1;
+        const onBytes = (bytes: number) => {
+            copied += bytes;
+            const percent = total ? Math.min(100, Math.floor((copied / total) * 100)) : 0;
+            if (percent === last) return;
+            last = percent;
+            notify({ type: "progress", jobId, archive, kind: "copy", percent });
+        };
+
+        void copyItem(from, target, controller.signal, onBytes)
+            .then(() => notify({ type: "done", jobId, archive, kind: "copy", path: target }))
+            .catch(async (error) => {
+                await fs.rm(target, { recursive: true, force: true }).catch(() => undefined);
+                if (controller.signal.aborted) return notify({ type: "cancelled", jobId, archive, kind: "copy" });
+                notify({
+                    type: "error", jobId, archive, kind: "copy", needsPassword: false,
+                    message: error instanceof Error ? error.message : "Could not copy the target."
+                });
+            })
+            .finally(() => copies.delete(jobId));
+
+        return { status: "started", jobId, message: "Copy started." };
+    } catch (error) {
+        return { status: "error", message: error instanceof Error ? error.message : "Could not copy the target." };
+    }
+}
+
+export async function cancelCopy(jobId: string): Promise<ResultResponse> {
+    copies.get(jobId)?.controller.abort();
+    return { success: true };
+}
+
+export function stopAllCopies(): void {
+    for (const { controller, target } of copies.values()) {
+        controller.abort();
+        try {
+            rmSync(target, { recursive: true, force: true, maxRetries: 3 });
+        } catch { }
     }
 }

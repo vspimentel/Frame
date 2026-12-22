@@ -1,70 +1,125 @@
 import fs from "node:fs/promises";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { spawn, type ChildProcess } from "node:child_process";
 import { app } from "electron";
-import AdmZip from "adm-zip";
-import { extractArchive as extractRar, extractMember, isRarError, listEntriesDetailed } from "@yjdyamv/rar-rs";
-import type { GameArchiveResult, GameFile } from "../../types/game";
-import { Entry } from "../../types/common";
 import { getGamePath } from "./game-service";
+import type { GameArchiveEntry, GameArchiveEvent, GameArchiveResult, GameFile } from "../../types/game";
+import { existsSync } from "node:fs";
+import { ResultResponse } from "../../types/common";
 
-function safeEntry(name: string): string {
-    const normalized = name.replaceAll("\\", "/").replace(/\/$/, "");
+class PasswordError extends Error { }
 
-    const parts = normalized.split("/");
-    if (!normalized || normalized.startsWith("/") || parts.some((part) => !part || /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part) || /[<>:"|?*\x00-\x1f]/.test(part))) {
-        throw new Error("The archive contains an unsafe file path.");
+function binary(): string {
+    const exe = process.platform === "win32" ? "7z.exe" : "7zz";
+
+    if (app.isPackaged) return path.join(process.resourcesPath, "7zip", exe);
+
+    let dir = app.getAppPath();
+    for (let i = 0; i < 5; i++, dir = path.dirname(dir)) {
+        const candidate = path.join(dir, "resources", "7zip", exe);
+        if (existsSync(candidate)) return candidate;
     }
+    throw new Error("7-Zip binary not found in resources/7zip.");
+}
 
+export function safeEntry(name: string): string {
+    const normalized = name.replaceAll("\\", "/").replace(/\/$/, "");
+    const unsafe = (part: string) => !part || /[. ]$/.test(part) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part) || /[<>:"|?*\x00-\x1f]/.test(part);
+    if (!normalized || normalized.split("/").some(unsafe)) throw new Error("The archive contains an unsafe file path.");
     return normalized;
 }
 
-function archiveError(error: unknown, password?: string): GameArchiveResult {
-    const message = error instanceof Error ? error.message : "Could not read the archive.";
-    if ((isRarError(error) && ["encrypted", "wrong_password"].includes(error.rarCode)) || /password|decrypt|encrypted|bad.*crc/i.test(message)) {
-        return {
-            status: "password",
-            message: password
-                ? "Incorrect password or damaged archive."
-                : "This archive requires a password."
-        };
-    }
-    return { status: "error", message };
+export function run7z(args: string[], onOutput: (text: string) => void): { child: ChildProcess; done: Promise<void> } {
+    const child = spawn(binary(), args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
+    let errors = "";
+
+    child.stdout!.setEncoding("utf8").on("data", onOutput);
+    child.stderr!.setEncoding("utf8").on("data", (text: string) => { errors = (errors + text).slice(-4000); });
+
+    const done = new Promise<void>((resolve, reject) => {
+        child.on("error", reject);
+        child.on("close", (code) => {
+            if (code === 0) return resolve();
+            if (/wrong password|encrypted (file|archive)/i.test(errors)) return reject(new PasswordError());
+            reject(new Error(errors.trim() || `7-Zip failed (code ${code}).`));
+        });
+    });
+
+    return { child, done };
 }
 
-async function entriesFor(file: string, password?: string): Promise<Entry[]> {
-    if (/\.zip$/i.test(file)) {
-        return new AdmZip(file).getEntries().map((entry) => ({
-            name: safeEntry(entry.entryName),
-            original: entry.entryName,
-            size: entry.header.size,
-            directory: entry.isDirectory,
-            encrypted: !!(entry.header.flags & 1),
-        }));
-    }
+export async function listEntries(file: string, password = ""): Promise<GameArchiveEntry[]> {
+    let output = "";
+    await run7z(["l", "-slt", "-sccUTF-8", `-p${password}`, "--", file], (text) => { output += text; }).done;
 
-    if (/\.rar$/i.test(file)) {
-        const entries = await listEntriesDetailed(file, password);
-        return entries.map((entry) => ({
-            name: safeEntry(entry.name),
-            original: entry.name,
-            size: entry.size,
-            directory: entry.isDir,
-            encrypted: false,
+    const body = output.replaceAll("\r", "").split("\n----------\n")[1] ?? "";
+
+    return body.split("\n\n").flatMap((block) => {
+        const fields = new Map(block.split("\n").map((line) => {
+            const [key, ...value] = line.split(" = ");
+            return [key, value.join(" = ")] as const;
         }));
+        const original = fields.get("Path");
+        if (!original) return [];
+
+        const attributes = fields.get("Attributes") ?? "";
+        if (fields.get("Symbolic Link") || fields.get("Hard Link") || /(^|\s)l[rwxst-]{9}/.test(attributes)) {
+            throw new Error("The archive contains links, which are not allowed.");
+        }
+
+        return [{
+            name: safeEntry(original),
+            original,
+            size: Number(fields.get("Size") || 0),
+            directory: fields.get("Folder") === "+" || attributes.startsWith("D"),
+            encrypted: fields.get("Encrypted") === "+",
+        }];
+    });
+}
+
+const listings = new Map<string, Promise<GameArchiveEntry[]>>();
+
+export async function listEntriesCached(file: string, password = ""): Promise<GameArchiveEntry[]> {
+    const { mtimeMs, size } = await fs.stat(file);
+    const key = JSON.stringify([file, mtimeMs, size, password]);
+
+    let listing = listings.get(key);
+    if (!listing) {
+        listing = listEntries(file, password);
+        listings.set(key, listing);
+        listing.catch(() => listings.delete(key));
+        if (listings.size > 4) listings.delete(listings.keys().next().value!);
     }
-    throw new Error("Only ZIP and RAR archives are supported.");
+    return listing;
+}
+
+
+type Notify = (event: GameArchiveEvent) => void;
+
+const SUPPORTED = /\.(rar|(zip|7z)(\.001)?)$/i;
+const ARCHIVE_SUFFIX = /(\.part\d+)?\.rar$|\.(zip|7z)(\.001)?$/i;
+const jobs = new Map<string, { child: ChildProcess; destination: string; cancelled: boolean }>();
+const busy = new Set<string>();
+
+function archiveError(error: unknown, password?: string): GameArchiveResult {
+    if (error instanceof PasswordError) {
+        return { status: "password", message: password ? "Incorrect password or damaged archive." : "This archive requires a password." };
+    }
+    return { status: "error", message: error instanceof Error ? error.message : "Could not read the archive." };
+}
+
+async function openArchive(gameId: number, archive: string, password?: string) {
+    const file = getGamePath(gameId, archive);
+    if (!SUPPORTED.test(file)) throw new Error("Only ZIP, RAR and 7z archives are supported.");
+    return { file, entries: await listEntriesCached(file, password) };
 }
 
 export async function listGameArchive(gameId: number, archive: string, password?: string, innerPath = ""): Promise<GameArchiveResult> {
     try {
-        const archivePath = getGamePath(gameId, archive);
-        const entries = await entriesFor(archivePath, password);
-
-        if (!password && entries.some((entry) => entry.encrypted)) return {
-            status: "password",
-            message: "This archive requires a password."
-        };
+        const { file, entries } = await openArchive(gameId, archive, password);
+        if (!password && entries.some((entry) => entry.encrypted)) throw new PasswordError();
 
         const prefix = innerPath ? safeEntry(innerPath) + "/" : "";
         const children = new Map<string, GameFile>();
@@ -72,29 +127,32 @@ export async function listGameArchive(gameId: number, archive: string, password?
         for (const entry of entries) {
             if (!entry.name.startsWith(prefix)) continue;
 
-            const remainder = entry.name.slice(prefix.length);
+            const [name, ...rest] = entry.name.slice(prefix.length).split("/");
+            if (!name) continue;
 
-            if (!remainder) continue;
-
-            const [name, ...rest] = remainder.split("/");
-            const childPath = prefix + name;
             const directory = rest.length > 0 || entry.directory;
 
             if (!children.has(name) || directory) {
                 children.set(name, {
                     name,
-                    path: childPath,
+                    path: prefix + name,
                     extension: directory ? "" : path.posix.extname(name),
                     isDirectory: directory,
                     size: directory ? 0 : entry.size,
                     type: directory ? "Directory" : "File",
-                    archivePath
+                    archivePath: file
                 });
             }
         }
 
+        const counts = new Map<string, number>();
+        for (const entry of entries) {
+            if (entry.directory) continue;
+            const folder = path.posix.dirname(entry.name);
+            counts.set(folder, (counts.get(folder) ?? 0) + 1);
+        }
         for (const child of children.values()) {
-            if (child.isDirectory) child.fileCount = entries.filter((entry) => !entry.directory && path.posix.dirname(entry.name) === child.path).length;
+            if (child.isDirectory) child.fileCount = counts.get(child.path) ?? 0;
         }
 
         return {
@@ -106,106 +164,112 @@ export async function listGameArchive(gameId: number, archive: string, password?
     }
 }
 
-async function unpack(file: string, destination: string, password?: string, innerPath?: string): Promise<string | undefined> {
-    const entries = await entriesFor(file, password);
-
-    if (!password && entries.some((entry) => entry.encrypted && (!innerPath || entry.name === innerPath))) {
-        throw new Error("Password required.");
+async function createDestination(file: string, preview: boolean): Promise<string> {
+    if (preview) {
+        const parent = path.join(app.getPath("userData"), "Cache", "game-archive-preview");
+        await fs.mkdir(parent, { recursive: true });
+        const candidate = path.join(parent, randomUUID());
+        await fs.mkdir(candidate);
+        return candidate;
     }
 
-    const innerFile = innerPath ? entries.find((entry) => entry.name === innerPath && !entry.directory) : undefined;
-    const innerDirectory = !!innerPath && entries.some((entry) => entry.name.startsWith(innerPath + "/") || (entry.name === innerPath && entry.directory));
-
-    if (innerPath && !innerFile && !innerDirectory) throw new Error("Archive file not found.");
-
-    if (/\.zip$/i.test(file)) {
-        const zip = new AdmZip(file);
-        for (const entry of zip.getEntries()) {
-            const name = safeEntry(entry.entryName);
-
-            if (innerPath && name !== innerPath && !name.startsWith(innerPath + "/")) continue;
-
-            const output = path.join(destination, name);
-
-            if (entry.isDirectory) {
-                await fs.mkdir(output, { recursive: true });
-            } else {
-                await fs.mkdir(path.dirname(output), { recursive: true });
-
-                const data = zip.readFile(entry, password);
-                if (!data) throw new Error("Could not read archive entry.");
-
-                await fs.writeFile(output, data, { flag: "wx" });
-            }
+    const base = file.replace(ARCHIVE_SUFFIX, "");
+    for (let index = 0; ; index++) {
+        const candidate = index ? `${base} (${index})` : base;
+        try {
+            await fs.mkdir(candidate);
+            return candidate;
+        } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
         }
-    } else if (innerFile) {
-        return await extractMember(file, innerFile.original, destination, password);
-    } else if (innerDirectory) {
-        for (const entry of entries.filter((entry) => !entry.directory && entry.name.startsWith(innerPath + "/"))) {
-            await extractMember(file, entry.original, destination, password);
-        }
-        await fs.mkdir(path.join(destination, innerPath!), { recursive: true });
-    } else {
-        const result = await extractRar(file, { destPath: destination, password, skipLinks: true });
-        if (result.refused.length || result.failures.length) throw new Error("Some archive entries could not be extracted safely.");
     }
-
-    return innerPath ? path.join(destination, innerPath) : undefined;
 }
 
-export async function extractGameArchive(gameId: number, archive: string, password?: string, innerPath?: string): Promise<GameArchiveResult> {
+export async function extractGameArchive(gameId: number, archive: string, password: string | undefined, innerPath: string | undefined, notify: Notify): Promise<GameArchiveResult> {
+    const key = JSON.stringify([gameId, archive, innerPath ?? ""]);
+    if (busy.has(key)) return { status: "error", message: "This extraction is already running." };
+    busy.add(key);
+
     let destination: string | undefined;
     try {
-        const file = getGamePath(gameId, archive);
+        const { file, entries } = await openArchive(gameId, archive, password);
+        const inner = innerPath ? safeEntry(innerPath) : undefined;
 
-        if (!/\.(zip|rar)$/i.test(file)) throw new Error("Unsupported archive format.");
-
-        if (innerPath) {
-            innerPath = safeEntry(innerPath);
-
-            const parent = path.join(app.getPath("userData"), "Cache", "game-archive-preview");
-            await fs.mkdir(parent, { recursive: true });
-
-            const candidate = path.join(parent, randomUUID());
-            await fs.mkdir(candidate);
-
-            destination = candidate;
-        } else {
-            const base = file.slice(0, -path.extname(file).length);
-
-            for (let index = 0; ; index++) {
-                const candidate = index ? `${base} (${index})` : base;
-                try {
-                    await fs.mkdir(candidate);
-                    destination = candidate;
-                    break;
-                } catch (error) {
-                    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-                }
+        let selected: GameArchiveEntry | undefined;
+        if (inner) {
+            selected = entries.find((entry) => entry.name === inner);
+            const child = selected ? undefined : entries.find((entry) => entry.name.startsWith(inner + "/"));
+            if (!selected && !child) {
+                console.error("[archive] entry not found", { inner, total: entries.length, sample: entries.slice(0, 5).map((entry) => entry.name) });
+                throw new Error(`Archive entry not found: ${inner}`);
             }
+            if (child) selected = { ...child, original: child.original.slice(0, inner.length), directory: true };
         }
 
-        const extracted = await unpack(file, destination, password, innerPath);
+        const needsPassword = entries.some((entry) => entry.encrypted && (!inner || entry.name === inner || entry.name.startsWith(inner + "/")));
+        if (!password && needsPassword) throw new PasswordError();
 
-        if (innerPath && !extracted) throw new Error("Archive file was not extracted.");
+        const target = destination = await createDestination(file, !!inner);
+        const extractedPath = inner ? path.join(target, inner) : target;
+        const jobId = randomUUID();
+        let last = -1;
 
-        if (extracted) {
-            const relative = path.relative(destination, extracted);
-            if (!relative || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error("Invalid extracted file path.");
-        }
+        const args = ["x", "-y", "-bsp1", "-bb0", "-spd", "-sccUTF-8", `-o${target}`, `-p${password ?? ""}`, "--", file];
+        if (selected) args.push(selected.original);
 
-        const extractedPath = path.join(destination, innerPath || "");
+        const { child, done } = run7z(args, (text) => {
+            const match = [...text.matchAll(/(?:^|[\r\n\b])\s*(\d{1,3})%/g)].pop();
+            const percent = match ? Number(match[1]) : last;
+            if (percent === last) return;
+            last = percent;
+            notify({ type: "progress", jobId, archive, percent, kind: "extract" });
+        });
+        const job = { child, destination: target, cancelled: false };
+        jobs.set(jobId, job);
 
-        return {
-            status: "ok",
-            message: innerPath
-                ? "File extracted successfully."
-                : "Archive extracted successfully.",
-            path: extractedPath
-        };
+        void done
+            .then(async () => {
+                await fs.access(extractedPath);
+                notify({ type: "done", jobId, archive, path: extractedPath, kind: "extract" });
+            })
+            .catch(async (error) => {
+                await fs.rm(target, { recursive: true, force: true }).catch(() => undefined);
+                if (job.cancelled) return notify({ type: "cancelled", jobId, archive, kind: "extract" });
+                const { status, message } = archiveError(error, password);
+                notify({ type: "error", jobId, archive, message: message!, needsPassword: status === "password", kind: "extract" });
+            })
+            .finally(() => {
+                jobs.delete(jobId);
+                busy.delete(key);
+            });
+
+        await new Promise<void>((resolve, reject) => {
+            child.once("spawn", resolve);
+            child.once("error", reject);
+        });
+
+        return { status: "started", jobId, message: "Extraction started." };
     } catch (error) {
+        busy.delete(key);
         if (destination) await fs.rm(destination, { recursive: true, force: true }).catch(() => undefined);
         return archiveError(error, password);
+
     }
 }
 
+export async function cancelExtraction(jobId: string): Promise<ResultResponse> {
+    const job = jobs.get(jobId);
+    if (!job) return { success: false, message: "No extraction job found with the given ID." };
+    job.cancelled = true;
+    job.child.kill();
+    return { success: true, message: "Extraction job cancelled." };
+}
+
+export function stopAllExtractions(): void {
+    for (const { child, destination } of jobs.values()) {
+        child.kill();
+        try {
+            rmSync(destination, { recursive: true, force: true, maxRetries: 3 });
+        } catch { }
+    }
+}
