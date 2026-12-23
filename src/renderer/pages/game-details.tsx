@@ -1,6 +1,6 @@
 import { useAppContext } from "#hooks/common/usePageContext";
 import { Genre } from "#types/movies";
-import { formatDate, safeParse, showToast } from "#utils/common";
+import { formatDate, formatDuration, safeParse, showToast } from "#utils/common";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { DownloadSource } from "../../main/types/common";
@@ -31,14 +31,7 @@ import { GameArchive, GameArchivePasswordRequest } from "#types/game";
 import { useQueryClient } from "@tanstack/react-query";
 import { copyAndWait, extractAndWait } from "#utils/archive";
 import { GameTrackingModal } from "#components/modals/games/game-tracking";
-
-function formatGameMinutes(minutes: number | null | undefined): string {
-    if (minutes == null || !Number.isFinite(minutes)) return "Unknown";
-    const rounded = Math.max(0, Math.floor(minutes));
-    const hours = Math.floor(rounded / 60);
-    const rest = rounded % 60;
-    return hours ? `${hours} h${rest ? ` ${rest} m` : ""}` : `${rest} m`;
-}
+import { useTrackingSessions } from "#hooks/services/games/useTrackingSessions";
 
 export default function GameDetailsPage() {
     const { config } = useAppContext();
@@ -63,13 +56,15 @@ export default function GameDetailsPage() {
         return { genres, developers, torrents, links };
     }, [game]);
 
-    const [playingGame, setPlayingGame] = useState<boolean>(false);
     const [launchingGame, setLaunchingGame] = useState<boolean>(false);
+
+    const sessions = useTrackingSessions();
+    const isPlaying = game && sessions.some((s) => s.gameId === game.id);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
     const handleLaunchGame = async () => {
-        if (!game || !game.platform || !game.trackingTarget || playingGame) return;
+        if (!game || !game.platform || !game.trackingTarget || isPlaying) return;
 
         setLaunchingGame(true);
 
@@ -186,7 +181,7 @@ export default function GameDetailsPage() {
 
     const [currentDirectory, setCurrentDirectory] = useState("");
 
-    const { data: gameFiles, isLoading: isLoadingFiles, error: filesError, refetch: refetchFiles } = useGetGameFiles(gameId ? parseInt(gameId) : 0, currentDirectory);
+    const { data: gameFiles, isLoading: isLoadingFiles, error: filesError, refetch: refetchFiles } = useGetGameFiles(game && game.folder ? game.id : 0, currentDirectory);
 
     const [currentArchive, setCurrentArchive] = useState<GameArchive | null>(null);
     const [passwordRequest, setPasswordRequest] = useState<GameArchivePasswordRequest | null>(null);
@@ -397,9 +392,9 @@ export default function GameDetailsPage() {
             } else if (label.startsWith("Copy")) {
                 let destination: string | undefined;
                 if (label.endsWith("games folder")) {
-                    destination = config.gamePreferences.installedGamesFolder;
+                    destination = config?.gamePreferences.installedGamesFolder;
                 } else if (label.endsWith("emulator folder")) {
-                    destination = game.platform! === "ps2" ? config.gamePreferences.ps2IsoFolder : undefined;
+                    destination = game.platform! === "ps2" ? config?.gamePreferences.ps2IsoFolder : undefined;
                 } else if (label.endsWith("USB")) {
                     const drives = await window.electron.listUsbDrives();
                     if (!drives.length) { showToast({ title: "No USB drive found", message: "Connect a USB drive and try again.", type: "error" }); return; }
@@ -541,10 +536,10 @@ export default function GameDetailsPage() {
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950`}
-                                        disabled={!game.trackingTarget || playingGame || launchingGame || game.platform === "PS3" || game.platform === "PS4"}
+                                        disabled={!game.trackingTarget || isPlaying || launchingGame || game.platform === "PS3" || game.platform === "PS4"}
                                         onClick={handleLaunchGame}
                                     >
-                                        <Play size={16} fill="currentColor" /> {playingGame
+                                        <Play size={16} fill="currentColor" /> {isPlaying
                                             ? "Playing..."
                                             : launchingGame
                                                 ? "Launching..."
@@ -690,8 +685,11 @@ export default function GameDetailsPage() {
                             {!currentArchive && filesError && (
                                 <p className="py-6 text-center text-xs text-white/45">Could not load files.</p>
                             )}
-                            {!isLoadingFiles && !(currentArchive?.files ?? gameFiles)?.length && !filesError && (
+                            {!isLoadingFiles && game.folder && !(currentArchive?.files ?? gameFiles)?.length && !filesError && (
                                 <p className="py-6 text-center text-xs text-white/45">No files in this folder.</p>
+                            )}
+                            {!isLoadingFiles && !game.folder && (
+                                <p className="py-6 text-center text-xs text-white/45">No game folder.</p>
                             )}
                         </div>
                     </div>
@@ -709,8 +707,8 @@ export default function GameDetailsPage() {
                                     </span>
                                     <span className="min-w-0">
                                         <span className="block text-[9px] uppercase tracking-wider text-white/35">Games folder</span>
-                                        <span className="mt-1 block truncate text-xs text-white/75" title={config.gamePreferences?.installedGamesFolder || "Not set"}>
-                                            {config.gamePreferences?.installedGamesFolder || "Not set"}
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={config?.gamePreferences?.installedGamesFolder || "Not set"}>
+                                            {config?.gamePreferences?.installedGamesFolder || "Not set"}
                                         </span>
                                     </span>
                                 </div>
@@ -749,16 +747,16 @@ export default function GameDetailsPage() {
                                         <span
                                             className="mt-1 block truncate text-xs text-white/75"
                                             title={game.platform?.toLowerCase() === "ps4"
-                                                ? config.gamePreferences?.ps4Address || "Not set"
+                                                ? config?.gamePreferences.ps4Address || "Not set"
                                                 : game.platform?.toLowerCase() === "ps3"
-                                                    ? config.gamePreferences.ps3Address || "Not set"
+                                                    ? config?.gamePreferences.ps3Address || "Not set"
                                                     : ""
                                             }
                                         >
                                             {game.platform?.toLowerCase() === "ps4"
-                                                ? config.gamePreferences?.ps4Address || "Not set"
+                                                ? config?.gamePreferences.ps4Address || "Not set"
                                                 : game.platform?.toLowerCase() === "ps3"
-                                                    ? config.gamePreferences?.ps3Address || "Not set"
+                                                    ? config?.gamePreferences.ps3Address || "Not set"
                                                     : ""
                                             }
                                         </span>
@@ -799,12 +797,12 @@ export default function GameDetailsPage() {
                                         <span
                                             className="mt-1 block truncate text-xs text-white/75"
                                             title={game.platform?.toLowerCase() === "ps2"
-                                                ? config.gamePreferences?.ps2EmuPath || "Not set"
+                                                ? config.gamePreferences.ps2EmuPath || "Not set"
                                                 : ""
                                             }
                                         >
                                             {game.platform?.toLowerCase() === "ps2"
-                                                ? config.gamePreferences?.ps2EmuPath || "Not set"
+                                                ? config?.gamePreferences.ps2EmuPath || "Not set"
                                                 : ""
                                             }
                                         </span>
@@ -900,10 +898,10 @@ export default function GameDetailsPage() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     {[
-                        [Clock, "Main story", formatGameMinutes(gameDetails?.timeToBeat?.hastily == null ? null : gameDetails.timeToBeat.hastily / 60), "Community estimate"],
-                        [Timer, "Main + extras", formatGameMinutes(gameDetails?.timeToBeat?.normally == null ? null : gameDetails.timeToBeat.normally / 60), "Community estimate"],
-                        [ChartNoAxesColumn, "Completionist", formatGameMinutes(gameDetails?.timeToBeat?.completely == null ? null : gameDetails.timeToBeat.completely / 60), "Community estimate"],
-                        [Gamepad2, "Your playtime", formatGameMinutes(gameDetails?.playtime), "Total played"],
+                        [Clock, "Main story", gameDetails?.timeToBeat?.hastily ? formatDuration(gameDetails.timeToBeat.hastily) : "N/A", "Community estimate"],
+                        [Timer, "Main + extras", gameDetails?.timeToBeat?.normally ? formatDuration(gameDetails.timeToBeat.normally) : "N/A", "Community estimate"],
+                        [ChartNoAxesColumn, "Completionist", gameDetails?.timeToBeat?.completely ? formatDuration(gameDetails.timeToBeat.completely) : "N/A", "Community estimate"],
+                        [Gamepad2, "Your playtime", game.playtime! > 0 ? formatDuration(game.playtime!) : "Not played yet", "Total played"],
                         [History, "Last played", game.lastPlayed ? formatDate(game.lastPlayed) : "Never", "Latest session"],
                     ].map(([Icon, label, value, detail], index) => {
                         const StatIcon = Icon as typeof Clock;
@@ -984,17 +982,9 @@ export default function GameDetailsPage() {
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/40"><Star size={14} /> IGDB</div>
                         <h2 className="mt-1 text-lg font-light text-white/85">Community reviews</h2>
                     </div>
-                    {gameDetails?.ratings?.rating_count != null && (
-                        <div className="mb-3 rounded-xl border border-cyan-100/15 bg-cyan-100/5 p-4">
-                            <p className="text-[10px] uppercase tracking-wider text-white/45">IGDB community</p>
-                            <div className="mt-1 flex items-baseline justify-between gap-2">
-                                <span className="text-2xl font-light text-cyan-100/90">{gameDetails.ratings.rating == null ? "—" : Math.round(gameDetails.ratings.rating)}<span className="text-xs text-white/40"> / 100</span></span>
-                                <span className="text-xs text-white/50">{gameDetails.ratings.rating_count.toLocaleString()} user ratings</span>
-                            </div>
-                        </div>
-                    )}
                     <div className="flex flex-1 flex-col gap-2">
                         {[
+                            ["IGDB community", gameDetails?.ratings?.rating, gameDetails?.ratings?.rating_count],
                             ["Critic rating", gameDetails?.ratings?.aggregated_rating, gameDetails?.ratings?.aggregated_rating_count],
                             ["Total rating", gameDetails?.ratings?.total_rating, gameDetails?.ratings?.total_rating_count],
                         ].map(([label, score, count]) => (

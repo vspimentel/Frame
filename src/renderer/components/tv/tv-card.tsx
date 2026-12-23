@@ -56,7 +56,7 @@ const TvShowCard = ({ tvShow, onChangeTvShow, onChangePoster, layout }: { tvShow
 
     const handleAddTvShowFolder = async () => {
         if (!tvShow) return;
-        const folder = await window.electron.selectDirectory("movie");
+        const folder = await window.electron.selectDirectory("tv");
         if (!folder) {
             showToast({
                 title: "Folder not selected",

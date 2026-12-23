@@ -72,6 +72,30 @@ export function formatSeconds(seconds: number): string {
   return formattedTime;
 }
 
+export function formatDuration(seconds: number): string {
+  if (seconds < 0 || isNaN(seconds)) return "Unknown";
+
+  const hrs = Math.floor(seconds / 3600);
+  const mins = Math.floor((seconds % 3600) / 60);
+  const secs = Math.floor(seconds % 60);
+
+  let formattedTime: string;
+
+  if (seconds >= 3600) {
+    formattedTime = [
+      `${String(hrs).padStart(2, '0')}h`,
+      `${String(mins).padStart(2, '0')}m`,
+    ].filter(Boolean).join(' ');
+  } else {
+    formattedTime = [
+      `${String(mins).padStart(2, '0')}m`,
+      `${String(secs).padStart(2, '0')}s`,
+    ].filter(Boolean).join(' ');
+  }
+
+  return formattedTime;
+}
+
 export function getYearFromDate(dateString: string | null): string {
   if (!dateString) return "Unknown";
 

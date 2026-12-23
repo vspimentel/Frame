@@ -113,8 +113,8 @@ export function GameTrackingModal({ game, open, onOpenChange, onClose }: { game:
                                 <InputGroupInput
                                     placeholder="Game code (e.g., CUSA12345)"
                                     className="min-w-0 md:text-xs text-white/75 placeholder:text-white/35"
-                                    value={title}
-                                    onChange={(e) => setTitle(e.target.value)}
+                                    value={target}
+                                    onChange={(e) => setTarget(e.target.value)}
                                 />
                             </InputGroup>
                         </Field>

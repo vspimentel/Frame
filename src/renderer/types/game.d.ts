@@ -5,6 +5,7 @@ export type Game = {
     sources: string | null;
     filesize: number | null;
     lastPlayed: string | null;
+    playtime: number | null;
     rating: number | null;
     platform: string | null;
     target: string | null;

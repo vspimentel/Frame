@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CalendarDays, ChevronRight, Clock3, Film, FolderOpen, Layers3, Link2, LoaderCircle, LucideIcon, Save, SearchX, Tv } from "lucide-react";
+import { ArrowLeft, ChevronRight, Film, FolderOpen, Layers3, Link2, LoaderCircle, LucideIcon, Save, SearchX, Tv } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { Checkbox } from "#components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "#components/ui/dialog";

@@ -614,7 +614,6 @@ const SettingsModal = ({ open, tab, onOpenChange, onClose }: { open: boolean; ta
                                             <Field>
                                                 <FieldLabel>
                                                     TV shows folder
-                                                    <span className="ml-1 text-red-500">*</span>
                                                 </FieldLabel>
                                                 <InputGroup className="h-9 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-cyan-100/25 focus-within:ring-0">
                                                     <InputGroupAddon align="inline-start" className="pl-3 pr-1 text-white/35">

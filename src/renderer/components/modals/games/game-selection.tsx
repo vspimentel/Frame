@@ -126,7 +126,7 @@ const GameSelectionModal = ({ open, onOpenChange, game, onClose }: { open: boole
                     )}
                 </div>
                 <div className="border-t border-white/10 px-6 py-3 text-center text-[11px] text-white/30">
-                    Choose a result to update this movie's match
+                    Choose a result to update this game's match
                 </div>
             </DialogContent>
         </Dialog>

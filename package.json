@@ -1,8 +1,8 @@
 {
-  "name": "media-manager",
-  "productName": "Media Manager",
+  "name": "frame",
+  "productName": "Frame",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "commonjs",
   "author": "HiroYuno",
   "main": "dist/main/main.js",

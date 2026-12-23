@@ -4,10 +4,7 @@ export type ActivityKind =
     | "movie-watched"
     | "episodes-watched"
     | "series-completed"
-    | "game-installed"
-    | "game-uninstalled"
     | "game-session"
-    | "game-finished"
     | "game-completed";
 
 export type ActivityEpisode = {

@@ -1,6 +1,6 @@
 {
-  "appId": "com.media-manager.app",
-  "productName": "Media Manager",
+  "appId": "com.frame.app",
+  "productName": "Frame",
   "directories": {
     "output": "releases"
   },

@@ -21,7 +21,12 @@ export type TrackingGame = {
     trackingTarget: string | null;
 };
 
-export type TrackingProcess = { path: string; title: string };
+type TrackingProcess = {
+    name: string;
+    path: string;
+    title: string;
+    pid: number;
+};
 
 export type TrackingSettings = {
     ps3Address?: string;

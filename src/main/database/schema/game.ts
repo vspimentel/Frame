@@ -7,6 +7,7 @@ export const Game = sqliteTable("games", {
     sources: text("sources").default("[]"),
     filesize: integer("filesize"),
     lastPlayed: text("last_played"),
+    playtime: integer("playtime").default(0),
     rating: real("rating").default(0),
     platform: text("platform"),
     target: text("target"),

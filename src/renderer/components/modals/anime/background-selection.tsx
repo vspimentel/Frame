@@ -132,7 +132,7 @@ const AnimeBackgroundSelectionModal = ({ open, onOpenChange, anime, onClose }: {
                                     No backgrounds available
                                 </p>
                                 <p className="mt-1 text-xs text-white/30">
-                                    TMDB has no backdrop images for this movie.
+                                    TMDB has no backdrop images for this anime.
                                 </p>
                             </div>
                         ) : (

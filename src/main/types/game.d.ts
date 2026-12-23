@@ -15,8 +15,7 @@ export type GameDetails = {
     myReviews: Review[];
     files: GameFile[];
     timeToBeat?: IGDBTimeToBeat;
-    playtime?: number;
-    ratings?: Pick<IGDBExtras, "rating" | "rating_count" | "aggregated_rating" | "aggregated_rating_count" | "total_rating" | "total_rating_count">;
+    ratings?: IGDBExtras;
     gallery?: IGDBImage[];
     similar?: IGDBGameResult[];
 }

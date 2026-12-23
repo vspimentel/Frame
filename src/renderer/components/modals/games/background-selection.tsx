@@ -124,7 +124,7 @@ const GameBackgroundSelectionModal = ({ open, onOpenChange, game, onClose }: { o
                                     No backgrounds available
                                 </p>
                                 <p className="mt-1 text-xs text-white/30">
-                                    TMDB has no backdrop images for this movie.
+                                    SteamGrid has no heroes for this game.
                                 </p>
                             </div>
                         ) : (
@@ -209,7 +209,7 @@ const GameBackgroundSelectionModal = ({ open, onOpenChange, game, onClose }: { o
                 <DialogFooter className="flex items-center justify-between gap-4 border-t border-white/10 px-6 py-3">
                     <div className="flex items-center gap-2 text-[11px] text-white/35">
                         <span className="size-1.5 rounded-full bg-cyan-200/70" />
-                        Wide images for the movie hero
+                        Wide images for the game hero
                     </div>
                     <div className="flex gap-2">
                         <input

@@ -79,7 +79,7 @@ const ManualGameAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpen
                             Search for the title, and select its folder if available.
                         </DialogDescription>
                         <InputGroup className="mt-4 h-11 rounded-xl border border-white/10 bg-white/4 px-2 text-sm text-white/60">
-                            <InputGroupInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search movie titles..." />
+                            <InputGroupInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search game titles..." />
                             <InputGroupAddon>
                                 <Search size={16} />
                             </InputGroupAddon>
@@ -91,7 +91,7 @@ const ManualGameAdditionModal = ({ open, onOpenChange }: { open: boolean; onOpen
                         </InputGroup>
                         <Field className="mt-3">
                             <FieldLabel>
-                                Movie folder
+                                Game folder
                             </FieldLabel>
                             <InputGroup className="h-10 rounded-xl border border-white/10 bg-white/4 px-2 text-sm text-white/60">
                                 <InputGroupAddon>

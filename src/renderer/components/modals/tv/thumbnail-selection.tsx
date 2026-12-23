@@ -5,7 +5,7 @@ import { Button } from "#components/ui/button";
 import useDebounce from "#hooks/common/useDebounce";
 import { formatMinutes, formatSeconds, showToast } from "#utils/common";
 import SliderInput from "#components/ui/slider-input";
-import { Episode, MediaListed } from "#types/common";
+import { Episode } from "#types/common";
 import { useGetFramePreview } from "#hooks/services/tv/useGetFramePreview";
 import { useSaveThumbnail } from "#hooks/actions/tv/useSaveThumbnail";
 import { useSelectLocalThumbnail } from "#hooks/actions/tv/useSelectLocalThumbnail";

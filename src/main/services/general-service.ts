@@ -15,6 +15,5 @@ export async function getMediaCounts(): Promise<MediaCounts> {
         tvShows: tvShows,
         anime: anime,
         games: games,
-        galleries: 0
     };
 }

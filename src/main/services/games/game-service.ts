@@ -32,22 +32,12 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
     let game = getGame(eq(Game.id, id));
 
     if (!game) return undefined;
-    if (game.root && game.folder && !game.target) {
-        try {
-            game = getGame(eq(Game.id, id)) ?? game;
-        } catch (error) {
-            console.warn("Could not detect game files:", error);
-        }
-    }
 
     const myReviews = getReviewsForMedia(id, game.igdbId || game.id);
-    const sessions = getActivities(and(eq(Activity.mediaId, id), eq(Activity.category, "game"), eq(Activity.kind, "game-session")));
-    const playtime = sessions.reduce((total, session) => total + (session.duration ?? 0), 0);
 
     if (!game.igdbId) return {
         game,
         myReviews,
-        playtime,
         files: [],
     }
 
@@ -71,7 +61,6 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
         files: [],
         myReviews: myReviews,
         timeToBeat: timeToBeat,
-        playtime,
         ratings: igdbExtras ? {
             rating: igdbExtras.rating, rating_count: igdbExtras.rating_count,
             aggregated_rating: igdbExtras.aggregated_rating, aggregated_rating_count: igdbExtras.aggregated_rating_count,

@@ -52,7 +52,6 @@ export type MediaCounts = {
     tvShows: number;
     anime: number;
     games: number;
-    galleries: number;
 }
 
 type Resolution = {

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { CalendarDays, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
+import { CalendarDays, Clock, Pencil, Plus, Search, Star, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import type { DateRange } from "react-day-picker";
 import { Button } from "#components/ui/button";
@@ -11,7 +11,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "#components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "#components/ui/select";
 import { Activity, ActivityEpisode, ActivityFilters, Review } from "#types/history";
 import { activityIcon, activityLabel, activityTone, categoryLabel, createDescription, dateHeading } from "#utils/history";
-import { formatTime, showToast } from "#utils/common";
+import { formatDuration, formatTime, showToast } from "#utils/common";
 import { useGetActivities } from "#hooks/services/activity/useGetActivities";
 import PosterFallback from "#components/fallbacks/poster-fallback";
 import { useAppContext } from "#hooks/common/usePageContext";
@@ -137,9 +137,9 @@ function ActivityCard({ activity, onManageReview, onDeleteActivity }: { activity
                     </ol>
                 )}
                 {activity.duration &&
-                    <p className="mt-1.5 text-xs text-white/50">
-                        Session duration <span className="text-white/75">{activity.duration}</span>
-                    </p>
+                    <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-white/75">
+                        <Clock size={12} /> Duration: <span className="text-white">{formatDuration(activity.duration)}</span>
+                    </div>
                 }
                 {activity.review && (
                     <div className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-amber-100/80">

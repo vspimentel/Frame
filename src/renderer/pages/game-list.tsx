@@ -117,15 +117,15 @@ const GameListPage = () => {
 
         if (preferences.yearRange[0] !== MIN_YEAR || preferences.yearRange[1] !== MAX_YEAR) {
             const [startYear, endYear] = preferences.yearRange;
-            filtered = filtered.filter((movie) => {
-                const releaseYear = movie.releaseDate ? new Date(movie.releaseDate).getFullYear() : null;
+            filtered = filtered.filter((game) => {
+                const releaseYear = game.releaseDate ? new Date(game.releaseDate).getFullYear() : null;
                 return releaseYear !== null && !Number.isNaN(releaseYear) && releaseYear >= startYear && releaseYear <= endYear;
             });
         }
 
         if (preferences.genre) {
-            filtered = filtered.filter((movie) => {
-                const genres = JSON.parse(movie.genres ?? "[]") as Genre[];
+            filtered = filtered.filter((game) => {
+                const genres = JSON.parse(game.genres ?? "[]") as Genre[];
                 return genres.some((g) => g.name === preferences.genre);
             });
         }
@@ -168,13 +168,13 @@ const GameListPage = () => {
         if (result.isError) {
             showToast({
                 title: "Could not update the library",
-                message: "Something went wrong while updating your movie library.",
+                message: "Something went wrong while updating your games library.",
                 type: "error"
             });
         } else {
             showToast({
-                title: "Movie library updated",
-                message: "Your movie library has been successfully updated.",
+                title: "Game library updated",
+                message: "Your game library has been successfully updated.",
                 type: "success"
             });
         }
@@ -200,8 +200,8 @@ const GameListPage = () => {
                     <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/8 px-5 py-5 md:px-7 md:py-6">
                         <div>
                             <div className="mb-1 text-[10px] font-medium uppercase tracking-[0.22em] text-cyan-100/55">Your collection</div>
-                            <h1 className="text-2xl font-light tracking-tight md:text-3xl">All movies</h1>
-                            <p className="mt-1.5 text-xs text-white/40">Detailed information about your movie library</p>
+                            <h1 className="text-2xl font-light tracking-tight md:text-3xl">All games</h1>
+                            <p className="mt-1.5 text-xs text-white/40">Detailed information about your game library</p>
                         </div>
                         <div className="flex items-center gap-2">
                             <InputGroup className="flex h-10 w-36 rounded-xl border-white/10 bg-white/4 shadow-none focus-within:border-white/20 focus-within:ring-0 sm:w-64">
@@ -391,7 +391,7 @@ const GameListPage = () => {
                                     )
                                 )}
                                 {error && (
-                                    <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-white/10 bg-white/4 p-6 text-center text-sm text-white/50">Your movie library could not be loaded.</div>
+                                    <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-white/10 bg-white/4 p-6 text-center text-sm text-white/50">Your games library could not be loaded.</div>
                                 )}
                             </div>
                         </div>
