@@ -9,7 +9,7 @@ import { getActivities, updateActivity } from "../database/services/activity-db-
 import { saveGameUnlisted } from "../database/services/game-unlisted-db-service";
 import { updateReview } from "../database/services/review-db-service";
 import fs from "node:fs/promises";
-import { createReadStream, createWriteStream, rmSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, rmSync } from "node:fs";
 import { hasBackup } from "./sources";
 import { ensureDirectory, getImage, pathToCacheURL } from "../utils/common";
 import { IMAGE_EXTENSIONS } from "../utils/constants";
@@ -17,6 +17,79 @@ import { cacheRoot } from "../services/cache-service";
 import { pipeline } from "node:stream/promises";
 import { randomUUID } from "node:crypto";
 import { Transform } from "node:stream";
+import { spawn } from "node:child_process";
+import { shell } from "electron";
+import { getConfig } from "../services/config-service";
+
+export async function changeGameData(gameId: number, values: string): Promise<ResultResponse> {
+    const parsedValues = JSON.parse(values) as Partial<Game>;
+    const game = getGame(eq(Game.id, gameId));
+
+    if (!game) return { success: false, message: "Game not found" };
+
+    try {
+        if (parsedValues.platform && !["PC", "PS1", "PS2", "PS3", "PS4"].includes(parsedValues.platform)) throw new Error("Invalid platform.");
+
+        const changes = {
+            ...(parsedValues.platform ? { platform: parsedValues.platform } : {}),
+            ...(parsedValues.trackingTitle ? { trackingTitle: parsedValues.trackingTitle } : {}),
+            ...(parsedValues.trackingTarget ? { trackingTarget: parsedValues.trackingTarget } : {}),
+        };
+
+        updateGame(game.id, changes)
+
+        return { success: true, message: "Game setup saved." };
+    } catch (error) {
+        return { success: false, message: error instanceof Error ? error.message : "Could not update game." };
+    }
+}
+
+function launchExe(exePath: string, args: string[] = []): Promise<ResultResponse> {
+    return new Promise((resolve) => {
+        if (!existsSync(exePath)) {
+            return resolve({ success: false, message: "Executable not found" });
+        }
+
+        const child = spawn(exePath, args, {
+            cwd: path.dirname(exePath),
+            detached: true,
+            stdio: 'ignore'
+        })
+
+        child.once('spawn', () => {
+            child.unref()
+            resolve({ success: true })
+        })
+
+        child.once('error', async (err: NodeJS.ErrnoException) => {
+            if (err.code === 'EACCES' && args.length === 0) {
+                const error = await shell.openPath(exePath)
+                return resolve(error ? { success: false, message: "Failed to launch executable" } : { success: true })
+            }
+            resolve({ success: false, message: err.message || "Failed to launch executable" })
+        })
+    })
+}
+
+
+export async function launchGame(gameId: number): Promise<ResultResponse> {
+    const game = getGame(eq(Game.id, gameId));
+
+    if (!game) return { success: false, message: "Game not found" };
+
+    if (!game.trackingTarget || !game.platform) return { success: false, message: "Game information is missing." };
+
+    if (game.platform === "PC") {
+        await launchExe(game.trackingTarget);
+    } else if (game.platform === "PS2") {
+        if (!existsSync(game.trackingTarget)) return { success: false, message: "PS2 executable not found." };
+        const emuPath = getConfig().gamePreferences?.ps2EmuPath
+        if (!emuPath) return { success: false, message: "PS2 emulator path is not set." };
+        await launchExe(emuPath, ['-batch', '-fullscreen', '--', game.trackingTarget]);
+    }
+
+    return { success: true };
+}
 
 export async function addGameFolder(gameId: number, folderPath: string): Promise<ResultResponse> {
     const folder = path.basename(folderPath);

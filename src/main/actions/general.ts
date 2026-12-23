@@ -4,7 +4,7 @@ import { getConfig } from "../services/config-service";
 import { ResultResponse, UsbDrive } from "../types/common";
 import { app, BrowserWindow, dialog, shell, webUtils } from "electron";
 import { VIDEO_EXTENSIONS } from "../utils/constants";
-import * as drivelist from 'drivelist';
+import { execFile } from "node:child_process";
 
 const knownRoots: Record<string, string> = {
     "appData": path.join(app.getPath("userData")),
@@ -116,14 +116,38 @@ export async function selectDirectory(parent: BrowserWindow, validateFor?: strin
     return result.canceled || !validated ? "" : result.filePaths[0];
 }
 
-export async function listUsbDrives(): Promise<UsbDrive[]> {
-    const drives = await drivelist.list();
+const SCRIPT = `
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$usb = @(Get-Disk | Where-Object BusType -eq 'USB' | Get-Partition | Get-Volume)
+$removable = @(Get-Volume | Where-Object DriveType -eq 'Removable')
+$drives = @($usb + $removable) | Where-Object { $_.DriveLetter } | Sort-Object DriveLetter -Unique |
+    ForEach-Object {
+        [pscustomobject]@{
+            path = "$($_.DriveLetter):\\"
+            label = [string]$_.FileSystemLabel
+            size = [int64]$_.Size
+            fileSystem = [string]$_.FileSystem
+        }
+    }
+ConvertTo-Json -InputObject @($drives) -Compress`;
 
-    return drives
-        .filter((drive) => (drive.isUSB || drive.isUAS || drive.isRemovable) && !drive.isSystem && !drive.isVirtual)
-        .flatMap((drive) => drive.mountpoints.map((mount) => ({
-            path: /^[a-z]:$/i.test(mount.path) ? `${mount.path}\\` : mount.path,
-            label: mount.label || drive.description,
-            size: drive.size
-        })));
+export function listUsbDrives(): Promise<UsbDrive[]> {
+    if (process.platform !== "win32") return Promise.resolve([]);
+
+    return new Promise((resolve, reject) => {
+        execFile(
+            "powershell.exe",
+            ["-NoProfile", "-NonInteractive", "-Command", SCRIPT],
+            { windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024 },
+            (error, stdout) => {
+                if (error) return reject(error);
+                try {
+                    const parsed = JSON.parse(stdout.trim() || "[]");
+                    resolve(Array.isArray(parsed) ? parsed : [parsed]);
+                } catch {
+                    reject(new Error("Could not read the list of USB drives."));
+                }
+            }
+        );
+    });
 }

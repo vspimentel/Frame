@@ -16,6 +16,7 @@ import TvDetailsPage from "#pages/tv-details";
 import GameListPage from "#pages/game-list";
 import GameDetailsPage from "#pages/game-details";
 import { ExtractionCenter } from "#components/layout/extraction-center";
+import TrackingCenter from "#components/layout/tracking-center";
 
 
 const App = () => {
@@ -54,6 +55,7 @@ const App = () => {
                     </div>
                 </div>
                 <ExtractionCenter />
+                <TrackingCenter />
                 <Toaster />
                 {showHistoryModal && (
                     <HistoryModal

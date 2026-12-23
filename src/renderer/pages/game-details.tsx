@@ -9,7 +9,7 @@ import { useAskAlert } from "#hooks/common/useAskAlert";
 import DOMPurify from "dompurify";
 import { useDeleteLocalReview } from "#hooks/actions/history/useDeleteLocalReview";
 import { useScrollToTop } from "#hooks/common/useScrollToTop";
-import { ArrowLeft, ArrowUp, BuildingComplex, CalendarDays, ExternalLink, File, FilePlus2, FileText, Film, FolderOpen, Gamepad2, Image, Images, Link2, LoaderCircle, Pencil, Play, Star, Trash2, Clock, History, Timer, ChartNoAxesColumn, MessageSquare, Box, Monitor, HardDrive, RefreshCcw, Command } from "lucide-react";
+import { ArrowLeft, ArrowUp, BuildingComplex, CalendarDays, ExternalLink, File, FilePlus2, FileText, Film, FolderOpen, Gamepad2, Image, Images, Link2, LoaderCircle, Pencil, Play, Star, Trash2, Clock, History, Timer, ChartNoAxesColumn, MessageSquare, Box, Monitor, HardDrive, RefreshCcw, Command, Network, Disc } from "lucide-react";
 import { Button } from "#components/ui/button";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from "#components/ui/context-menu";
 import PosterFallback from "#components/fallbacks/poster-fallback";
@@ -30,6 +30,15 @@ import { getActions, getGameFileKind } from "#utils/game-file";
 import { GameArchive, GameArchivePasswordRequest } from "#types/game";
 import { useQueryClient } from "@tanstack/react-query";
 import { copyAndWait, extractAndWait } from "#utils/archive";
+import { GameTrackingModal } from "#components/modals/games/game-tracking";
+
+function formatGameMinutes(minutes: number | null | undefined): string {
+    if (minutes == null || !Number.isFinite(minutes)) return "Unknown";
+    const rounded = Math.max(0, Math.floor(minutes));
+    const hours = Math.floor(rounded / 60);
+    const rest = rounded % 60;
+    return hours ? `${hours} h${rest ? ` ${rest} m` : ""}` : `${rest} m`;
+}
 
 export default function GameDetailsPage() {
     const { config } = useAppContext();
@@ -41,6 +50,7 @@ export default function GameDetailsPage() {
     const { data: gameDetails, isLoading, error } = useGetGameDetails(gameId ? parseInt(gameId) : 0);
 
     const game = gameDetails?.game;
+    const [openGameSetup, setOpenGameSetup] = useState(false);
 
     const { genres, developers, torrents, links } = useMemo(() => {
         const genres = safeParse<Genre[]>(game?.genres, []);
@@ -54,16 +64,35 @@ export default function GameDetailsPage() {
     }, [game]);
 
     const [playingGame, setPlayingGame] = useState<boolean>(false);
+    const [launchingGame, setLaunchingGame] = useState<boolean>(false);
 
     const [shouldPlay, setShouldPlay] = useState<boolean>(searchParams.get("play") === "true");
 
     const handleLaunchGame = async () => {
-        if (!game || playingGame) return;
+        if (!game || !game.platform || !game.trackingTarget || playingGame) return;
+
+        setLaunchingGame(true);
+
+        try {
+            const result = await window.electron.launchGame(game.id);
+
+            if (!result.success) throw new Error(result.message || "Could not launch game.");
+
+            setLaunchingGame(false);
+        } catch (error) {
+            setLaunchingGame(false);
+            showToast({
+                title: "Error launching game",
+                message: error instanceof Error ? error.message : "An unexpected error occurred",
+                type: "error",
+            });
+        }
     };
 
     useEffect(() => {
         if (!shouldPlay || !game) return;
         setShouldPlay(false);
+        if (game.platform && game.trackingTarget) handleLaunchGame();
     }, [shouldPlay, game]);
 
     const handleOpenFolder = async () => {
@@ -195,7 +224,6 @@ export default function GameDetailsPage() {
     };
 
     const extractArchive = async (archive: string, password?: string): Promise<void> => {
-        console.log(archive)
         if (!game || !game.folder || !game.root) return;
         try {
             const result = await window.electron.extractGameArchive(Number(gameId), archive, "", password);
@@ -401,7 +429,6 @@ export default function GameDetailsPage() {
     };
 
     const scrollRef = useRef<HTMLDivElement>(null);
-    const fileListRef = useRef<HTMLElement>(null);
 
     useEffect(() => {
         scrollRef.current?.scrollTo({ top: 0, behavior: "auto" });
@@ -504,7 +531,7 @@ export default function GameDetailsPage() {
                                         <File size={14} /> {game.filesize ? `${prettyBytes(game.filesize)}` : "Unknown"}
                                     </span>
                                     <span className="flex items-center gap-1.5">
-                                        <Gamepad2 size={14} /> {game.platform || "PC"}
+                                        <Gamepad2 size={14} /> {game.platform || "Unknown"}
                                     </span>
                                     <span className="flex items-center gap-1.5">
                                         <BuildingComplex size={14} /> {developers.length ? developers.join(", ") : "Unknown"}
@@ -514,14 +541,18 @@ export default function GameDetailsPage() {
                                 <div className="mt-7 flex flex-wrap gap-3">
                                     <Button
                                         className={`h-11 gap-2 rounded-xl px-5 text-zinc-950 cursor-pointer bg-cyan-100 hover:bg-cyan-50 hover:text-zinc-950`}
-                                        disabled={!game.folder || !!playingGame}
-                                    //onClick={handleStartGame}
+                                        disabled={!game.trackingTarget || playingGame || launchingGame || game.platform === "PS3" || game.platform === "PS4"}
+                                        onClick={handleLaunchGame}
                                     >
-                                        <Play size={16} fill="currentColor" /> {!game.folder
-                                            ? "No executable"
-                                            : playingGame
-                                                ? "Playing..."
-                                                : "Start game"
+                                        <Play size={16} fill="currentColor" /> {playingGame
+                                            ? "Playing..."
+                                            : launchingGame
+                                                ? "Launching..."
+                                                : (game.platform === "PS1" || game.platform === "PS2") && game.trackingTarget
+                                                    ? "Launch emulator"
+                                                    : game.platform === "PC" && game.trackingTarget
+                                                        ? "Launch game"
+                                                        : "No executable"
                                         }
                                     </Button>
                                     {game.folder ? (
@@ -578,7 +609,7 @@ export default function GameDetailsPage() {
                 </ContextMenuContent>
             </ContextMenu>
             <div className="grid items-stretch gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <section ref={fileListRef} className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6">
+                <section className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-linear-to-br from-white/4.5 to-black/20 p-5 shadow-xl md:p-6">
                     <div className="mb-4 flex items-center justify-between gap-3 border-b border-white/8 pb-4">
                         <div>
                             <h2 className="flex items-center gap-2 text-sm font-medium uppercase tracking-[.15em] text-white/70">
@@ -669,39 +700,139 @@ export default function GameDetailsPage() {
                     <h2 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
                         <Monitor size={14} className="text-cyan-100/70" /> Game setup
                     </h2>
-                    <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
-                                <FolderOpen size={15} />
-                            </span>
-                            <span className="min-w-0">
-                                <span className="block text-[9px] uppercase tracking-wider text-white/35">Games folder</span>
-                                <span className="mt-1 block truncate text-xs text-white/75" title={game.root || ""}>{game.root || "Not set"}</span>
-                            </span>
-                        </div>
-                    </div>
-                    <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
-                        <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
-                                <Box size={15} />
-                            </span>
-                            <span className="min-w-0">
-                                <span className="block text-[9px] uppercase tracking-wider text-white/35">Tracked target</span>
-                                <span className="mt-1 block truncate text-xs text-white/75" title={fileTarget?.path}>{fileTarget?.name || "No target selected"}</span>
-                            </span>
-                        </div>
-                    </div>
-                    <Button
-                        variant="ghost"
-                        onClick={() => {
-                            setCurrentArchive(null);
-                            setCurrentDirectory("");
-                            fileListRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-                        }}
-                        className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
-                    >
-                        <Box size={13} />Choose target from file list
-                    </Button>
+                    {(!game.platform || game.platform.toLowerCase() === "pc") && (
+                        <>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <FolderOpen size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">Games folder</span>
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={config.gamePreferences?.installedGamesFolder || "Not set"}>
+                                            {config.gamePreferences?.installedGamesFolder || "Not set"}
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <Box size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">{game.trackingTitle || "Executable"}</span>
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={game.trackingTarget || "Not set"}>
+                                            {game.trackingTarget || "Not set"}
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                onClick={() => setOpenGameSetup(true)}
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                            >
+                                <Box size={13} />Choose game executable
+                            </Button>
+                        </>
+                    )}
+                    {(game.platform?.toLowerCase() === "ps4" || game.platform?.toLowerCase() === "ps3") && (
+                        <>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <Network size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">Console IP address</span>
+                                        <span
+                                            className="mt-1 block truncate text-xs text-white/75"
+                                            title={game.platform?.toLowerCase() === "ps4"
+                                                ? config.gamePreferences?.ps4Address || "Not set"
+                                                : game.platform?.toLowerCase() === "ps3"
+                                                    ? config.gamePreferences.ps3Address || "Not set"
+                                                    : ""
+                                            }
+                                        >
+                                            {game.platform?.toLowerCase() === "ps4"
+                                                ? config.gamePreferences?.ps4Address || "Not set"
+                                                : game.platform?.toLowerCase() === "ps3"
+                                                    ? config.gamePreferences?.ps3Address || "Not set"
+                                                    : ""
+                                            }
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <Gamepad2 size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">{game.trackingTitle || "Game title and code"}</span>
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={game.trackingTarget || "Not set"}>
+                                            {game.trackingTarget || "Not set"}
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                onClick={() => setOpenGameSetup(true)}
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                            >
+                                <Gamepad2 size={13} />Change game's name and code
+                            </Button>
+                        </>
+                    )}
+                    {(game.platform?.toLowerCase() === "ps1" || game.platform?.toLowerCase() === "ps2") && (
+                        <>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <Gamepad2 size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">Emulator path</span>
+                                        <span
+                                            className="mt-1 block truncate text-xs text-white/75"
+                                            title={game.platform?.toLowerCase() === "ps2"
+                                                ? config.gamePreferences?.ps2EmuPath || "Not set"
+                                                : ""
+                                            }
+                                        >
+                                            {game.platform?.toLowerCase() === "ps2"
+                                                ? config.gamePreferences?.ps2EmuPath || "Not set"
+                                                : ""
+                                            }
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="mb-2 rounded-xl border border-white/8 bg-white/3 p-3">
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-cyan-100/10 bg-cyan-100/5 text-cyan-100/65">
+                                        <Disc size={15} />
+                                    </span>
+                                    <span className="min-w-0">
+                                        <span className="block text-[9px] uppercase tracking-wider text-white/35">{game.trackingTitle || "Game's ISO/ROM"}</span>
+                                        <span className="mt-1 block truncate text-xs text-white/75" title={game.trackingTarget || "Not set"}>
+                                            {game.trackingTarget || "Not set"}
+                                        </span>
+                                    </span>
+                                </div>
+                            </div>
+                            <Button
+                                variant="ghost"
+                                onClick={() => setOpenGameSetup(true)}
+                                className="h-8 w-full justify-center gap-1.5 rounded-lg border border-white/8 px-2 text-[11px] text-white/50"
+                            >
+                                <Disc size={13} /> Select game's ISO/ROM
+                            </Button>
+                        </>
+                    )}
                     <div className="mt-4">
                         <div className="mt-4 border-t border-white/8 pt-3">
                             <h2 className="mb-3 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/55">
@@ -769,11 +900,11 @@ export default function GameDetailsPage() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                     {[
-                        [Clock, "Main story", "18 h", "Community estimate"],
-                        [Timer, "Main + extras", "26 h", "Community estimate"],
-                        [ChartNoAxesColumn, "Completionist", "42 h", "Community estimate"],
-                        [Gamepad2, "Your playtime", "12 h 35 m", "Total played"],
-                        [History, "Last played", "May 12, 2024", "Latest session"],
+                        [Clock, "Main story", formatGameMinutes(gameDetails?.timeToBeat?.hastily == null ? null : gameDetails.timeToBeat.hastily / 60), "Community estimate"],
+                        [Timer, "Main + extras", formatGameMinutes(gameDetails?.timeToBeat?.normally == null ? null : gameDetails.timeToBeat.normally / 60), "Community estimate"],
+                        [ChartNoAxesColumn, "Completionist", formatGameMinutes(gameDetails?.timeToBeat?.completely == null ? null : gameDetails.timeToBeat.completely / 60), "Community estimate"],
+                        [Gamepad2, "Your playtime", formatGameMinutes(gameDetails?.playtime), "Total played"],
+                        [History, "Last played", game.lastPlayed ? formatDate(game.lastPlayed) : "Never", "Latest session"],
                     ].map(([Icon, label, value, detail], index) => {
                         const StatIcon = Icon as typeof Clock;
                         return <div key={label as string} className={`rounded-xl border p-3.5 ${index > 2 ? "border-cyan-100/15 bg-cyan-100/5" : "border-white/8 bg-white/3"}`}>
@@ -810,7 +941,7 @@ export default function GameDetailsPage() {
                                         <div className="flex shrink-0 items-center gap-1.5">
                                             {review.rating != null && (
                                                 <span className="rounded-lg border border-amber-100/15 bg-amber-100/10 px-2.5 py-1.5 text-xs font-medium tabular-nums text-amber-50">
-                                                    ★ {calculateRating(review.rating, config?.moviePreferences.ratingSystem || "over5")}
+                                                    ★ {calculateRating(review.rating, config?.gamePreferences.ratingSystem || "over5")}
                                                 </span>
                                             )}
                                             <Button
@@ -851,21 +982,29 @@ export default function GameDetailsPage() {
                 <section className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-black/20 p-5 md:p-7">
                     <div className="mb-5">
                         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-[0.18em] text-white/40"><Star size={14} /> IGDB</div>
-                        <h2 className="mt-1 text-lg font-light text-white/85">Community ratings</h2>
+                        <h2 className="mt-1 text-lg font-light text-white/85">Community reviews</h2>
                     </div>
+                    {gameDetails?.ratings?.rating_count != null && (
+                        <div className="mb-3 rounded-xl border border-cyan-100/15 bg-cyan-100/5 p-4">
+                            <p className="text-[10px] uppercase tracking-wider text-white/45">IGDB community</p>
+                            <div className="mt-1 flex items-baseline justify-between gap-2">
+                                <span className="text-2xl font-light text-cyan-100/90">{gameDetails.ratings.rating == null ? "—" : Math.round(gameDetails.ratings.rating)}<span className="text-xs text-white/40"> / 100</span></span>
+                                <span className="text-xs text-white/50">{gameDetails.ratings.rating_count.toLocaleString()} user ratings</span>
+                            </div>
+                        </div>
+                    )}
                     <div className="flex flex-1 flex-col gap-2">
                         {[
-                            ["User rating", 86, "1,248 ratings"],
-                            ["Critic rating", 82, "42 reviews"],
-                            ["Total rating", 84, "1,290 ratings"],
+                            ["Critic rating", gameDetails?.ratings?.aggregated_rating, gameDetails?.ratings?.aggregated_rating_count],
+                            ["Total rating", gameDetails?.ratings?.total_rating, gameDetails?.ratings?.total_rating_count],
                         ].map(([label, score, count]) => (
                             <div key={label} className="flex-1 rounded-xl border border-white/8 bg-white/3 p-3">
                                 <div className="flex items-center justify-between gap-2">
                                     <span className="text-xs text-white/65">{label}</span>
-                                    <span className="text-sm font-medium tabular-nums text-cyan-100/85">{score}<span className="text-[10px] text-white/35"> / 100</span></span>
+                                    <span className="text-sm font-medium tabular-nums text-cyan-100/85">{score == null ? "—" : Math.round(Number(score))}{score != null && <span className="text-[10px] text-white/35"> / 100</span>}</span>
                                 </div>
-                                <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${score}%` }} /></div>
-                                <p className="mt-1.5 text-[10px] text-white/35">{count}</p>
+                                <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/8"><div className="h-full rounded-full bg-cyan-100/60" style={{ width: `${Math.max(0, Math.min(100, Number(score) || 0))}%` }} /></div>
+                                <p className="mt-1.5 text-[10px] text-white/35">{count == null ? "No ratings available" : `${Number(count).toLocaleString()} ratings`}</p>
                             </div>
                         ))}
                     </div>
@@ -977,6 +1116,14 @@ export default function GameDetailsPage() {
                     onOpenChange={setOpenPosterSelection}
                     game={game}
                     onClose={() => setOpenPosterSelection(false)}
+                />
+            )}
+            {openGameSetup && (
+                <GameTrackingModal
+                    game={game}
+                    open={openGameSetup}
+                    onOpenChange={setOpenGameSetup}
+                    onClose={() => setOpenGameSetup(false)}
                 />
             )}
             {openBackgroundSelection && (

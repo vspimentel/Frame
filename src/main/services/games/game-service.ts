@@ -5,7 +5,7 @@ import pLimit from "p-limit";
 import path from "node:path";
 import fsSync from "fs";
 import fs from "node:fs/promises";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { validators } from "../../actions/general";
 import { GameDetails, GameFile, GameFolder } from "../../types/game";
 import { IGDBExtras, IGDBGameDetails, IGDBTimeToBeat } from "../../types/igdb";
@@ -34,7 +34,6 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
     if (!game) return undefined;
     if (game.root && game.folder && !game.target) {
         try {
-            await readGameFiles(game);
             game = getGame(eq(Game.id, id)) ?? game;
         } catch (error) {
             console.warn("Could not detect game files:", error);
@@ -42,10 +41,13 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
     }
 
     const myReviews = getReviewsForMedia(id, game.igdbId || game.id);
+    const sessions = getActivities(and(eq(Activity.mediaId, id), eq(Activity.category, "game"), eq(Activity.kind, "game-session")));
+    const playtime = sessions.reduce((total, session) => total + (session.duration ?? 0), 0);
 
     if (!game.igdbId) return {
         game,
         myReviews,
+        playtime,
         files: [],
     }
 
@@ -53,7 +55,7 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
 
     const [igdbExtras, timeToBeat] = await Promise.all([
         (await readSafeCache<IGDBExtras>("game-extras", String(igdbId))) ?? await getGameExtras(igdbId),
-        (await readSafeCache<IGDBTimeToBeat>("game-time-to-beat", String(igdbId))) ?? await getGameTimeToBeat(igdbId),
+        (await readSafeCache<IGDBTimeToBeat>("game-time", String(igdbId))) ?? await getGameTimeToBeat(igdbId),
     ]);
 
     const recommendations = (igdbExtras?.similar_games?.slice(0, 10) ?? []).map((recommendation) => {
@@ -69,6 +71,12 @@ export async function getGameDetails(id: number): Promise<GameDetails | undefine
         files: [],
         myReviews: myReviews,
         timeToBeat: timeToBeat,
+        playtime,
+        ratings: igdbExtras ? {
+            rating: igdbExtras.rating, rating_count: igdbExtras.rating_count,
+            aggregated_rating: igdbExtras.aggregated_rating, aggregated_rating_count: igdbExtras.aggregated_rating_count,
+            total_rating: igdbExtras.total_rating, total_rating_count: igdbExtras.total_rating_count,
+        } : undefined,
         gallery: gallery,
         similar: recommendations,
     };
@@ -207,6 +215,7 @@ export async function formatGameInfo(gameInfo?: IGDBGameDetails): Promise<Partia
         backdropFilename: filteredArtworks && filteredArtworks.length > 0 ? `${filteredArtworks[0].image_id}.jpg` : undefined,
         genres: JSON.stringify(gameInfo?.genres || []),
         developers: JSON.stringify(developers || []),
+        trackingTitle: gameInfo?.name,
     };
 }
 
@@ -308,32 +317,45 @@ export async function readGameFiles(game: Game): Promise<void> {
             }
         }
     }
+
     await inspect(files);
     const installer = candidates.find((file) => /^(setup|install|installer)([_. -]|$)/i.test(file.name) && /\.(exe|msi)$/i.test(file.name))
         ?? candidates.find((file) => /\.pkg$/i.test(file.name));
+
     const disc = candidates.find((file) => /\.(iso|chd|cue)$/i.test(file.name));
+
     const archive = candidates.filter((file) => /\.(rar|zip|7z)$/i.test(file.name) || file.type === "Files group")
         .sort((a, b) => b.size - a.size)[0];
+
     const rootGameFiles = candidates.some((file) => path.dirname(file.path) === path.resolve(game.root!, game.folder!) &&
         /\.(exe|elf|self)$/i.test(file.name) && !/^(setup|install)/i.test(file.name));
+
     const rootFolder: GameFile | undefined = rootGameFiles ? {
         name: game.folder!, path: path.resolve(game.root!, game.folder!), extension: "", isDirectory: true, size: 0, type: "Directory"
     } : undefined;
+
     const target = installer ?? disc ?? folders[0] ?? rootFolder ?? archive;
     const hints = evidence.join("\n");
+
     const platform = /ps4|\bcusa\d{5}\b/i.test(hints) ? "PS4"
         : /ps3|\b(?:blus|bles|bcus|bces)\d{5}\b/i.test(hints) ? "PS3"
             : /ps2|\b(?:slus|sles|scus|sces)\d{5}\b/i.test(hints) ? "PS2"
                 : /ps1|\b(?:slps|scps)\d{5}\b/i.test(hints) ? "PS1" : "PC";
+
     let keepTarget = false;
+
     if (game.target) {
         try {
             const saved = JSON.parse(game.target) as GameFile;
             await fs.stat(saved.archivePath || saved.path);
             keepTarget = true;
-        } catch { /* Select a new target when the saved file is missing. */ }
+        } catch { }
     }
-    updateGame(game.id, { platform, ...(!keepTarget ? { target: target ? JSON.stringify(target) : null } : {}) });
+
+    updateGame(game.id, {
+        platform: platform || "PC",
+        ...(!keepTarget ? { target: target ? JSON.stringify(target) : null } : {})
+    });
 }
 
 export async function updateActivities(game: Game): Promise<void> {

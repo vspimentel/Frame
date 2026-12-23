@@ -30,9 +30,14 @@ import { searchSubtitles } from './services/open-subtitles-service';
 import { getGameDetails, getGameFiles, getGames } from './services/games/game-service';
 import { cancelExtraction, extractGameArchive, listGameArchive, stopAllExtractions } from './services/games/archive-service';
 import { getTrendingGames, searchGames } from './services/games/igdb-service';
-import { addGameFolder, addGameManually, cancelCopy, changeGame, changeGameImage, changeGameSteamGridId, removeGameEntry, selectLocalGameImage, setGameTarget, startCopyGameFile, stopAllCopies } from './actions/game';
+import { addGameFolder, addGameManually, cancelCopy, changeGame, changeGameData, changeGameImage, changeGameSteamGridId, launchGame, removeGameEntry, selectLocalGameImage, setGameTarget, startCopyGameFile, stopAllCopies } from './actions/game';
 import { getGamesImages, searchSteamGridGames } from './services/games/steamgrid-service';
 import { GameArchiveEvent } from './types/game';
+import { TrackingService } from './types/tracking';
+import { startTracking } from './services/games/tracking-service';
+
+let tracking: TrackingService | null = null;
+
 
 async function createWindow() {
   const win = new BrowserWindow({
@@ -124,7 +129,6 @@ async function createWindow() {
   ipcMainHandle("getFramePreview", async (args) => await getFramePreview(args.mediaId, args.type, args.seconds, args.episodeId));
 
   // Game services
-  ipcMainHandle("setGameTarget", async (args) => await setGameTarget(args.gameId, args.file));
   ipcMainHandle("getGames", async (args) => await getGames(args.update));
   ipcMainHandle("getGameDetails", async (args) => await getGameDetails(args.gameId));
   ipcMainHandle("searchGames", async (args) => await searchGames(args.query));
@@ -133,6 +137,7 @@ async function createWindow() {
   ipcMainHandle("getTrendingGames", async () => await getTrendingGames());
   ipcMainHandle("getGameFiles", async (args) => await getGameFiles(args.gameId, args.relativePath));
   ipcMainHandle("listGameArchive", async (args) => await listGameArchive(args.gameId, args.archive, args.password, args.innerPath));
+  ipcMainHandle('getTrackingSessions', () => tracking?.getSessions() ?? []);
 
   // Subtitles services
   ipcMainHandle("searchSubtitles", async (args) => await searchSubtitles(args.mediaId, args.type, args.language));
@@ -212,6 +217,9 @@ async function createWindow() {
   ipcMainHandle("extractGameArchive", async (args) => await extractGameArchive(args.gameId, args.archive, args.password, args.innerPath, sendArchiveEvent));
   ipcMainHandle("cancelExtraction", async (args) => await cancelExtraction(args.jobId));
   ipcMainHandle("cancelCopy", async (args) => await cancelCopy(args.jobId));
+  ipcMainHandle("setGameTarget", async (args) => await setGameTarget(args.gameId, args.file));
+  ipcMainHandle("changeGameData", async (args) => await changeGameData(args.gameId, args.values));
+  ipcMainHandle("launchGame", async (args) => await launchGame(args.gameId));
 
   // Subtitles actions
   ipcMainHandle("calculateHash", async (args) => await calculateHash(args.mediaId, args.type));
@@ -263,6 +271,13 @@ app.whenReady().then(async () => {
   await loadMapping().catch((err) => {
     console.error("Failed to load anime mapping:", err);
   });
+
+  tracking = startTracking({
+    stateFile: path.join(app.getPath('userData'), 'tracking-sessions.json'),
+    emit: (event) => { for (const win of BrowserWindow.getAllWindows()) ipcWebContentsSend('trackingEvent', win.webContents, event); },
+  });
+
+
   await createWindow();
 }).catch((err) => {
   console.error("Failed to create window:", err);
@@ -274,6 +289,7 @@ app.on("window-all-closed", () => {
 });
 
 app.on("before-quit", () => {
+  tracking?.stop();
   stopAllExtractions();
   stopAllCopies();
 });

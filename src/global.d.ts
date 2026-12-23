@@ -17,6 +17,7 @@ import type { GameArchiveActionResult, GameArchiveEvent, GameArchiveResult, Game
 import type { PlaybackResult } from "./main/types/playback";
 import type { Review } from "./main/types/review";
 import type { Game } from "#types/game";
+import type { TrackingEvent, TrackingSession } from "./main/types/tracking";
 
 declare module "*.css";
 
@@ -83,8 +84,8 @@ declare global {
     searchSteamGridGames: { query: string };
     getTrendingGames: void;
     getGameFiles: { gameId: number, relativePath?: string };
-    setGameTarget: { gameId: number; file: GameFile };
     listGameArchive: { gameId: number; archive: string; innerPath?: string; password?: string };
+    getTrackingSessions: void;
 
     // Options services
     isLoggedInToLetterboxd: void;
@@ -164,6 +165,9 @@ declare global {
     extractGameArchive: { gameId: number; archive: string; password?: string; innerPath?: string };
     cancelExtraction: { jobId: string };
     cancelCopy: { jobId: string };
+    setGameTarget: { gameId: number; file: GameFile };
+    changeGameData: { gameId: number; values: string };
+    launchGame: { gameId: number };
 
     // Subtitles actions
     calculateHash: { mediaId: number; type: string };
@@ -195,6 +199,7 @@ declare global {
 
     // Game events
     gameArchiveEvent: {}
+    trackingEvent: {}
   };
 
   type EventPayloadMapping = {
@@ -255,8 +260,8 @@ declare global {
     searchSteamGridGames: SteamGridResult[];
     getTrendingGames: IGDBGameResult[];
     getGameFiles: GameFile[];
-    setGameTarget: ResultResponse;
     listGameArchive: GameArchiveResult;
+    getTrackingSessions: TrackingSession[];
 
     // Options services
     isLoggedInToLetterboxd: string | null;
@@ -336,6 +341,9 @@ declare global {
     extractGameArchive: GameArchiveResult;
     cancelExtraction: ResultResponse;
     cancelCopy: ResultResponse;
+    setGameTarget: ResultResponse;
+    changeGameData: ResultResponse;
+    launchGame: ResultResponse;
 
     // Subtitles actions
     calculateHash: ResultResponse;
@@ -367,6 +375,7 @@ declare global {
 
     // Game events
     gameArchiveEvent: GameArchiveEvent;
+    trackingEvent: TrackingEvent;
   };
 
   interface ElectronApi {
@@ -427,9 +436,8 @@ declare global {
     searchSteamGridGames: (query: string) => Promise<SteamGridResult[]>;
     getTrendingGames: () => Promise<IGDBGameResult[]>;
     getGameFiles: (gameId: number, relativePath?: string) => Promise<GameFile[]>;
-    setGameTarget: (gameId: number, file: GameFile) => Promise<ResultResponse>;
     listGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => Promise<GameArchiveResult>;
-
+    getTrackingSessions: () => Promise<TrackingSession[]>;
 
     // Options services
     isLoggedInToLetterboxd: () => Promise<string | null>;
@@ -509,6 +517,9 @@ declare global {
     extractGameArchive: (gameId: number, archive: string, password?: string, innerPath?: string) => Promise<GameArchiveResult>;
     cancelExtraction: (jobId: string) => Promise<ResultResponse>;
     cancelCopy: (jobId: string) => Promise<ResultResponse>;
+    setGameTarget: (gameId: number, file: GameFile) => Promise<ResultResponse>;
+    changeGameData: (gameId: number, values: string) => Promise<ResultResponse>;
+    launchGame: (gameId: number) => Promise<ResultResponse>;
 
     // Subtitles actions
     calculateHash: (mediaId: number, type: string) => Promise<ResultResponse>;
@@ -540,7 +551,7 @@ declare global {
 
     // Game events
     gameArchiveEvent: (callback: (payload: GameArchiveEvent) => void) => UnsubscribeFunction;
-
+    trackingEvent: (callback: (payload: TrackingEvent) => void) => UnsubscribeFunction;
   }
 
   interface Window {

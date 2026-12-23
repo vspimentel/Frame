@@ -7,6 +7,8 @@ import { useAskAlert } from "#hooks/common/useAskAlert";
 import { useAppContext } from "#hooks/common/usePageContext";
 import { Game } from "#types/game";
 import { Genre } from "#types/movies";
+import pc from "../../../../assets/pc.svg";
+import ps from "../../../../assets/ps.svg";
 import { formatDate, getYearFromDate, showToast } from "#utils/common";
 import { MAX_RATING_VALUES } from "#utils/constants";
 import { calculateRating } from "#utils/details";
@@ -14,11 +16,13 @@ import { CalendarDays, File, FolderInput, FolderOpen, Gamepad2, Image, Play, Sta
 import prettyBytes from "pretty-bytes";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { GamePlatformModal } from "#components/modals/games/game-platform";
 
 const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; onChangeGame: (game: Game) => void; onChangePoster: (game: Game) => void; layout: string }) => {
     const { config } = useAppContext();
 
     const [openMenu, setOpenMenu] = useState(false);
+    const [openPlatform, setOpenPlatform] = useState(false);
 
     useEffect(() => {
         const handleScroll = () => setOpenMenu(false);
@@ -99,12 +103,13 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
 
 
     const { genres } = useMemo(() => {
-
         const genres: string[] = game?.genres ? JSON.parse(game.genres).map((genre: Genre) => genre.name) : [];
 
         return { genres };
     }, [game]);
 
+
+    const logos: Record<string, string> = { PC: pc, PS1: ps, PS2: ps, PS3: ps, PS4: ps };
 
     const ratingMax = MAX_RATING_VALUES[config?.moviePreferences.ratingSystem || "over5"];
 
@@ -122,12 +127,21 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                     }
                                     <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/65 via-transparent to-white/4 opacity-80" />
                                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-black/45 to-transparent" />
+                                    {game.platform && (
+                                        <span className="absolute bottom-2 right-2 z-10">
+
+                                            <span className="inline-flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-[10px] font-medium border-white/15 bg-black/60 text-white/90 backdrop-blur-md">
+                                                <img src={logos[game.platform.toUpperCase()] || pc} style={{ width: 13, height: 13 }} className="shrink-0 object-contain brightness-0 invert opacity-80" />{" "}
+                                                {game.platform.toUpperCase()}
+                                            </span>
+                                        </span>
+                                    )}
                                     {game.rating !== null && game.rating !== 0 && (
                                         <span className="absolute left-2 top-2 z-10 inline-flex h-6 items-center gap-1 rounded-md border border-amber-100/15 bg-black/55 px-1.5 text-[10px] font-medium tabular-nums text-amber-100/90 shadow-sm backdrop-blur-md">
                                             <Star size={11} fill="currentColor" />{calculateRating(game.rating, config?.gamePreferences.ratingSystem || "over5")}<span className="text-white/30">/{ratingMax}</span>
                                         </span>
                                     )}
-                                    {game.folder && (
+                                    {game.trackingTarget && (game.platform === "PS1" || game.platform === "PS2" || game.platform === "PC") && (
                                         <div
                                             onClick={(event) => {
                                                 event.preventDefault();
@@ -180,14 +194,14 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                             <CalendarDays size={14} /> {formatDate(game.releaseDate)}
                                         </span>
                                         <span className="flex items-center gap-1.5">
-                                            {/* <Languages size={14} />{movie?.originalLanguage && getLanguageName(movie.originalLanguage) || "Unknown"} */}
+                                            <Gamepad2 size={14} />{game.platform ? game.platform.toUpperCase() : "Unknown"}
                                         </span>
                                     </div>
                                     <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-white/35">
                                         {game.overview || "Synopsis not found for this game."}
                                     </p>
                                 </div>
-                                {game.folder &&
+                                {game.trackingTarget && (game.platform === "PS1" || game.platform === "PS2" || game.platform === "PC") &&
                                     <button className="flex size-10 cursor-pointer shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
                                         onClick={(event) => {
                                             event.preventDefault();
@@ -225,7 +239,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                                     )}
                                                 </div>
                                             </div>
-                                            {game.folder &&
+                                            {game.trackingTarget && (game.platform === "PS1" || game.platform === "PS2" || game.platform === "PC") &&
                                                 <button
                                                     className="flex cursor-pointer size-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/65 transition hover:brightness-110 hover:border-cyan-100/25 hover:bg-cyan-100/10 hover:text-cyan-50"
                                                     onClick={handlePlayGame}
@@ -241,7 +255,7 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                                             {[
                                                 ["Filesize", game.filesize ? prettyBytes(game.filesize) : "No files"],
                                                 ["Release date", formatDate(game.releaseDate)],
-                                                // ["Language", movie?.originalLanguage && getLanguageName(movie.originalLanguage) || "Unknown"],
+                                                ["Platform", game.platform ? game.platform.toUpperCase() : "Unknown"],
                                                 ["Genre", genres.slice(0, 2).join(", ") || "Unknown"],
                                             ].map(([label, value]) => (
                                                 <div key={label} className="rounded-xl border border-white/6 bg-black/15 px-3 py-2.5">
@@ -280,6 +294,12 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                     </ContextMenuItem>
                     <ContextMenuItem
                         className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
+                        onClick={() => setOpenPlatform(true)}
+                    >
+                        <Gamepad2 size={14} /> Change platform
+                    </ContextMenuItem>
+                    <ContextMenuItem
+                        className="rounded-lg px-2 py-1 text-sm font-light data-highlighted:bg-white/10 data-highlighted:text-white"
                         onClick={() => { onChangePoster(game); }}
                     >
                         <Image size={14} /> Change game poster
@@ -293,6 +313,14 @@ const GameCard = ({ game, onChangeGame, onChangePoster, layout }: { game: Game; 
                     </ContextMenuItem>
                 </ContextMenuContent>
             </ContextMenu>
+            {openPlatform && (
+                <GamePlatformModal
+                    game={game}
+                    open={openPlatform}
+                    onOpenChange={setOpenPlatform}
+                    onClose={() => setOpenPlatform(false)}
+                />
+            )}
             {deleteAlertProps.open && (
                 <ConfirmationAlert
                     open={deleteAlertProps.open}

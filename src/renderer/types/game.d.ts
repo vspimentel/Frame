@@ -8,6 +8,8 @@ export type Game = {
     rating: number | null;
     platform: string | null;
     target: string | null;
+    trackingTitle: string | null;
+    trackingTarget: string | null;
     igdbId: number | null;
     steamId: number | null;
     steamGridId: number | null;

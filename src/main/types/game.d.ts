@@ -1,6 +1,6 @@
 import { Game } from "#types/game";
 import { Review } from "#types/history";
-import { IGDBGameResult, IGDBImage, IGDBTimeToBeat } from "./igdb";
+import { IGDBExtras, IGDBGameResult, IGDBImage, IGDBTimeToBeat } from "./igdb";
 
 export type GameFolder = {
     path: string;
@@ -15,6 +15,8 @@ export type GameDetails = {
     myReviews: Review[];
     files: GameFile[];
     timeToBeat?: IGDBTimeToBeat;
+    playtime?: number;
+    ratings?: Pick<IGDBExtras, "rating" | "rating_count" | "aggregated_rating" | "aggregated_rating_count" | "total_rating" | "total_rating_count">;
     gallery?: IGDBImage[];
     similar?: IGDBGameResult[];
 }

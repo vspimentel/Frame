@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import { PlaybackResult } from "../main/types/common";
-import { GameArchiveEvent } from "../main/types/game";
+import { GameArchiveEvent, GameFile } from "../main/types/game";
+import { TrackingEvent } from "../main/types/tracking";
 
 contextBridge.exposeInMainWorld("electron", {
   // Window actions
@@ -60,8 +61,8 @@ contextBridge.exposeInMainWorld("electron", {
   searchSteamGridGames: (query: string) => ipcInvoke("searchSteamGridGames", { query }),
   getTrendingGames: () => ipcInvoke("getTrendingGames"),
   getGameFiles: (gameId: number, relativePath?: string) => ipcInvoke("getGameFiles", { gameId, relativePath }),
-  setGameTarget: (gameId: number, file: import("../main/types/game").GameFile) => ipcInvoke("setGameTarget", { gameId, file }),
   listGameArchive: (gameId: number, archive: string, innerPath?: string, password?: string) => ipcInvoke("listGameArchive", { gameId, archive, password, innerPath }),
+  getTrackingSessions: () => ipcInvoke('getTrackingSessions'),
 
   // Options services
   isLoggedInToLetterboxd: () => ipcInvoke("isLoggedInToLetterboxd"),
@@ -141,6 +142,9 @@ contextBridge.exposeInMainWorld("electron", {
   startCopyGameFile: (gameId: number, source: string, destination: string) => ipcInvoke("startCopyGameFile", { gameId, source, destination }),
   cancelExtraction: (jobId: string) => ipcInvoke("cancelExtraction", { jobId }),
   cancelCopy: (jobId: string) => ipcInvoke("cancelCopy", { jobId }),
+  setGameTarget: (gameId: number, file: GameFile) => ipcInvoke("setGameTarget", { gameId, file }),
+  changeGameData: (gameId: number, values: string) => ipcInvoke("changeGameData", { gameId, values }),
+  launchGame: (gameId: number) => ipcInvoke("launchGame", { gameId }),
 
   // Subtitles actions
   calculateHash: (mediaId: number, type: string) => ipcInvoke("calculateHash", { mediaId, type }),
@@ -172,7 +176,7 @@ contextBridge.exposeInMainWorld("electron", {
 
   // Game events
   gameArchiveEvent: (callback: (payload: GameArchiveEvent) => void) => ipcOn("gameArchiveEvent", (payload: GameArchiveEvent) => callback(payload)),
-
+  trackingEvent: (callback: (payload: TrackingEvent) => void) => ipcOn('trackingEvent', (payload: TrackingEvent) => callback(payload)),
 } satisfies Window["electron"]);
 
 function ipcInvoke<Key extends keyof EventPayloadMapping>(

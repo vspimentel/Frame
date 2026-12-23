@@ -2,11 +2,10 @@ import { Box, BoxIcon, Copy, Disc3, File, FileArchive, FolderOpen, LucideIcon, M
 import type { GameFile } from "../../../main/types/game";
 
 export function getGameFileKind(file: GameFile): string {
-    console.log(file);
     if (file.archivePath) return "archived";
     if (file.isDirectory) return "directory";
     const name = file.name.toLowerCase();
-    if (/\.(zip|rar)$/.test(name)) return "archive";
+    if (/\.(zip|rar|7z)$/.test(name)) return "archive";
     if (/\.(iso|chd|cue)$/.test(name)) return "disc";
     if (/\.(exe|msi|app|elf|self)$/.test(name)) return "executable";
     if (/\.(pkg)$/.test(name)) return "package";
@@ -67,6 +66,7 @@ export function getActions(platform: string, targetKind: string | null): [Lucide
 
     if (targetKind === "directory") {
         if (platform === "pc") return [[Copy, "Copy to games folder"], [FolderOpen, "Open folder"]];
+        if (platform === "ps3") return [[Copy, "Copy to USB"], [FolderOpen, "Open folder"]];
     }
 
     if (targetKind === "archive") {
